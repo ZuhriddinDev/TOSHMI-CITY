@@ -16,7 +16,7 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 </style>
 <div id="menu"><header><svg viewBox="0 0 40 44"><path d="M20 2L37 9V23Q36 34 20 42Q4 34 3 23V9Z"/><path stroke-width="5" d="M20 12v18M11 21h18"/></svg><b>TOSHMI<br>CITY</b><button class="icon" style="margin-left:auto" id="full" title="To‘liq ekran"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></header>
 <main><div class="tag" id="tag">Toshkent tibbiyot akademiyasi · 1-korpus</div><h1>TOSHMI<br><em>CITY</em></h1>
-<button disabled id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg><span id="label">Kampus yuklanmoqda…</span></button>
+<button disabled id="play"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4L20 12L6 20Z"/></svg><span id="label">O‘yin tayyorlanmoqda…</span></button>
 <button disabled><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21Q2 13 9 13T16 21M16 4Q23 7 16 11M17 14Q22 15 22 21"/></svg>Multiplayer <small>Tez kunda</small></button>
 <button id="settings"><svg viewBox="0 0 24 24"><path d="M2 6h5m4 0h11M2 18h11m4 0h5"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></svg>Sozlamalar</button></main>
 <dialog id="options"><h2>Sozlamalar</h2>
@@ -30,4 +30,20 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 <button id="done">Saqlash</button></dialog>
 <footer><kbd>W A S D</kbd> Yurish <kbd>Shift</kbd> Yugurish <kbd>M</kbd> Xarita <kbd>Esc</kbd> Pauza <span style="margin-left:auto">Sichqoncha bilan atrofga qarang</span></footer></div>
 <div id="hud" hidden><span style="position:absolute;bottom:2px;right:6px;font:11px Arial;background:#102235dc;padding:3px">© OpenStreetMap contributors · ODbL</span><div id="locationName"></div><canvas id="map" width="182" height="164"></canvas><div id="navigatorPanel" hidden><b>TOSHMI • SHAHAR</b><input id="query" placeholder="Xona, raqam yoki joy"><select id="places" size="5"></select><select id="layer"><option value="-1">Tashqi xarita</option><option value="0">1-qavat</option><option value="1">2-qavat</option><option value="2">3-qavat</option><option value="3">4-qavat</option><option value="4">5-qavat</option><option value="5">6-qavat</option></select><button id="go">Yo‘lni ko‘rsatish</button><button id="visit">Joyga o‘tish</button><button id="clearPath">Yo‘lni o‘chirish</button><small>Ichki reja va raqamlar taxminiy. G‘ildirak bilan kattalashtiring, xaritani sudrab suring.</small><button id="backMap">Yopish · M</button></div><div id="help">Space · Sakrash　 C · O‘tirish　 V · Kamera　 E · Foydalanish　 F5 · Surat</div><div id="dot"></div><div id="hint" hidden></div></div>
-<script src="three.js"></script><script src="emblem.js"></script><script src="world.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="rendering.js?v=fast2"></script><script src="district-data.js"></script><script src="district.js?v=fast2"></script><script src="game.js?v=fast2"></script></html>
+<script>
+(()=>{
+ const button=document.getElementById('play'),caption=document.getElementById('label')
+ function retry(message){
+  if(document.body.dataset.ready||!button.disabled)return
+  caption.textContent=message
+  button.disabled=false
+  button.onclick=()=>location.reload()
+ }
+ window.addEventListener('error',e=>{
+  if(e.target instanceof HTMLScriptElement)retry('Fayl yuklanmadi · Qayta urinish')
+  else if(e.message)retry(/WebGL/i.test(e.message)?'WebGL ochilmadi · Qayta urinish':'Xatolik · Qayta urinish')
+ },true)
+ setTimeout(()=>retry('Ulanish sekin · Qayta urinish'),30000)
+})()
+</script>
+<script src="three.js"></script><script src="emblem.js"></script><script src="world.js"></script><script src="life.js"></script><script src="navigation.js"></script><script src="rendering.js?v=instant3"></script><script src="district-data.js"></script><script src="district.js?v=instant3"></script><script src="game.js?v=instant3"></script></html>

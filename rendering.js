@@ -40,12 +40,10 @@ async function loadArchitecture(){
     if(!response.ok)throw Error('HTTP '+response.status)
     bytes=await response.blob()
    }catch{
-    let count=0
     const parts=await Promise.all(Array.from({length:16},async(_,i)=>{
      const response=await fetch('campus-start.bin?part='+i,{signal:AbortSignal.timeout(40000)})
      if(response.headers.get('X-Part')!==String(i))throw Error('No chunk support')
      const part=await response.arrayBuffer()
-     label.textContent='Kampus '+Math.round(++count*100/16)+'%'
      return part
     }))
     bytes=new Blob(parts)

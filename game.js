@@ -265,17 +265,57 @@ let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
 dummy.position.set(fx+Math.sin(a)*f*3,2.55+7*f-8.85*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.035+.025*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
 drops.instanceMatrix.needsUpdate=true;r.render(scene,cam);requestAnimationFrame(frame)}
-if(!location.search.includes("bake"))loadArchitecture().then(root=>{
+// Existing gameplay primitives provide a playable campus without any model request.
+function localCampus(){
+ const root=new T.Group()
+ root.name='Local campus'
+ const boxes=batches[0].slice()
+ for(const s of [-1,1]){
+  boxes.push([s*30,10.25,-34,12,20.5,28,white,0])
+  boxes.push([s*19,2,0,34,4,.08,0x376584,0])
+  for(let j=0;j<5;j++)boxes.push([s*19,5.8+3.3*j,0,25.1,2.3,.08,0x417595,0])
+ }
+ boxes.push([0,10.25,-53,72,20.5,10,white,0])
+ for(const k of [0,1]){
+  const items=k?batches[k]:boxes
+  const mesh=new T.InstancedMesh(shapes[k],new T.MeshLambertMaterial(),items.length)
+  const obj=new T.Object3D()
+  items.forEach(([x,y,z,w,h,d,c,a],i)=>{
+   obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.y=a;obj.updateMatrix()
+   mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,new T.Color(c))
+  })
+  mesh.castShadow=mesh.receiveShadow=true
+  root.add(mesh)
+ }
+ scene.add(root)
+ return root
+}
+async function bootGame(){
+ const online=location.protocol!=='file:'
+ const root=online?localCampus():await loadArchitecture()
  campusRoot=root
  urbanMaterials(root)
  cam.position.set(-3,5.6,46);cam.lookAt(-14,6.4,0)
  life=makeLife()
  r.shadowMap.needsUpdate=true
  frame()
- play.disabled=false;label.textContent='Boshlash'
+ play.onclick=start;play.disabled=false;label.textContent='Boshlash'
  document.body.dataset.ready='yes'
- loadSurfaceDetails(root).catch(err=>console.warn('HD textures unavailable',err))
-}).catch(err=>{
+ if(!online)return
+ document.body.dataset.model='local'
+ try{
+  const detailed=await loadArchitecture()
+  campusRoot=detailed
+  scene.remove(root)
+  for(const mesh of root.children){mesh.dispose();mesh.material.dispose()}
+  urbanMaterials(detailed,true)
+  urbanGround.material.needsUpdate=true
+  r.shadowMap.needsUpdate=true
+  document.body.dataset.model='detailed'
+  await loadSurfaceDetails(detailed)
+ }catch(err){console.warn('Using available campus detail',err)}
+}
+if(!location.search.includes("bake"))bootGame().catch(err=>{
  play.disabled=false;play.onclick=()=>location.reload()
  label.textContent='Qayta yuklash';console.error(err)
 })

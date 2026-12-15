@@ -25,14 +25,16 @@ const server=http.createServer((req,res)=>{
  async function load(url){
   await p.goto(url)
   await p.waitForSelector('body[data-ready=yes]',{timeout:60000})
-  assert.ok(await p.evaluate(()=>campusRoot.children.length>=35&&glass.length===6&&!!scene.environment&&r.toneMapping===T.ACESFilmicToneMapping))
+  assert.ok(await p.evaluate(()=>!!scene.environment&&r.toneMapping===T.ACESFilmicToneMapping&&
+   (document.body.dataset.model==='local'?campusRoot.children.length===2:campusRoot.children.length>=35&&glass.length===6)))
  }
  if(process.env.TEST_URL){
   const start=Date.now()
   p.on('response',r=>{if(r.url().endsWith('.bin'))console.log('Startup',r.status(),Date.now()-start)})
-  await load(process.env.TEST_URL)
+  if(process.env.NO_MODEL)await p.route(/campus-start\.bin|campus\.glb/,route=>route.fulfill({status:204}))
+  await load(process.env.TEST_URL==='local'?'http://127.0.0.1:'+server.address().port+'/index.html':process.env.TEST_URL)
   console.log('Playable ms',Date.now()-start)
-  assert.ok(await p.evaluate(()=>campusRoot.userData.quickStart))
+  if(process.env.NO_MODEL)assert.equal(await p.evaluate(()=>document.body.dataset.model),'local')
   await p.click('#play')
   await p.keyboard.press('m')
   await p.fill('#query','3-sonli');await p.click('#go')
