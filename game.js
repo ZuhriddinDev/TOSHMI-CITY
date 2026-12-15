@@ -274,4 +274,8 @@ if(!location.search.includes("bake"))loadArchitecture().then(root=>{
  frame()
  play.disabled=false;label.textContent='Boshlash'
  document.body.dataset.ready='yes'
-}).catch(err=>{label.textContent='Kampusni yuklab bo‘lmadi';console.error(err)})
+ loadSurfaceDetails(root).catch(err=>console.warn('HD textures unavailable',err))
+}).catch(err=>{
+ play.disabled=false;play.onclick=()=>location.reload()
+ label.textContent='Qayta yuklash';console.error(err)
+})

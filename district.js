@@ -280,7 +280,7 @@ function buildStreets(city){
  }
 }
 
-function urbanMaterials(root){
+function urbanMaterials(root,texturesOnly=false){
  const tiles={}
  root.traverse(o=>{if(o.material?.map)tiles[o.material.name]=o.material.map})
  if(tiles.Meadow&&tiles.Walk){
@@ -296,6 +296,7 @@ function urbanMaterials(root){
     diffuseColor.rgb *= mix(clamp(.44+rock*2.7,.42,1.36),vec3(clamp(.22+grain*5.,.24,1.5)),grassMix);`)
   }
  }
+ if(texturesOnly)return
  const ctx=cityCanvas(1024,128)
  ctx.fillStyle='#0b3451';ctx.fillRect(0,0,1024,128)
  ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 51px Arial'

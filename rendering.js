@@ -32,7 +32,18 @@ async function loadArchitecture(){
   window.campusBase64=null
   for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i)
   model=await loader.parseAsync(bytes.buffer,'')
- }else model=await loader.loadAsync('campus.glb')
+ }else{
+  try{
+   const response=await fetch('campus-start.bin',{signal:AbortSignal.timeout(45000)})
+   if(!response.ok)throw Error('HTTP '+response.status)
+   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+   model=await loader.parseAsync(await new Response(stream).arrayBuffer(),'')
+   model.scene.userData.quickStart=true
+  }catch(err){
+   console.warn('Full model fallback',err)
+   model=await loader.loadAsync('campus.glb')
+  }
+ }
  const root=model.scene
  root.name='TOSHMI • Blender campus'
  const palette={Meadow:[.67,.88,.45],Render:[1.86,1.87,1.82],Terrazzo:[.9,1.02,1.21],Stone:[1.45,1.65,1.98],Walk:[1.4,1.34,1.27],Bark:[.53,.42,.32]}
@@ -60,6 +71,27 @@ async function loadArchitecture(){
  scene.add(root)
  contactShadows()
  return root
+}
+async function loadSurfaceDetails(root){
+ if(!root.userData.quickStart)return
+ const high=(await new GLTFLoader().loadAsync('campus.glb')).scene
+ const materials=new Map()
+ high.traverse(o=>{
+  if(!o.isMesh)return
+  materials.set(o.material.name,o.material)
+  o.geometry.dispose()
+ })
+ root.traverse(o=>{
+  if(!o.isMesh)return
+  const m=o.material,src=materials.get(m.name)
+  if(!src?.map||m.map)return
+  m.map=src.map;m.map.anisotropy=Math.min(6,r.capabilities.getMaxAnisotropy())
+  if(src.normalMap){m.normalMap=src.normalMap;m.normalScale.copy(src.normalScale)}
+  m.needsUpdate=true
+ })
+ urbanMaterials(root,true)
+ urbanGround.material.needsUpdate=true
+ document.body.dataset.details='yes'
 }
 
 // Alpha-cut leaf clusters on crossed planes retain the detailed canopy silhouette at distance.

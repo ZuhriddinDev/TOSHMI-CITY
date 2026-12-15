@@ -5,8 +5,8 @@ const binary=fs.readFileSync(path.join(root,'campus.glb'))
 assert.equal(binary.toString('ascii',0,4),'glTF')
 assert.ok(binary.equals(Buffer.from(fs.readFileSync(path.join(root,'campus-offline.js'),'utf8').split('"')[1],'base64')))
 const server=http.createServer((req,res)=>{
- const file=path.basename(req.url)
- if(!/^[\w.-]+\.(html|js|glb)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
+ const file=path.basename(req.url.split('?')[0])
+ if(!/^[\w.-]+\.(html|js|glb|bin)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.glb')?'model/gltf-binary':'text/html; charset=utf-8')
  fs.createReadStream(path.join(root,file)).pipe(res)
 })
@@ -22,6 +22,24 @@ const server=http.createServer((req,res)=>{
   await p.goto(url)
   await p.waitForSelector('body[data-ready=yes]',{timeout:60000})
   assert.ok(await p.evaluate(()=>campusRoot.children.length>=35&&glass.length===6&&!!scene.environment&&r.toneMapping===T.ACESFilmicToneMapping))
+ }
+ if(process.env.TEST_URL){
+  const start=Date.now()
+  p.on('response',r=>{if(r.url().endsWith('.bin'))console.log('Startup',r.status(),Date.now()-start)})
+  await load(process.env.TEST_URL)
+  console.log('Playable ms',Date.now()-start)
+  assert.ok(await p.evaluate(()=>campusRoot.userData.quickStart))
+  await p.click('#play')
+  await p.keyboard.press('m')
+  await p.fill('#query','3-sonli');await p.click('#go')
+  assert.ok(await p.evaluate(()=>active&&!large&&way.length>600))
+  console.log('Start and GPS passed')
+  if(process.env.TEST_HD){
+   await p.waitForSelector('body[data-details=yes]',{timeout:90000})
+   console.log('HD passed')
+  }
+  assert.deepEqual(errors,[])
+  return
  }
  const shot=async name=>{await p.waitForTimeout(380);await p.screenshot({path:name+'.jpg',quality:90})}
  await load(require('url').pathToFileURL(path.join(root,'index.html')).href)
@@ -127,7 +145,8 @@ const server=http.createServer((req,res)=>{
  console.log('Offline play, lift, cameras, jump, F5 PNG, Esc and resume passed')
  await load('http://127.0.0.1:'+server.address().port+'/index.html')
  await p.click('#play')
- assert.ok(await p.evaluate(()=>active&&performance.getEntriesByType('resource').some(x=>x.name.endsWith('/campus.glb'))))
+ await p.waitForSelector('body[data-details=yes]')
+ assert.ok(await p.evaluate(()=>active&&campusRoot.userData.quickStart&&performance.getEntriesByType('resource').some(x=>x.name.endsWith('/campus.glb'))))
  assert.deepEqual(errors,[])
  console.log('HTTP GLB passed. No browser errors.')
  }finally{server.close();await browser.close()}
