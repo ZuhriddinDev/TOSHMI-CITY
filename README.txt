@@ -12,7 +12,7 @@ Grafika sekinlashsa Sozlamalar menyusida Low yoki Medium tanlang.
 1-korpus va xiyobon
 Olti qavatli bino, ochiq ichki hovli, xiyobon, favvora va darvoza foydalanuvchining suratlari hamda tavsifi asosida qurilgan. O‘yin birligi bir metr. Tashqi o‘lcham 72 × 58 m, ichki hovli 48 × 28 m. Favvora kirishdan ham, darvozadan ham 32 m masofada. Bular loyihaviy o‘lchamlar. Xonalar va qavat rejalari taxminiy.
 Gerb manbasi https://en.wikipedia.org/wiki/File:Tashkent_Medical_Academy_logo.png
-Akademiya bayrog‘i uchun oq mato ustiga gerb tushirilgan badiiy variant ishlatildi.
+Universitet bayrog‘i uchun oq mato ustiga gerb tushirilgan badiiy variant ishlatildi.
 Three.js litsenziyasi THREE-LICENSE.txt faylida.
 Saytda campus.glb yuklanadi. Mahalliy ochilganda brauzer aynan shu modelning campus-offline.js ichidagi nusxasini oladi. Fayllarni birga saqlang.
 High rejimida kadr vaqti oshsa, o‘yin render o‘lchamini pasaytiradi. Ultra rejimi doimiy o‘lchamda ishlaydi.

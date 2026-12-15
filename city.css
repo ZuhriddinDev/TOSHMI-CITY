@@ -1,0 +1,53 @@
+dialog{width:min(720px,94vw);background:radial-gradient(ellipse at top right,#193d49,#091c2e 70%);box-shadow:0 32px 110px #000a;max-height:90vh;overflow:auto;scrollbar-width:thin;color:#fff}
+dialog::backdrop{background:#020d17ba;backdrop-filter:blur(8px)}
+dialog h2{font:900 30px Arial;margin:6px 0 14px;letter-spacing:-.8px}
+dialog h2:before{content:"TDTU  /  TOSHMI CITY";display:block;color:#caff42;font:800 11px Arial;letter-spacing:3px;margin-bottom:8px}
+dialog .sub{font-size:14px;color:#b8cfe0;margin:0 0 18px}
+dialog nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+dialog button{font-size:14px;padding:12px 18px;border-radius:10px}
+dialog nav button,#mobile button,#cancelSettings,#resetSettings{background:#ffffff0d;color:#eef6fd;border:1px solid #ffffff24}
+dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover{background:#caff42;color:#0a2136;border-color:#caff42}
+.dlg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.val-wrap{display:flex;align-items:center;gap:12px;width:48%;justify-content:flex-end}
+.val-wrap input[type=range]{flex:1}
+.val-wrap output{min-width:44px;text-align:right;font:700 13px Arial;color:#caff42}
+#options label,#bindings .bind-row{margin:0;align-items:center;padding:13px 10px;border-bottom:1px solid #ffffff16;display:flex;justify-content:space-between;gap:16px;font-size:15px}
+#options select,#mobile input,#mobile select{color:white;background:#132d43;border:1px solid #ffffff33;padding:10px;border-radius:9px;min-width:175px;font-size:14px}
+#options input[type=checkbox]{width:22px;height:22px;cursor:pointer}
+#options [hidden]{display:none!important}
+#bindings{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
+#bindings .bind-group{background:#ffffff08;border:1px solid #ffffff14;border-radius:14px;padding:12px 14px}
+#bindings .bind-group h3{margin:0 0 8px;font:800 12px Arial;letter-spacing:1.8px;text-transform:uppercase;color:#caff42}
+#bindings .bind-row{padding:8px 2px;font-size:13.5px}
+#bindings .bind-row:last-child{border-bottom:0}
+#bindings kbd{white-space:nowrap;color:#daff84;font-size:11.5px}
+#mobile{width:376px;max-height:90vh;margin:auto 4vw auto auto;border:6px solid #2b3c49;border-radius:36px;padding:16px 18px 20px;color:white;background:linear-gradient(180deg,#0c2237,#071625)}
+#mobile:before{content:"";display:block;width:72px;height:6px;background:#030b12;margin:-4px auto 12px;border-radius:10px}
+#phoneBar{display:flex;justify-content:space-between;align-items:center;font:700 12px Arial;color:#b8d4e6;padding:0 4px 12px;border-bottom:1px solid #ffffff18;margin-bottom:12px}
+#mobile .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mobile button{display:block;width:100%;margin:4px 0;padding:12px 10px;text-align:center}
+#mobile .app-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:15px 10px;border-radius:14px;font-size:13px}
+#mobile .app-tile span.ico{font-size:24px;line-height:1}
+#mobile .app-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+#mobile .app-head h3{margin:0;font:800 18px Arial;color:#fff}
+#mobile .app-head button{width:auto;padding:7px 12px;margin:0;font-size:12px}
+#mobile strong{display:block;font-size:25px;color:#caff42;margin-bottom:6px}
+#mobile button:hover strong{color:#092236}
+#mobile img,#mobile input,#mobile select{width:100%;border-radius:10px;margin:4px 0}
+#mobile p,#mobile li{font-size:13.5px;color:#e1eef6;line-height:1.5;overflow-wrap:anywhere}
+#mobile .card{background:#ffffff0b;border:1px solid #ffffff18;border-radius:12px;padding:10px 12px;margin:8px 0}
+#mobile .muted{color:#9ab6c9;font-size:12px}
+#mobile #chatLog{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+#mobile .msg{background:#ffffff10;padding:8px 10px;border-radius:10px;font-size:13px}
+#mobile .msg.me{background:#caff4224;border:1px solid #caff4255;align-self:flex-end}
+#mobile .gal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mobile .gal-item{background:#ffffff0a;border-radius:10px;padding:6px;text-align:center}
+#mobile .gal-item img{height:84px;object-fit:cover;cursor:pointer}
+#vehicleHud{position:absolute;right:3vw;bottom:9vh;background:#07192be6;border:1px solid #caff4255;border-radius:16px;padding:14px 20px;min-width:210px;text-align:right;backdrop-filter:blur(10px)}
+#vehicleHud .spd{font:900 34px/1 Arial;color:#caff42}
+#vehicleHud .spd small{font:700 13px Arial;color:#d6e7f2;margin-left:4px}
+#vehicleHud .vname{font:800 13px Arial;letter-spacing:1px;color:#fff;margin-bottom:4px}
+#vehicleHud .vhint{font:11.5px Arial;color:#a8c3d6;margin-top:6px}
+#toast{position:absolute;top:5vh;left:50%;transform:translateX(-50%);background:#0a2236f0;border:1px solid #caff4288;color:#fff;padding:12px 22px;border-radius:12px;font:700 14px Arial;box-shadow:0 12px 36px #0007;z-index:12}
+@media(max-height:640px){main h1{font-size:11vh;margin:2vh 0}main button{padding:1vh 16px}}
+@media(max-width:740px){#bindings{grid-template-columns:1fr}}

@@ -48,7 +48,7 @@ if(f===1&&side<0){put(x,y+1.2,z,2,.1,.8,wood);for(let n=0;n<9;n++)put(x-.8+n*.2,
 put(15*side,y+1.7,-19.7,10,2.4,.15,0x214b45)
 if(f===3&&side<0){
  sign('401   •   MA’RUZA ZALI',-15,y+1.95,-19.456,6,.75,'#123450')
- sign('Toshkent tibbiyot akademiyasi',-15,y+1.54,-19.456,5,.42,'#18688a')
+ sign('Toshkent davlat tibbiyot universiteti',-15,y+1.54,-19.456,5.6,.42,'#18688a')
 }else sign(rooms[2*f+(side>0?1:0)][2],side*15,y+1.7,-19.6,8,.9)
 for(let x of [5,15,25])put(x*side,y+height-.11,-12,3,.05,.45,white)}
 }
@@ -136,7 +136,7 @@ function landscaping(){
   }
  }
  for(let dir of [-1,1]){
-  let plate=sign('TOSHKENT TIBBIYOT AKADEMIYASI',0,4.56,gateZ+dir*.36,11.7,.72)
+  let plate=sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,4.56,gateZ+dir*.36,11.7,.72)
   if(dir<0)plate.rotation.y=Math.PI
  }
 }

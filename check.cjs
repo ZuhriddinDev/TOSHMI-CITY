@@ -1,4 +1,4 @@
-﻿const {chromium}=require('playwright');
+const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http')
 const root=path.resolve(process.argv[2]||'.')
 const binary=fs.readFileSync(path.join(root,'campus.glb'))
@@ -6,9 +6,9 @@ assert.equal(binary.toString('ascii',0,4),'glTF')
 assert.ok(binary.equals(Buffer.from(fs.readFileSync(path.join(root,'campus-offline.js'),'utf8').split('"')[1],'base64')))
 const server=http.createServer((req,res)=>{
  const file=path.basename(req.url.split('?')[0])
- if(!/^[\w.-]+\.(html|js|glb|bin|svg|ico|png)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
- if(/\.(svg|ico|png)$/.test(file)){
-  res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':'image/png')
+ if(!/^[\w.-]+\.(html|js|css|glb|bin|svg|ico|png)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
+ if(/\.(svg|ico|png|css)$/.test(file)){
+  res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':file.endsWith('.css')?'text/css; charset=utf-8':'image/png')
   return fs.createReadStream(path.join(root,file)).pipe(res)
  }
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.glb')?'model/gltf-binary':'text/html; charset=utf-8')

@@ -11,16 +11,17 @@ source.buffer=buf;source.loop=true;filter.frequency.value=freq;gain.gain.value=0
 source.connect(filter).connect(gain).connect(ac.destination);source.start();return gain.gain}
 waterGain=noise(4200);breeze=noise(420)
 chirp=setInterval(()=>{
-if(!active||!prefs.sound||pos.z<0||sun.intensity<.6)return
-let tone=ac.createOscillator(),env=ac.createGain(),now=ac.currentTime
+if(!active||!prefs.sound||!(prefs.volume??80)||pos.z<0||sun.intensity<.6)return
+let tone=ac.createOscillator(),env=ac.createGain(),now=ac.currentTime,v=.014*((prefs.volume??80)/100)
 tone.frequency.setValueAtTime(1900+Math.random()*650,now);tone.frequency.linearRampToValueAtTime(3200,now+.09)
-env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(.014,now+.04);env.gain.exponentialRampToValueAtTime(.0001,now+.16)
+env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(Math.max(.0002,v),now+.04);env.gain.exponentialRampToValueAtTime(.0001,now+.16)
 tone.connect(env).connect(ac.destination);tone.start();tone.stop(now+.18)},4300)}
 function makeLife(){
 const ambient=scene.children.find(o=>o.isHemisphereLight)
 const originalSky=sky.material
 originalSky.uniforms.brightness={value:1}
-originalSky.fragmentShader='uniform float brightness;'+originalSky.fragmentShader.replace('gl_FragColor=vec4(mix(col','gl_FragColor=vec4(brightness*mix(col')
+originalSky.uniforms.warmth={value:0}
+originalSky.fragmentShader='uniform float brightness; uniform float warmth;\n'+originalSky.fragmentShader.replace('gl_FragColor=vec4(mix(col','vec3 sunset=mix(vec3(1.,.46,.22),vec3(.24,.22,.48),pow(h,.5)); col=mix(col,sunset,warmth); gl_FragColor=vec4(brightness*mix(col')
 originalSky.needsUpdate=true
 const flagCanvas=document.createElement('canvas');flagCanvas.width=600;flagCanvas.height=300
 let c=flagCanvas.getContext('2d')
@@ -117,20 +118,30 @@ lamp.position.set(x,3.82,benchRows[j]+2.6);scene.add(lamp);lamps.push(lamp)}
 let lights=[[-6,22],[6,22],[0,3]].map(([x,z])=>{let bulb=new T.PointLight(0xffcf86,0,19,1.65);bulb.position.set(x,3.3,z);scene.add(bulb);return bulb})
 let lastLight=1
 return (t,dt,moving)=>{
-let mode=prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36
+let mode=prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
 if(active)dayTime+=dt
-let light=prefs.period==='night'?.08:prefs.period==='day'?1:.54+.46*Math.cos(dayTime*.022)
+const cycle=prefs.period==='night'?Math.PI:prefs.period==='day'?0:prefs.period==='rise'?1.28:prefs.period==='set'?-1.28:dayTime*.022
+let light=.54+.46*Math.cos(cycle)
+let warmth=Math.max(0,1-Math.abs(light-.45)*3.4)
+if(prefs.period==='rise'||prefs.period==='set')warmth=.88
 if(mode==='rain'||mode==='fog')light*=.68
-lamps.forEach(l=>l.visible=light<.45);lights.forEach(l=>l.intensity=Math.max(0,.55-light)*58);sun.intensity=3.05*light;ambient.intensity=(inside?.95:.34)+light*.58
+const sStyle=SEASON_STYLE[prefs.season]||SEASON_STYLE.Bahor
+lamps.forEach(l=>l.visible=light<.48);lights.forEach(l=>l.intensity=Math.max(0,.58-light)*58)
+sun.intensity=3.05*light
+sun.color.setHex(sStyle.sun).lerp(new T.Color(0xff8442),warmth*.85)
+ambient.intensity=(inside?.95:.34)+light*.58
 originalSky.uniforms.brightness.value=light
+originalSky.uniforms.warmth.value=warmth
 scene.fog.density=mode==='fog'?.046:mode==='clear'?.005:.014
-scene.fog.color.setHex(0xc2e0fb).multiplyScalar(light)
-if(Math.abs(lastLight-light)>.48){lastLight=light;water.visible=false;wet.forEach(m=>m.visible=false);reflect();water.visible=true}
-for(let m of wet)m.visible=mode==='rain'
+scene.fog.color.setHex(sStyle.fog).lerp(new T.Color(0xf29f6d),warmth*.75).multiplyScalar(Math.max(.18,light))
+if(Math.abs(lastLight-light)>.42){lastLight=light;water.visible=false;wet.forEach(m=>m.visible=false);reflect();water.visible=true}
+const wetAmt=Math.max(mode==='rain'?1:0,cityState.wetness||0)
+for(let m of wet){m.visible=wetAmt>.04;m.material.opacity=.62*wetAmt}
 if(listener){
-let vol=active&&prefs.sound?1:0
+let vol=active&&prefs.sound?(prefs.volume??80)/100:0
 waterGain.value=vol*(.14/(1+Math.hypot(pos.x-fx,pos.z-fz)*.45)+(mode==='rain'&&!inside?.038:0))
 breeze.value=vol*(inside?.01:.05+.02*Math.sin(t))}
+if(typeof updateCityPlay==='function')updateCityPlay(t,dt,light)
 shower.visible=!inside&&['rain','snow'].includes(mode)
 if(shower.visible){
 shower.position.copy(cam.position);shower.material.size=mode==='rain'?.045:.12

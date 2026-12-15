@@ -1,0 +1,1118 @@
+// TOSHMI CITY — Realistic City, Vehicles, Enterable Interiors, Smartphone, Seasons & AAA UI
+const cityState = {
+ ready: false,
+ vehicle: null,
+ speed: 0,
+ steer: 0,
+ busRide: null,
+ interior: null,
+ returnPos: null,
+ returnYaw: 0,
+ wetness: 0,
+ trafficPhase: 0,
+ hornUntil: 0,
+};
+
+const cityVehicles = [];
+const trafficCars = [];
+const cityBuses = [];
+const trafficSignals = [];
+const nightCityLamps = [];
+const enterableDoors = [];
+let interiorGroup = null;
+let phoneData = {
+ balance: 250000,
+ stipendClaimed: false,
+ tx: [
+  { text: 'TDTU stipendiyasi', amount: +250000, time: '08:00' },
+ ],
+ chat: [
+  { from: 'Jasur (2-kurs)', text: 'Assalomu alaykum! 102-xonada Anatomiya boshlanyapti.', me: false },
+  { from: 'Madina', text: 'Men hozir 3-sonli TTJ oldidaman, taksi chaqiryapman.', me: false },
+  { from: 'TDTU Dekanat', text: 'Toshkent davlat tibbiyot universiteti dars jadvali yangilandi.', me: false },
+ ],
+ photos: [],
+};
+try {
+ const saved = JSON.parse(localStorage.toshmi_phone || 'null');
+ if (saved && typeof saved.balance === 'number') Object.assign(phoneData, saved);
+} catch {}
+
+function savePhone() {
+ try {
+  const copy = { ...phoneData, photos: phoneData.photos.slice(0, 12) };
+  localStorage.toshmi_phone = JSON.stringify(copy);
+ } catch {}
+}
+
+let toastTimer = null;
+function showToast(msg) {
+ const el = document.getElementById('toast');
+ if (!el) return;
+ el.textContent = msg;
+ el.hidden = false;
+ clearTimeout(toastTimer);
+ toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+// ============================================================================
+// 1. AAA SETTINGS TABS & FULL CONTROLS GUIDE (100% OF KEYBINDINGS)
+// ============================================================================
+const DEFAULT_PREFS = {
+ quality: '1', sense: 5, fov: 74, mini: true,
+ weather: 'clear', period: 'auto', sound: true,
+ season: 'Bahor', volume: 80,
+};
+
+function setupAAAUI() {
+ // Controls Guide (100% of game controls)
+ const guideGroups = [
+  {
+   title: 'Harakatlanish',
+   items: [
+    ['W A S D', 'Oldinga, chapga, orqaga, o‘ngga yurish'],
+    ['Shift', 'Tez yugurish'],
+    ['Space', 'Sakrash'],
+    ['C', 'O‘tirish / Turish'],
+    ['← / →', 'Klaviatura bilan burilish'],
+   ],
+  },
+  {
+   title: 'Kamera va Tasvir',
+   items: [
+    ['Sichqoncha', 'Atrofga qarash (yoki chap tugmani bosib surish)'],
+    ['V', '1-shaxs / 3-shaxs kamerani almashtirish'],
+    ['F5', 'Suratga olish (PNG yuklash + Galereyaga saqlash)'],
+   ],
+  },
+  {
+   title: 'O‘zaro ta’sir va Binolar',
+   items: [
+    ['E', 'Eshik, lift, o‘rindiq, do‘kon va yotoqxonaga kirish/chiqish'],
+    ['1 – 6', 'Lift menyusida kerakli qavatni tanlash'],
+   ],
+  },
+  {
+   title: 'Transport (Mashina, Avtobus, Velosiped)',
+   items: [
+    ['E', 'Avtomobil, taksi, avtobus, velosiped yoki samokatga chiqish/tushish'],
+    ['W / S', 'Gaz berish / Tormoz va orqaga yurish'],
+    ['A / D', 'Rulni chapga va o‘ngga burish'],
+    ['Space', 'Qo‘l tormozi (keskin to‘xtash)'],
+    ['H', 'Avtomobil signali (gudok)'],
+   ],
+  },
+  {
+   title: 'Telefon, Xarita va Tizim',
+   items: [
+    ['P', 'O‘yin ichidagi smartfonni ochish / yopish'],
+    ['M', 'Katta xarita va GPS navigatorni ochish / yopish'],
+    ['G‘ildirak / Sudrash', 'Katta xaritani kattalashtirish va surish'],
+    ['Esc', 'Pauza / Asosiy menyu'],
+   ],
+  },
+ ];
+ const bindingsEl = document.getElementById('bindings');
+ if (bindingsEl) {
+  bindingsEl.innerHTML = guideGroups.map(g =>
+   `<div class="bind-group"><h3>${g.title}</h3>${g.items.map(([k, d]) =>
+    `<div class="bind-row"><span>${d}</span><kbd>${k}</kbd></div>`
+   ).join('')}</div>`
+  ).join('');
+ }
+ const guideBtn = document.getElementById('guideBtn');
+ if (guideBtn) guideBtn.onclick = () => guide.showModal();
+
+ // AAA Settings Tabs
+ const tabs = [
+  ['graphics', 'Grafika'],
+  ['world', 'Muhit va Fasl'],
+  ['audio', 'Ovoz'],
+  ['controls', 'Boshqaruv'],
+ ];
+ const nav = document.getElementById('sections');
+ let currentTab = 'graphics';
+ function showTab(id) {
+  currentTab = id;
+  if (nav) {
+   for (const b of nav.querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.tab === id));
+   }
+  }
+  for (const lbl of options.querySelectorAll('label[data-tab]')) {
+   lbl.hidden = lbl.dataset.tab !== id;
+  }
+ }
+ if (nav) {
+  nav.innerHTML = '';
+  for (const [id, title] of tabs) {
+   const btn = document.createElement('button');
+   btn.type = 'button';
+   btn.textContent = title;
+   btn.dataset.tab = id;
+   btn.onclick = () => showTab(id);
+   nav.append(btn);
+  }
+ }
+ showTab(currentTab);
+
+ const syncOutputs = () => {
+  const fv = document.getElementById('fovVal');
+  const vv = document.getElementById('volVal');
+  const sv = document.getElementById('senseVal');
+  if (fv) fv.textContent = fov.value + '°';
+  if (vv) vv.textContent = volume.value + '%';
+  if (sv) sv.textContent = sense.value;
+ };
+ fov.oninput = syncOutputs;
+ volume.oninput = syncOutputs;
+ sense.oninput = syncOutputs;
+
+ const cancelBtn = document.getElementById('cancelSettings');
+ if (cancelBtn) cancelBtn.onclick = () => { apply(); options.close(); };
+ const resetBtn = document.getElementById('resetSettings');
+ if (resetBtn) resetBtn.onclick = () => {
+  Object.assign(prefs, DEFAULT_PREFS);
+  try { localStorage.toshmi = JSON.stringify(prefs); } catch {}
+  apply();
+  syncOutputs();
+  showToast('Sozlamalar asl holatiga qaytarildi');
+ };
+ syncOutputs();
+}
+
+// ============================================================================
+// 2. SEASONAL PALETTES (BAHOR, YOZ, KUZ, QISH)
+// ============================================================================
+const SEASON_STYLE = {
+ Bahor: { canopy: 0x98e06c, lawn: 0x83ae43, ground: 0xffffff, meadow: [0.67, 0.88, 0.45], fog: 0xc2e0fb, sun: 0xffebc2 },
+ Yoz:   { canopy: 0x72c24b, lawn: 0x6f9e34, ground: 0xfff5e4, meadow: [0.58, 0.80, 0.36], fog: 0xcde4fa, sun: 0xfff0cc },
+ Kuz:   { canopy: 0xe6953e, lawn: 0xb68a3e, ground: 0xf4dfd0, meadow: [0.85, 0.68, 0.34], fog: 0xead4be, sun: 0xffd296 },
+ Qish:  { canopy: 0xdce8f2, lawn: 0xe8f1f8, ground: 0xeaf2fa, meadow: [1.35, 1.42, 1.50], fog: 0xd9e7f4, sun: 0xe8f0ff },
+};
+
+function applyCitySettings() {
+ const s = SEASON_STYLE[prefs.season] || SEASON_STYLE.Bahor;
+ if (typeof lawn !== 'undefined' && lawn.material) lawn.material.color.setHex(s.lawn);
+ if (typeof sceneryCells !== 'undefined') {
+  for (const m of sceneryCells) {
+   if (m.material) m.material.color.setHex(s.canopy);
+  }
+ }
+ if (typeof urbanGround !== 'undefined' && urbanGround?.material) {
+  urbanGround.material.color.setHex(s.ground);
+ }
+ if (typeof campusRoot !== 'undefined' && campusRoot) {
+  campusRoot.traverse(o => {
+   if (o.isMesh && o.material?.name === 'Meadow') {
+    o.material.color.setRGB(...s.meadow);
+   }
+  });
+ }
+ const fv = document.getElementById('fovVal');
+ const vv = document.getElementById('volVal');
+ const sv = document.getElementById('senseVal');
+ if (fv) fv.textContent = prefs.fov + '°';
+ if (vv) vv.textContent = (prefs.volume ?? 80) + '%';
+ if (sv) sv.textContent = prefs.sense;
+}
+
+// ============================================================================
+// 3. REALISTIC VEHICLES: COBALT, GENTRA, DAMAS, MALIBU, BYD, BUS, BIKE, SCOOTER
+// ============================================================================
+const CAR_SPECS = {
+ Cobalt:  { w: 1.76, h: 1.48, l: 4.48, color: 0xf2f4f7, cabinL: 2.2, cabinZ: -.1, maxSpeed: 24, price: 12000, label: 'Chevrolet Cobalt' },
+ Gentra:  { w: 1.74, h: 1.45, l: 4.52, color: 0x1d232b, cabinL: 2.25, cabinZ: -.15, maxSpeed: 25, price: 14000, label: 'Chevrolet Gentra' },
+ Damas:   { w: 1.42, h: 1.92, l: 3.84, color: 0xf7f7f5, cabinL: 3.2, cabinZ: .05, maxSpeed: 18, price: 9000, label: 'Chevrolet Damas', van: true },
+ Malibu:  { w: 1.85, h: 1.44, l: 4.92, color: 0x14181e, cabinL: 2.4, cabinZ: -.2, maxSpeed: 30, price: 25000, label: 'Chevrolet Malibu' },
+ BYD:     { w: 1.89, h: 1.62, l: 4.78, color: 0x3b6588, cabinL: 2.65, cabinZ: -.12, maxSpeed: 29, price: 22000, label: 'BYD Song Plus EV', ev: true },
+ Bus:     { w: 2.52, h: 3.12, l: 10.6, color: 0x1b9654, cabinL: 9.8, cabinZ: 0, maxSpeed: 16, price: 2000, label: 'Avtobus № 100 · TDTU', bus: true },
+ Bike:    { w: .62, h: 1.05, l: 1.75, color: 0xd93838, maxSpeed: 11, label: 'Velosiped', twoWheel: true },
+ Scooter: { w: .48, h: 1.12, l: 1.18, color: 0xcaff42, maxSpeed: 13.5, label: 'Elektrosamokat', twoWheel: true, scooter: true },
+};
+
+let wheelGeo, smallWheelGeo, tireMat, rimMat, glassCarMat, headMat, tailMat;
+function initVehicleAssets() {
+ if (wheelGeo) return;
+ wheelGeo = new T.CylinderGeometry(.34, .34, .22, 14);
+ wheelGeo.rotateZ(Math.PI / 2);
+ smallWheelGeo = new T.CylinderGeometry(.14, .14, .09, 12);
+ smallWheelGeo.rotateZ(Math.PI / 2);
+ tireMat = new T.MeshStandardMaterial({ color: 0x1c2024, roughness: .85 });
+ rimMat = new T.MeshStandardMaterial({ color: 0xcbd2d8, metalness: .7, roughness: .3 });
+ glassCarMat = new T.MeshStandardMaterial({ color: 0x1c3a50, metalness: .65, roughness: .14 });
+ headMat = new T.MeshBasicMaterial({ color: 0xfff6cf });
+ tailMat = new T.MeshBasicMaterial({ color: 0xe62929 });
+}
+
+function buildVehicleMesh(kind, customColor) {
+ const spec = CAR_SPECS[kind];
+ const g = new T.Group();
+ const bodyMat = new T.MeshStandardMaterial({ color: customColor ?? spec.color, metalness: .38, roughness: .32 });
+ const darkMat = new T.MeshStandardMaterial({ color: 0x20272e, roughness: .7 });
+ const headlights = [];
+
+ if (spec.twoWheel) {
+  const wg = spec.scooter ? smallWheelGeo : wheelGeo;
+  const wy = spec.scooter ? .15 : .35;
+  const wz = spec.scooter ? .44 : .6;
+  for (const z of [-wz, wz]) {
+   const w = new T.Mesh(wg, tireMat);
+   w.position.set(0, wy, z);
+   if (!spec.scooter) w.scale.set(.35, 1, 1);
+   g.add(w);
+  }
+  if (spec.scooter) {
+   const deck = new T.Mesh(new T.BoxGeometry(.2, .06, .92), darkMat);
+   deck.position.set(0, .18, 0); g.add(deck);
+   const stem = new T.Mesh(new T.CylinderGeometry(.028, .032, .98, 8), bodyMat);
+   stem.position.set(0, .66, .42); stem.rotation.x = -.15; g.add(stem);
+   const bar = new T.Mesh(new T.BoxGeometry(.46, .04, .04), darkMat);
+   bar.position.set(0, 1.12, .35); g.add(bar);
+  } else {
+   const frame = new T.Mesh(new T.BoxGeometry(.07, .42, .96), bodyMat);
+   frame.position.set(0, .62, 0); g.add(frame);
+   const bar = new T.Mesh(new T.BoxGeometry(.56, .04, .05), darkMat);
+   bar.position.set(0, .98, .48); g.add(bar);
+   const seat = new T.Mesh(new T.BoxGeometry(.18, .07, .26), darkMat);
+   seat.position.set(0, .88, -.28); g.add(seat);
+  }
+  g.userData = { spec, kind, headlights };
+  return g;
+ }
+
+ const { w, h, l } = spec;
+ if (spec.bus) {
+  const hull = new T.Mesh(new T.BoxGeometry(w, h - .42, l), bodyMat);
+  hull.position.set(0, (h - .42) / 2 + .42, 0); hull.castShadow = true; g.add(hull);
+  const stripe = new T.Mesh(new T.BoxGeometry(w + .03, .36, l + .02), new T.MeshStandardMaterial({ color: 0xf7fafc }));
+  stripe.position.set(0, 1.35, 0); g.add(stripe);
+  const win = new T.Mesh(new T.BoxGeometry(w + .04, 1.12, l - .8), glassCarMat);
+  win.position.set(0, 2.2, 0); g.add(win);
+  const front = new T.Mesh(new T.BoxGeometry(w - .24, 1.25, .08), glassCarMat);
+  front.position.set(0, 2.15, l / 2 + .01); g.add(front);
+  for (const sx of [-.85, .85]) {
+   const hl = new T.Mesh(new T.BoxGeometry(.34, .2, .08), headMat);
+   hl.position.set(sx, .85, l / 2 + .03); g.add(hl); headlights.push(hl);
+   const tl = new T.Mesh(new T.BoxGeometry(.34, .24, .08), tailMat);
+   tl.position.set(sx, .95, -l / 2 - .03); g.add(tl);
+  }
+  for (const sx of [-w / 2 + .1, w / 2 - .1]) {
+   for (const sz of [-l * .32, l * .32]) {
+    const wh = new T.Mesh(wheelGeo, tireMat);
+    wh.scale.set(1.2, 1.35, 1.35); wh.position.set(sx, .46, sz); g.add(wh);
+   }
+  }
+ } else if (spec.van) {
+  // Damas tall compact minivan
+  const body = new T.Mesh(new T.BoxGeometry(w, h * .76, l), bodyMat);
+  body.position.set(0, h * .38 + .32, 0); body.castShadow = true; g.add(body);
+  const win = new T.Mesh(new T.BoxGeometry(w + .03, .58, l * .82), glassCarMat);
+  win.position.set(0, h * .66 + .16, .08); g.add(win);
+  const bumpF = new T.Mesh(new T.BoxGeometry(w + .04, .26, .16), darkMat);
+  bumpF.position.set(0, .38, l / 2); g.add(bumpF);
+  const bumpR = bumpF.clone(); bumpR.position.z = -l / 2; g.add(bumpR);
+ } else {
+  // Sedan / EV SUV (Cobalt, Gentra, Malibu, BYD)
+  const lowerH = h * .46;
+  const base = new T.Mesh(new T.BoxGeometry(w, lowerH, l), bodyMat);
+  base.position.set(0, lowerH / 2 + .32, 0); base.castShadow = true; g.add(base);
+  const cabH = h * .40;
+  const cab = new T.Mesh(new T.BoxGeometry(w * .88, cabH, spec.cabinL), bodyMat);
+  cab.position.set(0, lowerH + cabH / 2 + .28, spec.cabinZ); cab.castShadow = true; g.add(cab);
+  const sideGlass = new T.Mesh(new T.BoxGeometry(w * .90, cabH * .76, spec.cabinL * .86), glassCarMat);
+  sideGlass.position.set(0, lowerH + cabH / 2 + .28, spec.cabinZ); g.add(sideGlass);
+  const windF = new T.Mesh(new T.BoxGeometry(w * .84, cabH * .82, .08), glassCarMat);
+  windF.position.set(0, lowerH + cabH * .46 + .28, spec.cabinZ + spec.cabinL / 2 + .18);
+  windF.rotation.x = -.52; g.add(windF);
+  const windR = windF.clone();
+  windR.position.z = spec.cabinZ - spec.cabinL / 2 - .16;
+  windR.rotation.x = .48; g.add(windR);
+  const grille = new T.Mesh(new T.BoxGeometry(w * .56, .24, .06), darkMat);
+  grille.position.set(0, .58, l / 2 + .02); g.add(grille);
+  if (spec.ev) {
+   // BYD signature front LED strip
+   const strip = new T.Mesh(new T.BoxGeometry(w * .86, .06, .07), headMat);
+   strip.position.set(0, .82, l / 2 + .03); g.add(strip); headlights.push(strip);
+  }
+ }
+
+ if (!spec.bus) {
+  for (const sx of [-w * .34, w * .34]) {
+   const hl = new T.Mesh(new T.BoxGeometry(.32, .16, .07), headMat);
+   hl.position.set(sx, .74, l / 2 + .02); g.add(hl); headlights.push(hl);
+   const tl = new T.Mesh(new T.BoxGeometry(.34, .16, .07), tailMat);
+   tl.position.set(sx, .78, -l / 2 - .02); g.add(tl);
+  }
+  // UZ plate
+  const plate = new T.Mesh(new T.BoxGeometry(.52, .12, .04), new T.MeshBasicMaterial({ color: 0xffffff }));
+  plate.position.set(0, .46, l / 2 + .04); g.add(plate);
+  const plateR = plate.clone(); plateR.position.z = -l / 2 - .04; g.add(plateR);
+  for (const sx of [-w / 2 + .08, w / 2 - .08]) {
+   for (const sz of [-l * .31, l * .31]) {
+    const wh = new T.Mesh(wheelGeo, tireMat);
+    wh.position.set(sx, .34, sz); g.add(wh);
+    const rim = new T.Mesh(wheelGeo, rimMat);
+    rim.scale.set(1.05, .56, .56); rim.position.set(sx, .34, sz); g.add(rim);
+   }
+  }
+ }
+ g.userData = { spec, kind, headlights };
+ return g;
+}
+
+// ============================================================================
+// 4. TRAFFIC LIGHTS, ZEBRA CROSSWALKS, CITY TRAFFIC, SHOPS & INTERIORS
+// ============================================================================
+function makeStoreSign(text, bg, fg, w, h) {
+ const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+ const ctx = c.getContext('2d');
+ ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 128);
+ ctx.strokeStyle = fg; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 500, 116);
+ ctx.fillStyle = fg; ctx.font = '900 46px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+ ctx.fillText(text, 256, 66, 480);
+ const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace;
+ return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tx, side: T.DoubleSide }));
+}
+
+function buildTrafficAndCrosswalks() {
+ const majorRoads = D.roads.filter(([, w]) => w >= 7);
+ const poleMat = new T.MeshStandardMaterial({ color: 0x2c3640, roughness: .5 });
+ const boxMat = new T.MeshStandardMaterial({ color: 0x161b20, roughness: .6 });
+ const stripeMat = new T.MeshBasicMaterial({ color: 0xf4f5f0 });
+ const placed = [];
+
+ for (const [pts, width] of majorRoads) {
+  if (pts.length < 2) continue;
+  for (let i = 1; i < pts.length; i += Math.max(2, Math.floor(pts.length / 3))) {
+   const [x1, z1] = pts[i - 1], [x2, z2] = pts[i];
+   const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+   if (len < 18) continue;
+   const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+   if (placed.some(([a, b]) => Math.hypot(a - mx, b - mz) < 120)) continue;
+   const [lx, lz] = fromCity(mx, mz);
+   if (Math.abs(lx) < 48 && lz > -65 && lz < 72) continue;
+   if (placed.length >= 10) break;
+   placed.push([mx, mz]);
+
+   const roadAngle = Math.atan2(dz, dx);
+   const g = new T.Group();
+   g.position.set(lx, 0, lz);
+   g.rotation.y = D.angle - roadAngle;
+
+   // Zebra crosswalk stripes
+   for (let s = -Math.floor(width / 2) + .5; s <= width / 2 - .5; s += 1.05) {
+    const stripe = new T.Mesh(new T.PlaneGeometry(3.2, .52), stripeMat);
+    stripe.rotation.x = -Math.PI / 2;
+    stripe.position.set(0, .025, s);
+    g.add(stripe);
+   }
+
+   // Traffic light pole on sidewalk
+   const sideZ = width / 2 + 1.6;
+   const pole = new T.Mesh(new T.CylinderGeometry(.09, .11, 5.2, 8), poleMat);
+   pole.position.set(2.2, 2.6, sideZ); g.add(pole);
+   const arm = new T.Mesh(new T.BoxGeometry(.12, .12, 2.4), poleMat);
+   arm.position.set(2.2, 4.9, sideZ - 1.1); g.add(arm);
+   const head = new T.Mesh(new T.BoxGeometry(.38, 1.15, .34), boxMat);
+   head.position.set(2.2, 4.45, sideZ - 1.9); g.add(head);
+
+   const red = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xff2a2a }));
+   const yel = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xffc422 }));
+   const grn = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0x22e866 }));
+   red.position.set(2.0, 4.78, sideZ - 1.9);
+   yel.position.set(2.0, 4.45, sideZ - 1.9);
+   grn.position.set(2.0, 4.12, sideZ - 1.9);
+   g.add(red, yel, grn);
+   scene.add(g);
+   trafficSignals.push({ x: lx, z: lz, red, yel, grn, offset: (placed.length % 2) * 8 });
+
+   // Night streetlamp glow at intersection
+   const lamp = new T.Mesh(new T.SphereGeometry(.26, 8, 8), new T.MeshBasicMaterial({ color: 0xffe4a0 }));
+   lamp.position.set(lx, 6.7, lz);
+   lamp.visible = false;
+   scene.add(lamp);
+   nightCityLamps.push(lamp);
+  }
+ }
+}
+
+function buildTrafficVehicles() {
+ const roadLoops = D.roads.filter(([p, w]) => w >= 7 && p.length >= 4);
+ const kinds = ['Cobalt', 'Gentra', 'Damas', 'Malibu', 'BYD'];
+ const colors = {
+  Cobalt: [0xf2f4f7, 0xd8dde3, 0x2c343d],
+  Gentra: [0xffffff, 0x1a1e24, 0x5c6670],
+  Damas: [0xfafaf8, 0xeae8e0],
+  Malibu: [0x14181e, 0xf4f6f8, 0x2a3a4a],
+  BYD: [0x3b6588, 0xe8edf2, 0x232d38],
+ };
+
+ for (let i = 0; i < Math.min(18, roadLoops.length * 2); i++) {
+  const [pts] = roadLoops[i % roadLoops.length];
+  const worldPts = pts.map(([x, z]) => fromCity(x, z));
+  const kind = kinds[i % kinds.length];
+  const palette = colors[kind];
+  const mesh = buildVehicleMesh(kind, palette[i % palette.length]);
+  scene.add(mesh);
+  trafficCars.push({
+   mesh, pts: worldPts, seg: i % (worldPts.length - 1),
+   t: (i * .37) % 1, dir: i % 2 ? 1 : -1,
+   speed: 7.5 + (i % 4) * 1.8, kind,
+  });
+ }
+
+ // 3 City Buses along longest major roads
+ const longRoads = [...roadLoops].sort((a, b) => b[0].length - a[0].length).slice(0, 3);
+ longRoads.forEach(([pts], i) => {
+  const worldPts = pts.map(([x, z]) => fromCity(x, z));
+  const mesh = buildVehicleMesh('Bus');
+  scene.add(mesh);
+  cityBuses.push({
+   mesh, pts: worldPts, seg: Math.floor(worldPts.length / 2) % (worldPts.length - 1),
+   t: .2 * i, dir: 1, speed: 6.5, label: 'Avtobus № ' + (100 + i * 11) + ' · TDTU',
+  });
+ });
+}
+
+function spawnParkedVehicles() {
+ // Parked drivable vehicles right outside main gate & near 3-sonli TTJ
+ const spots = [
+  ['Cobalt', -14, 70, Math.PI / 2, 0xf2f4f7],
+  ['Gentra', -21, 70, Math.PI / 2, 0x1a1f26],
+  ['Damas', 14, 70, -Math.PI / 2, 0xf8f8f5],
+  ['Malibu', 21, 70, -Math.PI / 2, 0x13171d],
+  ['BYD', 28, 70, -Math.PI / 2, 0x3b6588],
+  ['Bike', -9.2, 62.5, 0, 0xd93838],
+  ['Scooter', 9.2, 62.5, 0, 0xcaff42],
+  ['Scooter', 58, -622, 0, 0xcaff42],
+  ['Bike', 64, -622, 0, 0x2589bd],
+ ];
+ for (const [kind, x, z, yaw, col] of spots) {
+  const mesh = buildVehicleMesh(kind, col);
+  mesh.position.set(x, 0, z);
+  mesh.rotation.y = yaw;
+  scene.add(mesh);
+  cityVehicles.push({ kind, mesh, spec: CAR_SPECS[kind], x, z, yaw, isTaxi: false });
+ }
+}
+
+// ============================================================================
+// 5. SHOPS (DORIXONA, KAFE, SUPERMARKET) & ENTERABLE INTERIORS
+// ============================================================================
+function buildShopsAndInteriors() {
+ const shops = [
+  { id: 'dorixona', name: 'Dorixona 24/7', sign: 'DORIXONA 24/7  ✚', bg: '#0c5c3e', fg: '#baff7a', x: -34, z: 74, yaw: 0, item: 'Vitaminlar to‘plami', price: 18000 },
+  { id: 'kafe', name: 'Toshmi Kafe', sign: 'TOSHMI KAFE  ☕', bg: '#4e2918', fg: '#ffe0a6', x: 34, z: 74, yaw: 0, item: 'Kofe va kruassan', price: 24000 },
+  { id: 'market', name: 'Supermarket', sign: 'SUPERMARKET 24', bg: '#113c6b', fg: '#ffdf4d', x: -54, z: 74, yaw: 0, item: 'Suv va yegulik', price: 15000 },
+  { id: 'ttj3', name: '3-sonli talabalar turar joyi', sign: null, bg: '#0b3451', fg: '#ffffff', x: 60.7, z: -632, yaw: 0, item: 'Dam olish (Bepul)', price: 0 },
+ ];
+
+ const doorGlowMat = new T.MeshBasicMaterial({ color: 0xcaff42, transparent: true, opacity: .35, side: T.DoubleSide });
+
+ for (const s of shops) {
+  if (s.sign) {
+   // Streetfront pavilion for Dorixona, Kafe, Supermarket
+   const g = new T.Group();
+   g.position.set(s.x, 0, s.z);
+   g.rotation.y = s.yaw;
+   const body = new T.Mesh(new T.BoxGeometry(10, 4.2, 7), new T.MeshStandardMaterial({ color: 0xeae5db, roughness: .75 }));
+   body.position.set(0, 2.1, 3.5); body.castShadow = body.receiveShadow = true; g.add(body);
+   const awning = new T.Mesh(new T.BoxGeometry(10.2, .35, 1.4), new T.MeshStandardMaterial({ color: s.bg }));
+   awning.position.set(0, 3.2, -.4); g.add(awning);
+   const win = new T.Mesh(new T.PlaneGeometry(8.6, 2.4), new T.MeshStandardMaterial({ color: 0x265470, metalness: .5, roughness: .15 }));
+   win.position.set(0, 1.6, -.03); win.rotation.y = Math.PI; g.add(win);
+   const board = makeStoreSign(s.sign, s.bg, s.fg, 8.8, 1.05);
+   board.position.set(0, 3.72, -.08); board.rotation.y = Math.PI; g.add(board);
+   scene.add(g);
+   walls.push([s.x, s.z + 3.8, 5, 3.2]);
+   for (let gx = Math.floor(s.x - 5.5); gx <= Math.ceil(s.x + 5.5); gx++) {
+    for (let gz = Math.floor(s.z + .2); gz <= Math.ceil(s.z + 7.4); gz++) {
+     cityGrid[indexOfPoint(gx, gz)] = 1;
+    }
+   }
+   grids.clear();
+   zones.push([s.x, s.z - 2.4, s.name, 0, 0]);
+  }
+  // Glowing entrance marker
+  const ring = new T.Mesh(new T.RingGeometry(.55, .85, 24), doorGlowMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(s.x, .06, s.z - 1.1);
+  scene.add(ring);
+  enterableDoors.push({ ...s, doorX: s.x, doorZ: s.z - 1.1 });
+ }
+}
+
+function enterInterior(shop) {
+ if (cityState.vehicle || cityState.busRide) return;
+ if (interiorGroup) { scene.remove(interiorGroup); interiorGroup = null; }
+ cityState.returnPos = pos.clone();
+ cityState.returnYaw = yaw;
+ cityState.interior = shop;
+
+ const ox = 1600, oz = 0, W = 12, Dlen = 10, H = 3.8;
+ const g = new T.Group();
+ g.position.set(ox, 0, oz);
+ const floorMat = new T.MeshStandardMaterial({ color: shop.id === 'kafe' ? 0x8b6142 : 0xdde3e8, roughness: .5 });
+ const wallMat = new T.MeshStandardMaterial({ color: shop.id === 'dorixona' ? 0xeaf7f0 : shop.id === 'kafe' ? 0xf3e4d0 : 0xedf2f7, roughness: .75 });
+ const ceilMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .8 });
+
+ const floor = new T.Mesh(new T.PlaneGeometry(W, Dlen), floorMat);
+ floor.rotation.x = -Math.PI / 2; g.add(floor);
+ const ceil = new T.Mesh(new T.PlaneGeometry(W, Dlen), ceilMat);
+ ceil.rotation.x = Math.PI / 2; ceil.position.y = H; g.add(ceil);
+
+ for (const [x, z, w, d] of [[0, -Dlen / 2, W, .2], [0, Dlen / 2, W, .2], [-W / 2, 0, .2, Dlen], [W / 2, 0, .2, Dlen]]) {
+  const m = new T.Mesh(new T.BoxGeometry(w, H, d), wallMat);
+  m.position.set(x, H / 2, z); g.add(m);
+ }
+
+ // Interior light
+ const pt = new T.PointLight(0xfff4e0, 12, 18, 1.5);
+ pt.position.set(0, H - .4, 0); g.add(pt);
+
+ // Counter & themed furniture
+ const counter = new T.Mesh(new T.BoxGeometry(4.4, 1.05, 1.1), new T.MeshStandardMaterial({ color: shop.bg }));
+ counter.position.set(0, .52, -3.2); g.add(counter);
+ const banner = makeStoreSign(shop.name.toUpperCase(), shop.bg, shop.fg, 5.2, .75);
+ banner.position.set(0, 2.6, -4.85); g.add(banner);
+
+ const shelfMat = new T.MeshStandardMaterial({ color: 0x6f5038, roughness: .7 });
+ if (shop.id === 'ttj3') {
+  // Student dorm room beds & desks
+  for (const sx of [-4, 4]) {
+   const bed = new T.Mesh(new T.BoxGeometry(1.1, .55, 2.2), new T.MeshStandardMaterial({ color: 0x3b6ea5 }));
+   bed.position.set(sx, .28, -2); g.add(bed);
+   const desk = new T.Mesh(new T.BoxGeometry(1.4, .78, .8), shelfMat);
+   desk.position.set(sx, .39, 1.5); g.add(desk);
+  }
+ } else {
+  for (const sx of [-4.2, 4.2]) {
+   for (const sz of [-2.5, 1.2]) {
+    const shelf = new T.Mesh(new T.BoxGeometry(1.1, 2.1, 2.4), shelfMat);
+    shelf.position.set(sx, 1.05, sz); g.add(shelf);
+   }
+  }
+ }
+
+ // Exit door sign
+ const exitSign = makeStoreSign('CHIQISH  [ E ]', '#13293d', '#caff42', 2.2, .52);
+ exitSign.position.set(0, 2.45, 4.84); exitSign.rotation.y = Math.PI; g.add(exitSign);
+
+ scene.add(g);
+ interiorGroup = g;
+ level = 0;
+ pos.set(ox, 1.72, oz + 3.4);
+ yaw = 0; pitch = 0;
+ showToast(shop.name + ' ichiga kirdingiz');
+}
+
+function exitInterior() {
+ if (!cityState.interior) return;
+ if (interiorGroup) { scene.remove(interiorGroup); interiorGroup = null; }
+ const name = cityState.interior.name;
+ cityState.interior = null;
+ if (cityState.returnPos) pos.copy(cityState.returnPos);
+ yaw = cityState.returnYaw || 0;
+ showToast(name + ' dan chiqdingiz');
+}
+
+// ============================================================================
+// 6. IN-GAME SMARTPHONE (`P` KEY) — 7 APPS
+// ============================================================================
+function capturePhoto(alsoDownload = false) {
+ r.render(scene, cam);
+ const dataUrl = r.domElement.toDataURL('image/jpeg', 0.82);
+ const now = new Date();
+ const stamp = now.toTimeString().slice(0, 5);
+ phoneData.photos.unshift({ url: dataUrl, time: stamp, place: document.getElementById('locationName')?.textContent?.replace(/M Xarita/g, '').trim() || 'TOSHMI CITY' });
+ if (phoneData.photos.length > 16) phoneData.photos.pop();
+ savePhone();
+ playClickSound(920, .06);
+ if (alsoDownload) {
+  const a = document.createElement('a');
+  a.download = 'Toshmi-' + Date.now() + '.png';
+  a.href = r.domElement.toDataURL();
+  a.click();
+ }
+ showToast('Surat Galereyaga saqlandi!');
+}
+
+function addBankTx(text, amount) {
+ const time = new Date().toTimeString().slice(0, 5);
+ phoneData.balance += amount;
+ phoneData.tx.unshift({ text, amount, time });
+ if (phoneData.tx.length > 20) phoneData.tx.pop();
+ savePhone();
+}
+
+function summonTaxi(kind, destZone = null) {
+ const spec = CAR_SPECS[kind];
+ if (phoneData.balance < spec.price) {
+  showToast('Bank hisobingizda mablag‘ yetarli emas!');
+  return false;
+ }
+ addBankTx('Taksi (' + spec.label + ')', -spec.price);
+ if (destZone) {
+  let [x, z, , f = 0] = destZone;
+  if (destZone === zones[0]) z += 5.5;
+  level = f;
+  pos.set(x, heights[f] + 1.72, z);
+  yaw = destZone[4] || 0; pitch = 0;
+  closePhone();
+  showToast(spec.label + ' sizni ' + destZone[2] + ' ga olib keldi!');
+  return true;
+ }
+ // Spawn taxi right near player (outside)
+ const spawnX = pos.x + Math.sin(yaw) * -4.2;
+ const spawnZ = pos.z + Math.cos(yaw) * -4.2;
+ const mesh = buildVehicleMesh(kind, 0xffd23f);
+ mesh.position.set(spawnX, 0, spawnZ);
+ mesh.rotation.y = yaw + Math.PI / 2;
+ scene.add(mesh);
+ cityVehicles.push({ kind, mesh, spec, x: spawnX, z: spawnZ, yaw: yaw + Math.PI / 2, isTaxi: true });
+ closePhone();
+ showToast(spec.label + ' taksi yetib keldi! E tugmasi bilan mining.');
+ return true;
+}
+
+const SCHEDULE = [
+ ['Dushanba', '09:00', '102 · Anatomiya kafedrasi'],
+ ['Seshanba', '10:30', '301 · Kimyo laboratoriyasi'],
+ ['Chorshanba', '09:00', '401 · Ma’ruza zali'],
+ ['Payshanba', '11:00', '402 · Gistologiya'],
+ ['Juma', '14:00', '201 · Kutubxona'],
+ ['Shanba', '10:00', '601 · Seminar'],
+];
+
+function openPhone(app = 'home') {
+ if (!active) return;
+ if (large) toggleMap(false);
+ keys = {};
+ document.exitPointerLock?.();
+ renderPhoneApp(app);
+ if (!mobile.open) mobile.showModal();
+}
+
+function closePhone() {
+ if (mobile.open) mobile.close();
+ if (active && !large) r.domElement.requestPointerLock?.()?.catch?.(() => {});
+}
+
+function renderPhoneApp(app) {
+ const clk = document.getElementById('phoneClock');
+ if (clk) clk.textContent = new Date().toTimeString().slice(0, 5);
+ const root = document.getElementById('apps');
+ if (!root) return;
+
+ if (app === 'home') {
+  root.innerHTML = `
+   <div class="card"><strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong><span class="muted">Toshkent davlat tibbiyot universiteti · Talaba telefoni</span></div>
+   <div class="grid">
+    <button class="app-tile" data-app="map"><span class="ico">🗺️</span>Xarita</button>
+    <button class="app-tile" data-app="camera"><span class="ico">📷</span>Kamera</button>
+    <button class="app-tile" data-app="bank"><span class="ico">💳</span>Bank</button>
+    <button class="app-tile" data-app="taxi"><span class="ico">🚕</span>Taksi</button>
+    <button class="app-tile" data-app="chat"><span class="ico">💬</span>Chat</button>
+    <button class="app-tile" data-app="uni"><span class="ico">🎓</span>Universitet</button>
+    <button class="app-tile" data-app="gallery"><span class="ico">🖼️</span>Galereya (${phoneData.photos.length})</button>
+    <button class="app-tile" data-app="close"><span class="ico">✖️</span>Yopish (P)</button>
+   </div>`;
+  for (const b of root.querySelectorAll('button[data-app]')) {
+   b.onclick = () => b.dataset.app === 'close' ? closePhone() : renderPhoneApp(b.dataset.app);
+  }
+  return;
+ }
+
+ const head = (title) => `<div class="app-head"><h3>${title}</h3><button id="phoneHome">← Bosh ekran</button></div>`;
+
+ if (app === 'map') {
+  const opts = zones.map((z, i) => `<option value="${i}">${z[2]}</option>`).join('');
+  root.innerHTML = head('Xarita · GPS') + `
+   <input id="pMapSearch" placeholder="Manzilni qidiring...">
+   <select id="pMapList" size="6">${opts}</select>
+   <button class="primary" id="pMapGo">GPS yo‘lni ko‘rsatish</button>
+   <button id="pMapFull">Katta xaritani ochish (M)</button>`;
+  const search = document.getElementById('pMapSearch');
+  const list = document.getElementById('pMapList');
+  search.oninput = () => {
+   const q = search.value.toLowerCase();
+   list.innerHTML = zones.map((z, i) => z[2].toLowerCase().includes(q) ? `<option value="${i}">${z[2]}</option>` : '').join('');
+   list.selectedIndex = 0;
+  };
+  document.getElementById('pMapGo').onclick = () => {
+   const idx = Number(list.value);
+   if (!Number.isNaN(idx) && zones[idx]) {
+    destination = zones[idx]; route(); closePhone();
+    showToast('GPS yo‘l chizildi: ' + zones[idx][2]);
+   }
+  };
+  document.getElementById('pMapFull').onclick = () => { closePhone(); toggleMap(true); };
+ } else if (app === 'camera') {
+  root.innerHTML = head('Kamera') + `
+   <div class="card"><p>Joriy 3D ko‘rinishni suratga oling va Galereyaga saqlang.</p></div>
+   <button class="primary" id="pSnap">📸 Suratga olish</button>
+   <button id="pSnapSave">💾 Suratga olish va yuklab olish</button>
+   <button id="pOpenGal">🖼️ Galereyani ochish (${phoneData.photos.length})</button>`;
+  document.getElementById('pSnap').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(false); openPhone('gallery'); }, 80); };
+  document.getElementById('pSnapSave').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(true); openPhone('gallery'); }, 80); };
+  document.getElementById('pOpenGal').onclick = () => renderPhoneApp('gallery');
+ } else if (app === 'bank') {
+  const rows = phoneData.tx.slice(0, 8).map(t => `<div class="card"><b>${t.text}</b><br><span class="muted">${t.time} · ${t.amount > 0 ? '+' : ''}${t.amount.toLocaleString('uz-UZ')} so‘m</span></div>`).join('');
+  root.innerHTML = head('TOSHMI Bank') + `
+   <div class="card"><span class="muted">Asosiy karta · 8600 •••• 7710</span><strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong></div>
+   <button class="primary" id="pStipend">${phoneData.stipendClaimed ? 'Stipendiya olingan ✓' : '+ 100 000 so‘m Stipendiya olish'}</button>
+   ${rows}`;
+  const stBtn = document.getElementById('pStipend');
+  stBtn.disabled = phoneData.stipendClaimed;
+  stBtn.onclick = () => {
+   phoneData.stipendClaimed = true;
+   addBankTx('TDTU oylik stipendiya', 100000);
+   showToast('+100 000 so‘m hisobingizga tushdi!');
+   renderPhoneApp('bank');
+  };
+ } else if (app === 'taxi') {
+  const carOpts = ['Cobalt', 'Gentra', 'Damas', 'Malibu', 'BYD'].map(k => `<option value="${k}">${CAR_SPECS[k].label} · ${CAR_SPECS[k].price.toLocaleString('uz-UZ')} so‘m</option>`).join('');
+  const destOpts = `<option value="-1">Shu yerga chaqirish (o‘zim haydayman)</option>` + zones.filter(z => !z[3]).map(z => `<option value="${zones.indexOf(z)}">${z[2]}</option>`).join('');
+  root.innerHTML = head('TOSHMI Taksi') + `
+   <div class="card"><span class="muted">Balans: ${phoneData.balance.toLocaleString('uz-UZ')} so‘m</span></div>
+   <select id="pTaxiCar">${carOpts}</select>
+   <select id="pTaxiDest">${destOpts}</select>
+   <button class="primary" id="pTaxiCall">🚕 Taksi chaqirish</button>`;
+  document.getElementById('pTaxiCall').onclick = () => {
+   const kind = document.getElementById('pTaxiCar').value;
+   const di = Number(document.getElementById('pTaxiDest').value);
+   summonTaxi(kind, di >= 0 ? zones[di] : null);
+  };
+ } else if (app === 'chat') {
+  const msgs = phoneData.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}"><b>${m.from}</b><br>${m.text}</div>`).join('');
+  root.innerHTML = head('TDTU Chat') + `
+   <div id="chatLog">${msgs}</div>
+   <input id="pChatIn" placeholder="Xabar yozing...">
+   <button class="primary" id="pChatSend">Yuborish</button>`;
+  const log = document.getElementById('chatLog');
+  log.scrollTop = log.scrollHeight;
+  const send = () => {
+   const inp = document.getElementById('pChatIn');
+   const txt = inp.value.trim();
+   if (!txt) return;
+   phoneData.chat.push({ from: 'Siz', text: txt, me: true });
+   const replies = [
+    'Zo‘r! 1-korpus favvora oldida ko‘rishamiz.',
+    'Tushunarli, hozir darsdan chiqib boraman!',
+    'Toshmi Kafeda choy ichamizmi?',
+    'Anatomiya darsiga kechikmang, 102-xonada!',
+    '3-sonli TTJ oldidan avtobus kelyapti.',
+   ];
+   phoneData.chat.push({ from: 'Jasur (TDTU)', text: replies[phoneData.chat.length % replies.length], me: false });
+   if (phoneData.chat.length > 30) phoneData.chat.splice(0, phoneData.chat.length - 30);
+   savePhone();
+   renderPhoneApp('chat');
+  };
+  document.getElementById('pChatSend').onclick = send;
+  document.getElementById('pChatIn').onkeydown = e => { if (e.key === 'Enter') send(); };
+ } else if (app === 'uni') {
+  const list = SCHEDULE.map(([day, tm, room], i) => `
+   <div class="card"><b>${day} · ${tm}</b><br>${room}<button data-room="${room.slice(0, 3)}" style="margin-top:6px">📍 Yo‘lni ko‘rsatish</button></div>`).join('');
+  root.innerHTML = head('TDTU Jadval') + `<p class="muted">Toshkent davlat tibbiyot universiteti · 1-korpus</p>${list}`;
+  for (const b of root.querySelectorAll('button[data-room]')) {
+   b.onclick = () => {
+    const target = zones.find(z => z[2].startsWith(b.dataset.room));
+    if (target) { destination = target; route(); closePhone(); showToast('GPS: ' + target[2]); }
+   };
+  }
+ } else if (app === 'gallery') {
+  const items = phoneData.photos.length
+   ? `<div class="gal-grid">${phoneData.photos.map((p, i) => `<div class="gal-item"><img src="${p.url}" data-i="${i}"><span class="muted">${p.time}</span><button data-dl="${i}">Yuklash</button></div>`).join('')}</div>`
+   : '<div class="card"><p>Hozircha suratlar yo‘q. Kamera ilovasi yoki F5 orqali suratga oling.</p></div>';
+  root.innerHTML = head('Galereya') + items;
+  for (const b of root.querySelectorAll('button[data-dl]')) {
+   b.onclick = () => {
+    const p = phoneData.photos[Number(b.dataset.dl)];
+    if (!p) return;
+    const a = document.createElement('a'); a.download = 'Toshmi-' + p.time.replace(':', '') + '.jpg'; a.href = p.url; a.click();
+   };
+  }
+ }
+
+ const homeBtn = document.getElementById('phoneHome');
+ if (homeBtn) homeBtn.onclick = () => renderPhoneApp('home');
+}
+
+// ============================================================================
+// 7. PROCEDURAL AUDIO EXTRAS (HORN, CLICK, TRAFFIC HUM, PEOPLE MURMUR)
+// ============================================================================
+let trafficGain = null, crowdGain = null;
+function initCityAudio() {
+ if (!listener || trafficGain) return;
+ const ac = listener;
+ const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+ const d = buf.getChannelData(0);
+ for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+ function band(freq, q) {
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf; src.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+  src.connect(f).connect(g).connect(ac.destination); src.start();
+  return g.gain;
+ }
+ trafficGain = band(180, 1.2);
+ crowdGain = band(920, 2.2);
+}
+
+function playClickSound(freq = 440, dur = .12) {
+ if (!listener || !prefs.sound || !(prefs.volume ?? 80)) return;
+ const ac = listener, osc = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+ osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, now);
+ const v = .08 * ((prefs.volume ?? 80) / 100);
+ g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(.0001, now + dur);
+ osc.connect(g).connect(ac.destination); osc.start(); osc.stop(now + dur);
+}
+
+// ============================================================================
+// 8. INTERACTION, DRIVING, TRAFFIC & ATMOSPHERE UPDATE LOOP
+// ============================================================================
+function cityPlayBlocked(x, z) {
+ if (cityState.interior) {
+  return Math.abs(x - 1600) > 5.4 || Math.abs(z) > 4.4;
+ }
+ return false;
+}
+
+function cityPlayInteract() {
+ // 1. Inside an interior: exit or buy at counter
+ if (cityState.interior) {
+  if (pos.z > 2.2 && Math.abs(pos.x - 1600) < 2.2) { exitInterior(); return true; }
+  if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) {
+   const s = cityState.interior;
+   if (s.price > 0) {
+    if (phoneData.balance < s.price) { showToast('Mablag‘ yetarli emas!'); return true; }
+    addBankTx(s.name + ' · ' + s.item, -s.price);
+    showToast(s.item + ' sotib olindi (-' + s.price.toLocaleString('uz-UZ') + ' so‘m)');
+   } else {
+    showToast('3-sonli TTJ xonasida dam oldingiz!');
+   }
+   return true;
+  }
+  return false;
+ }
+
+ // 2. Exit current vehicle or bus
+ if (cityState.busRide) {
+  const b = cityState.busRide;
+  cityState.busRide = null;
+  pos.set(b.mesh.position.x + 2.8, 1.72, b.mesh.position.z);
+  showToast('Avtobusdan tushdingiz');
+  return true;
+ }
+ if (cityState.vehicle) {
+  const v = cityState.vehicle;
+  cityState.vehicle = null;
+  cityState.speed = 0;
+  pos.set(v.x + Math.cos(v.yaw) * 2.2, 1.72, v.z - Math.sin(v.yaw) * 2.2);
+  showToast(v.spec.label + ' dan tushdingiz');
+  return true;
+ }
+
+ // 3. Enter a shop / dorm interior
+ if (!level) {
+  const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
+  if (door) { enterInterior(door); return true; }
+ }
+
+ // 4. Board nearby bus
+ if (!level) {
+  const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
+  if (bus) {
+   cityState.busRide = bus;
+   seated = false;
+   showToast(bus.label + ' ga chiqdingiz (tushish: E)');
+   return true;
+  }
+ }
+
+ // 5. Enter nearby parked/summoned vehicle
+ if (!level) {
+  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 3.6);
+  if (v) {
+   cityState.vehicle = v;
+   cityState.speed = 0;
+   cityState.steer = 0;
+   seated = false;
+   showToast(v.spec.label + ' boshqaruvidasiz (WASD · H signal · E tushish)');
+   return true;
+  }
+ }
+ return false;
+}
+
+function cityPlayKey(e) {
+ if (e.code === 'KeyP' && !e.repeat && !ride && !liftMenu) {
+  if (mobile.open) closePhone();
+  else openPhone('home');
+  return true;
+ }
+ if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
+  playClickSound(380, .22);
+  playClickSound(480, .22);
+  return true;
+ }
+ return false;
+}
+
+function cityPlayHint() {
+ if (cityState.interior) {
+  if (pos.z > 2.2 && Math.abs(pos.x - 1600) < 2.2) return 'E · Ko‘chaga chiqish';
+  if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) return 'E · ' + cityState.interior.item + (cityState.interior.price ? ' (' + cityState.interior.price.toLocaleString('uz-UZ') + ' so‘m)' : '');
+  return '';
+ }
+ if (cityState.busRide) return 'E · Avtobusdan tushish';
+ if (cityState.vehicle) return '';
+ if (!level) {
+  const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
+  if (door) return 'E · ' + door.name + ' ichiga kirish';
+  const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
+  if (bus) return 'E · ' + bus.label + ' ga chiqish';
+  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 3.6);
+  if (v) return 'E · ' + v.spec.label + (v.spec.twoWheel ? ' minish' : ' haydash');
+ }
+ return '';
+}
+
+function moveAlongRoad(item, dt, stopAtRed) {
+ const a = item.pts[item.seg], b = item.pts[item.seg + 1];
+ if (!a || !b) return;
+ const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.max(.1, Math.hypot(dx, dz));
+ const x = a[0] + dx * item.t, z = a[1] + dz * item.t;
+ let spd = item.speed;
+ if (stopAtRed) {
+  for (const sig of trafficSignals) {
+   const phase = (cityState.trafficPhase + sig.offset) % 16;
+   if (phase < 7 && Math.hypot(sig.x - x, sig.z - z) < 11) { spd = 0; break; }
+  }
+ }
+ item.t += (spd * dt / len) * item.dir;
+ if (item.t >= 1) {
+  item.t = 0; item.seg++;
+  if (item.seg >= item.pts.length - 1) { item.seg = item.pts.length - 2; item.t = 1; item.dir = -1; }
+ } else if (item.t <= 0) {
+  item.t = 1; item.seg--;
+  if (item.seg < 0) { item.seg = 0; item.t = 0; item.dir = 1; }
+ }
+ const nx = a[0] + dx * item.t, nz = a[1] + dz * item.t;
+ const heading = Math.atan2(dx * item.dir, dz * item.dir);
+ // Right-hand lane offset
+ const lane = 2.1;
+ item.mesh.position.set(nx - Math.cos(heading) * lane, 0, nz + Math.sin(heading) * lane);
+ item.mesh.rotation.y = heading;
+}
+
+function updateCityPlay(t, dt, light) {
+ if (!cityState.ready) return;
+ initCityAudio();
+
+ // 1. Traffic light cycle
+ cityState.trafficPhase = t;
+ for (const sig of trafficSignals) {
+  const p = (t + sig.offset) % 16;
+  sig.red.visible = p < 7;
+  sig.yel.visible = (p >= 7 && p < 9) || (p >= 14.5);
+  sig.grn.visible = p >= 9 && p < 14.5;
+ }
+
+ // 2. Night city lamps & car headlights
+ const nightOn = light < .55;
+ for (const l of nightCityLamps) l.visible = nightOn;
+ for (const c of [...trafficCars, ...cityBuses, ...cityVehicles]) {
+  const hls = c.mesh?.userData?.headlights;
+  if (hls) for (const hl of hls) hl.visible = nightOn;
+ }
+
+ // 3. Move traffic & buses
+ for (const c of trafficCars) moveAlongRoad(c, dt, true);
+ for (const b of cityBuses) moveAlongRoad(b, dt, false);
+
+ // 4. Wet asphalt after rain
+ if (prefs.weather === 'rain') cityState.wetness = Math.min(1, cityState.wetness + dt * .45);
+ else cityState.wetness = Math.max(0, cityState.wetness - dt * .022);
+ if (typeof urbanGround !== 'undefined' && urbanGround?.material) {
+  urbanGround.material.roughness = .91 - cityState.wetness * .68;
+  urbanGround.material.metalness = cityState.wetness * .28;
+ }
+
+ // 5. Vehicle driving or bus riding
+ const vHud = document.getElementById('vehicleHud');
+ if (active && !large && !mobile.open && cityState.busRide) {
+  const b = cityState.busRide;
+  pos.set(b.mesh.position.x, 2.35, b.mesh.position.z);
+  cam.position.set(
+   b.mesh.position.x - Math.sin(b.mesh.rotation.y) * 11,
+   4.8,
+   b.mesh.position.z - Math.cos(b.mesh.rotation.y) * 11
+  );
+  cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);
+  if (vHud) {
+   vHud.hidden = false;
+   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">24<small>km/h</small></div><div class="vhint">E · Tushish</div>`;
+  }
+ } else if (active && !large && !mobile.open && cityState.vehicle) {
+  const v = cityState.vehicle;
+  const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+  const maxS = v.spec.maxSpeed;
+  if (accel > 0) cityState.speed = Math.min(maxS, cityState.speed + (v.spec.twoWheel ? 9 : 14) * dt);
+  else if (accel < 0) cityState.speed = Math.max(-maxS * .4, cityState.speed - 18 * dt);
+  else cityState.speed *= Math.max(0, 1 - 2.6 * dt);
+  if (keys.Space) cityState.speed *= Math.max(0, 1 - 8 * dt);
+
+  if (Math.abs(cityState.speed) > .25) {
+   v.yaw += turn * (v.spec.twoWheel ? 2.1 : 1.55) * dt * Math.sign(cityState.speed);
+  }
+  const nx = v.x + Math.sin(v.yaw) * cityState.speed * dt;
+  const nz = v.z + Math.cos(v.yaw) * cityState.speed * dt;
+  if (!blocked(nx, nz, 0)) {
+   v.x = nx; v.z = nz;
+  } else {
+   cityState.speed *= -.25;
+  }
+  v.mesh.position.set(v.x, 0, v.z);
+  v.mesh.rotation.y = v.yaw;
+  pos.set(v.x, v.spec.twoWheel ? 1.65 : 1.55, v.z);
+  yaw = v.yaw + Math.PI;
+  const dist = v.spec.twoWheel ? 3.8 : 6.6;
+  const height = v.spec.twoWheel ? 2.2 : 2.8;
+  cam.position.set(v.x - Math.sin(v.yaw) * dist, height, v.z - Math.cos(v.yaw) * dist);
+  cam.lookAt(v.x + Math.sin(v.yaw) * 4, 1.2, v.z + Math.cos(v.yaw) * 4);
+  if (vHud) {
+   vHud.hidden = false;
+   const kmh = Math.round(Math.abs(cityState.speed) * 3.6);
+   vHud.innerHTML = `<div class="vname">${v.spec.label}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">WASD · Space tormoz · ${v.spec.twoWheel ? '' : 'H signal · '}E tushish</div>`;
+  }
+ } else if (vHud) {
+  vHud.hidden = true;
+ }
+
+ // 6. Master volume & city ambient audio (traffic + crowd)
+ const vol = active && prefs.sound ? (prefs.volume ?? 80) / 100 : 0;
+ if (trafficGain) {
+  const engineBoost = cityState.vehicle && !cityState.vehicle.spec.twoWheel ? .03 + Math.abs(cityState.speed) * .002 : 0;
+  const outdoor = pos.z > 55 ? .025 : .008;
+  trafficGain.value = vol * (cityState.interior ? .004 : outdoor + engineBoost);
+ }
+ if (crowdGain) {
+  const nearCampus = Math.abs(pos.x) < 42 && pos.z > -45 && pos.z < 64;
+  crowdGain.value = vol * (nearCampus ? .016 : .004);
+ }
+}
+
+function initCityPlay() {
+ if (cityState.ready) return;
+ initVehicleAssets();
+ setupAAAUI();
+ buildTrafficAndCrosswalks();
+ buildTrafficVehicles();
+ spawnParkedVehicles();
+ buildShopsAndInteriors();
+ if (typeof query !== 'undefined' && query.oninput) query.oninput();
+ applyCitySettings();
+ cityState.ready = true;
+}

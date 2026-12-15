@@ -1,6 +1,7 @@
 let level=0,third=false,seated=false,jump=0,vy=0,doorUntil=0,zoom=1,panX=0,panZ=0,way=[],destination=null,ride=null
 const nearLift=()=>Math.hypot(pos.x-5,pos.z+1.45)<2.1
 function blocked(x,z,f=level){
+if(typeof cityPlayBlocked==='function'&&cityState.interior)return cityPlayBlocked(x,z)
 if(f===3&&Math.abs(x+15)<2.92&&Math.abs(z+18.9*depth)<.77)return true
 if(f&&(Math.abs(x)>35.5||z>-.48||z< -19.32*depth))return true
 if(cityBlocked(x,z)||inBuilding(x,z)||Math.hypot(x-fx,z-fz)<4.32)return true
@@ -35,13 +36,15 @@ vy-=14*dt;jump=Math.max(0,jump+vy*dt);if(!jump)vy=0
 pos.y=ground+(seated?1.1:1.72)+jump}
 let stairBase=null
 function interact(){
+if(typeof cityPlayInteract==='function'&&cityPlayInteract())return
 if(nearLift()){keys={};liftMenu=true;return}
 if(Math.abs(pos.z)<4&&Math.abs(pos.x)<4)doorUntil=clock.elapsedTime+5
 let seat=seats.find(([x,z])=>Math.abs(pos.x-x)<2&&Math.abs(pos.z-z)<2.4)
 if(seat){if(!seated){pos.x=seat[0]-Math.sign(seat[0]-fx)*.76;pos.z=seat[1];yaw=Math.sign(pos.x-fx)*1.57}seated=!seated}}
 let liftMenu=false
 function actions(e){
-if(e.code==='F5'){e.preventDefault();r.render(scene,cam);let a=document.createElement('a');a.download='Toshmi-'+Date.now()+'.png';a.href=r.domElement.toDataURL();a.click();return}
+if(e.code==='F5'){e.preventDefault();if(typeof capturePhoto==='function')capturePhoto(true);else{r.render(scene,cam);let a=document.createElement('a');a.download='Toshmi-'+Date.now()+'.png';a.href=r.domElement.toDataURL();a.click()}return}
+if(typeof cityPlayKey==='function'&&cityPlayKey(e))return
 if(e.repeat||ride)return
 if(liftMenu){
 let to=Number(e.key)-1
@@ -107,5 +110,6 @@ function route(){
 function navigationUI(){
 if(large){hint.hidden=true;return}
 if(destination&&clock.elapsedTime-lastRoute>1.5&&(keys.KeyW||keys.KeyD||keys.KeyS||keys.KeyA))route()
-let msg=!level&&Math.hypot(pos.x+4.5,pos.z-18)<4?['— Keyingi dars qayerda?','— Anatomiya xonasida.','— Birga boramizmi?'][Math.floor(clock.elapsedTime/3)%3]:ride?'Lift · '+(ride.to+1)+'-qavat':liftMenu?'Lift · 1 – 6 tugmalari bilan qavatni tanlang · E yopish':nearLift()?'E · Lift':seats.some(([x,z])=>Math.abs(pos.x-x)<2&&Math.abs(pos.z-z)<2.4)?'E · O‘rindiq':destination?destination[2]+' · '+(way.length?way.length-1+' m':'Yo‘l topilmadi')+((destination[3]||0)!==level?' · Liftga boring':''):''
+const cityMsg=typeof cityPlayHint==='function'?cityPlayHint():''
+let msg=cityMsg?cityMsg:!level&&Math.hypot(pos.x+4.5,pos.z-18)<4?['— Keyingi dars qayerda?','— Anatomiya xonasida.','— Birga boramizmi?'][Math.floor(clock.elapsedTime/3)%3]:ride?'Lift · '+(ride.to+1)+'-qavat':liftMenu?'Lift · 1 – 6 tugmalari bilan qavatni tanlang · E yopish':nearLift()?'E · Lift':seats.some(([x,z])=>Math.abs(pos.x-x)<2&&Math.abs(pos.z-z)<2.4)?'E · O‘rindiq':destination?destination[2]+' · '+(way.length?way.length-1+' m':'Yo‘l topilmadi')+((destination[3]||0)!==level?' · Liftga boring':''):''
 hint.textContent=msg;hint.hidden=!msg}

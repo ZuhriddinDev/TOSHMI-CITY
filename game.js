@@ -59,12 +59,12 @@ put(0,21.6,0,73,.45,1.4,white)
 put(0,22.57,0,18.25,1.92,1.13,white)
 put(0,22.57,.62,17.96,1.64,.16,0x073580)
 put(0,12.84,.41,2.95,17.88,.65,white)
-sign('TOSHKENT TIBBIYOT AKADEMIYASI',0,22.57,.716,17.4,1.35)
+sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,22.57,.716,17.4,1.35)
 function cross(x,y,z,size){put(x,y,z,size,size,.2,blue);put(x,y,z+.13,.18*size,.68*size,.08,white);put(x,y,z+.14,.68*size,.18*size,.08,white)}
 put(0,4.23,1.55,14,1.24,3.6,0x24292e)
 for(let side of [-1,1]){
-sign(side<0?'TOSHKENT TIBBIYOT':'TASHKENT MEDICAL',3.6*side,4.46,3.38,5.5,.46)
-sign(side<0?'AKADEMIYASI':'ACADEMY',3.6*side,4.03,3.38,5.5,.46)}
+sign(side<0?'TOSHKENT DAVLAT TIBBIYOT':'TASHKENT STATE MEDICAL',3.6*side,4.46,3.38,5.5,.46)
+sign(side<0?'UNIVERSITETI':'UNIVERSITY',3.6*side,4.03,3.38,5.5,.46)}
 for(let s of [-1,1])wall(19*s,-20,34,.3)
 put(0,0,-10,72,.05,20,0xd6d4c8)
 for(let s of [-1,1]){
@@ -148,19 +148,20 @@ let a=i*Math.PI/8,points=[]
 for(let j=0;j<=40;j++){let f=j/40;points.push(new T.Vector3(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3))}
 scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),40,.024,6),jetMaterial))}
 const drops=new T.InstancedMesh(shapes[2],new T.MeshBasicMaterial({color:0xc4e8ee}),400);drops.frustumCulled=false;scene.add(drops)
-let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5)
-let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true}
+let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5),campusRoot=null,lastMap=-1
+let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80}
 try{Object.assign(prefs,JSON.parse(localStorage.toshmi))}catch{}
 function apply(){
-weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;renderScale=1;renderMs=16.7
+weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;renderScale=1;renderMs=16.7
 sun.shadow.mapSize.setScalar(+quality.value>=1.5?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
 lawn.visible=quality.value!=='0.75'
 lawn.count=Math.floor(blades*(quality.value==='1.5'?1:.36))
 r.shadowMap.enabled=quality.value!=='0.75';r.shadowMap.needsUpdate=true
+if(typeof applyCitySettings==='function')applyCitySettings()
 resize()}
 apply()
 settings.onclick=()=>{apply();options.showModal()}
-done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked}
+done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value}
 try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){
@@ -179,9 +180,10 @@ function pause(){
 active=false;liftMenu=false;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
 label.textContent='Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!large)pause()}
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!large&&!mobile.open)pause()}
 onblur=()=>{if(active)pause()}
-onkeydown=e=>{if(options.open)return
+onkeydown=e=>{if(options.open||guide.open)return
+if(mobile.open){if(e.code==='Escape'||e.code==='KeyP'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();closePhone()}return}
 if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!==query)toggleMap(false);return}
 if(active)actions(e)
 keys[e.code]=true
@@ -189,17 +191,17 @@ if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BU
 if(e.code==='Escape'){pause();return}
 if(e.code==='KeyM'&&!e.repeat&&!ride&&!liftMenu)toggleMap(!large)}
 onkeyup=e=>keys[e.code]=false
-onmousemove=e=>{if(active&&!large&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.00048*prefs.sense;pitch=T.MathUtils.clamp(pitch-e.movementY*.00048*prefs.sense,-1.38,1.38)}}
+onmousemove=e=>{if(active&&!large&&!mobile.open&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.00048*prefs.sense;pitch=T.MathUtils.clamp(pitch-e.movementY*.00048*prefs.sense,-1.38,1.38)}}
 const g=map.getContext('2d'),clock=new T.Clock()
 const zones=[[fx,fz,'Favvora'],[0,-10,'Foye'],[0,-34,'Ichki hovli'],[0,gateZ,'Asosiy darvoza'],[0,49,'Xiyobon'],[0,2,'1-korpus']]
 initDistrict()
 navSetup()
-let campusRoot=null,lastMap=-1
+if(typeof initCityPlay==='function')initCityPlay()
 function drawMap(){
 navigationUI()
 let {x,z}=pos
-let zone=z< -20&&z> -48&&Math.abs(x)<24?zones[2]:zones.reduce((a,b)=>Math.hypot(x-b[0],z-b[1])<Math.hypot(x-a[0],z-a[1])?b:a)
-locationName.innerHTML='<b>TOSHMI CITY</b><br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita'
+let zone=cityState.interior?[0,0,cityState.interior.name]:z< -20&&z> -48&&Math.abs(x)<24?zones[2]:zones.reduce((a,b)=>Math.hypot(x-b[0],z-b[1])<Math.hypot(x-a[0],z-a[1])?b:a)
+locationName.innerHTML='<b>TOSHMI CITY</b><br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon'
 if(map.hidden)return
 let indoor=large&&+layer.value>=0,size=map.width,k=large?(indoor?16:10.35)*zoom:5
 g.setTransform(1,0,0,1,0,0);g.fillStyle='#102235';g.fillRect(0,0,size,size)
@@ -237,7 +239,7 @@ g.translate(x,z);if(indoor)g.scale(.52,.52);else if(large)g.scale(.78,.78);g.rot
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
 if(active){
-if(!large){
+if(!large&&!mobile.open&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
 let v=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0)).normalize().applyAxisAngle(new T.Vector3(0,1,0),yaw).multiplyScalar(dt*(keys.ShiftLeft||keys.ShiftRight?9:5))
 if(liftMenu)v.setScalar(0)
@@ -258,7 +260,7 @@ for(const m of sceneryCells){
  m.visible=d<110**2;m.count=d>58**2?m.userData.fullCount/2:m.userData.fullCount
 }
 document.body.classList.toggle('travelling',!!ride&&active&&!large)
-interiorLight();adapt(rawDt);wind.value=t*1.8;life(t,dt,active&&!large&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))
+interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,active&&!large&&!mobile.open&&!cityState.vehicle&&!cityState.busRide&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))
 sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){
@@ -395,6 +397,7 @@ async function bootGame(){
   for(const mesh of root.children){mesh.dispose();mesh.material.dispose()}
   urbanMaterials(detailed,true)
   urbanGround.material.needsUpdate=true
+  if(typeof applyCitySettings==='function')applyCitySettings()
   r.shadowMap.needsUpdate=true
   document.body.dataset.model='detailed'
   await loadSurfaceDetails(detailed)
