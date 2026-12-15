@@ -29,6 +29,19 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end('{"ok":true}');
   }
+  if (urlPath === '/campus-start.bin' && req.url.includes('?part=')) {
+    const index = Number(new URL(req.url, 'http://localhost').searchParams.get('part'));
+    if (!Number.isInteger(index) || index < 0 || index >= 16) {
+      res.writeHead(400);
+      return res.end();
+    }
+    const file = path.join(ROOT, 'campus-start.bin');
+    const size = fs.statSync(file).size;
+    const start = Math.floor(size * index / 16);
+    const end = Math.floor(size * (index + 1) / 16) - 1;
+    res.writeHead(200, {'Content-Type':'application/octet-stream','Content-Length':end-start+1,'X-Part':String(index)});
+    return fs.createReadStream(file,{start,end}).pipe(res);
+  }
 
   let relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const fullPath = path.resolve(ROOT, relPath);

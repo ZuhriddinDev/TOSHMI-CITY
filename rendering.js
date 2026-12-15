@@ -34,9 +34,23 @@ async function loadArchitecture(){
   model=await loader.parseAsync(bytes.buffer,'')
  }else{
   try{
-   const response=await fetch('campus-start.bin',{signal:AbortSignal.timeout(45000)})
-   if(!response.ok)throw Error('HTTP '+response.status)
-   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
+   let bytes
+   try{
+    const response=await fetch('campus-start.bin',{signal:AbortSignal.timeout(6500)})
+    if(!response.ok)throw Error('HTTP '+response.status)
+    bytes=await response.blob()
+   }catch{
+    let count=0
+    const parts=await Promise.all(Array.from({length:16},async(_,i)=>{
+     const response=await fetch('campus-start.bin?part='+i,{signal:AbortSignal.timeout(40000)})
+     if(response.headers.get('X-Part')!==String(i))throw Error('No chunk support')
+     const part=await response.arrayBuffer()
+     label.textContent='Kampus '+Math.round(++count*100/16)+'%'
+     return part
+    }))
+    bytes=new Blob(parts)
+   }
+   const stream=bytes.stream().pipeThrough(new DecompressionStream('gzip'))
    model=await loader.parseAsync(await new Response(stream).arrayBuffer(),'')
    model.scene.userData.quickStart=true
   }catch(err){
