@@ -92,6 +92,33 @@ let hero=person(white,0),people=Array.from({length:10},(_,i)=>person(i%3?white:0
 const contact=new T.InstancedMesh(new T.CircleGeometry(1,16),new T.MeshBasicMaterial({color:0x211911,opacity:.26,transparent:true,depthWrite:false}),people.length)
 contact.frustumCulled=false;scene.add(contact)
 const updateActors=batchActors([hero,...people])
+// Yuka AI steering for autonomous campus NPCs (FollowPath + Separation)
+const yukaManager=window.YUKA?new YUKA.EntityManager():null
+const yukaAgents=[]
+if(yukaManager){
+ const routes=[
+  [[-4.8,6],[-4.8,26],[-5.2,37],[-4.8,58],[4.8,58],[5.2,37],[4.8,26],[4.8,6]],
+  [[4.5,8],[4.5,25],[18,32],[4.5,39],[4.5,56],[-4.5,56],[-4.5,39],[-18,32],[-4.5,25],[-4.5,8]],
+  [[-1.2,-2],[-1.2,-8],[-14,-8],[-1.2,-8],[1.2,-2],[1.2,12],[-1.2,12]],
+  [[5.2,26],[5.2,38],[0,38],[-5.2,38],[-5.2,26],[0,26]],
+ ]
+ for(let i=2;i<people.length;i++){
+  const v=new YUKA.Vehicle()
+  const pts=routes[(i-2)%routes.length]
+  const path=new YUKA.Path();path.loop=true
+  pts.forEach(([x,z])=>path.add(new YUKA.Vector3(x,0,z)))
+  const startPt=pts[(i*2)%pts.length]
+  v.position.set(startPt[0]+(i%2?.6:-.6),0,startPt[1])
+  v.maxSpeed=1.35+(i%3)*.22
+  v.maxForce=4.5
+  v.boundingRadius=.65
+  const follow=new YUKA.FollowPathBehavior(path,1.6)
+  const sep=new YUKA.SeparationBehavior();sep.weight=1.4
+  v.steering.add(follow);v.steering.add(sep)
+  yukaManager.add(v)
+  yukaAgents.push({index:i,vehicle:v,phase:i*1.1})
+ }
+}
 let rain=new Float32Array(3600)
 for(let i=0;i<rain.length;i++)rain[i]=Math.random()*36-18
 let particles=new T.BufferGeometry();particles.setAttribute('position',new T.BufferAttribute(rain,3))
@@ -120,12 +147,19 @@ let lastLight=1
 return (t,dt,moving)=>{
 let mode=prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
 if(active)dayTime+=dt
-const cycle=prefs.period==='night'?Math.PI:prefs.period==='day'?0:prefs.period==='rise'?1.28:prefs.period==='set'?-1.28:dayTime*.022
+let cycle=0
+if(prefs.period==='tashkent'&&typeof getTashkentTime==='function'){
+ const h=getTashkentTime().decimalHour
+ cycle=((h-13)/12)*Math.PI
+}else{
+ cycle=prefs.period==='night'?Math.PI:prefs.period==='day'?0:prefs.period==='rise'?1.28:prefs.period==='set'?-1.28:dayTime*.022
+}
 let light=.54+.46*Math.cos(cycle)
 let warmth=Math.max(0,1-Math.abs(light-.45)*3.4)
 if(prefs.period==='rise'||prefs.period==='set')warmth=.88
 if(mode==='rain'||mode==='fog')light*=.68
-const sStyle=SEASON_STYLE[prefs.season]||SEASON_STYLE.Bahor
+const sName=typeof activeSeasonName==='function'?activeSeasonName():prefs.season
+const sStyle=SEASON_STYLE[sName]||SEASON_STYLE.Bahor
 lamps.forEach(l=>l.visible=light<.48);lights.forEach(l=>l.intensity=Math.max(0,.58-light)*58)
 sun.intensity=3.05*light
 sun.color.setHex(sStyle.sun).lerp(new T.Color(0xff8442),warmth*.85)
@@ -153,16 +187,34 @@ for(let i=0;i<fp.count;i++){let x=(cloth===flag?1:-1)*fp.getX(i)+1.7;fp.setZ(i,.
 fp.needsUpdate=true}
 doors.forEach((door,i)=>{let open=Math.abs(pos.x)<3&&Math.abs(pos.z)<3||t<doorUntil
 door.position.x=T.MathUtils.damp(door.position.x,(i?1:-1)*(open?3.05:1),7,dt)})
-hero.visible=active&&third;hero.position.copy(pos);hero.position.y-=seated?1.1:1.72;hero.rotation.y=yaw+Math.PI
+hero.visible=active&&third&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide;hero.position.copy(pos);hero.position.y-=seated?1.1:1.72;hero.rotation.y=yaw+Math.PI
 hero.limbs.forEach((p,j)=>p.rotation.x=seated&&j%2===0?-1.3:moving?Math.sin(t*10)*(j===0||j===3?.55:-.55):0)
-people.forEach((p,i)=>{
-if(i<2){p.position.set(-5+i*1.3,0,18);p.rotation.y=i?-1.57:1.57;p.limbs[1].rotation.x=-.7+.42*Math.sin(t*3+i*3)}
-else{
-let u=Math.sin(t*.074+i),z=7+18*u,x=i%2?1.1:-1.1
-if(z>2)x*=Math.min(4.5,1+(z-2)*.65)
-if(z< -7){x*=1+(-7-z)*3;z=-8}
-p.position.set(x,z>0&&z<5.76&&Math.abs(x)>1.71?(z<3.6?.282:z<4.68?.188:.094):0,z<0?z*depth:z);p.rotation.y=(Math.cos(t*.074+i)>0?0:Math.PI)+(z===-8?(i%2?-1:1)*1.57:0)
-p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+i)*(j===0||j===3?.45:-.45))}})
+if(yukaManager){
+ yukaManager.update(dt)
+ for(let i=0;i<2;i++){
+  const p=people[i]
+  p.position.set(-5+i*1.3,0,18);p.rotation.y=i?-1.57:1.57;p.limbs[1].rotation.x=-.7+.42*Math.sin(t*3+i*3)
+ }
+ for(const a of yukaAgents){
+  const p=people[a.index],v=a.vehicle,x=v.position.x,z=v.position.z
+  const y=z>0&&z<5.76&&Math.abs(x)>1.71&&Math.abs(x)<6.17?(z<3.6?.282:z<4.68?.188:.094):0
+  p.position.set(x,y,z)
+  const spd=v.getSpeed()
+  if(spd>.05)p.rotation.y=Math.atan2(v.velocity.x,v.velocity.z)
+  a.phase+=dt*spd*3.8
+  const swing=Math.min(.55,spd*.34)
+  p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(a.phase)*(j===0||j===3?swing:-swing))
+ }
+}else{
+ people.forEach((p,i)=>{
+ if(i<2){p.position.set(-5+i*1.3,0,18);p.rotation.y=i?-1.57:1.57;p.limbs[1].rotation.x=-.7+.42*Math.sin(t*3+i*3)}
+ else{
+ let u=Math.sin(t*.074+i),z=7+18*u,x=i%2?1.1:-1.1
+ if(z>2)x*=Math.min(4.5,1+(z-2)*.65)
+ if(z< -7){x*=1+(-7-z)*3;z=-8}
+ p.position.set(x,z>0&&z<5.76&&Math.abs(x)>1.71?(z<3.6?.282:z<4.68?.188:.094):0,z<0?z*depth:z);p.rotation.y=(Math.cos(t*.074+i)>0?0:Math.PI)+(z===-8?(i%2?-1:1)*1.57:0)
+ p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+i)*(j===0||j===3?.45:-.45))}})
+}
 dummy.rotation.set(-Math.PI/2,0,0)
 people.forEach((p,i)=>{
  dummy.position.set(p.position.x,.042,p.position.z)

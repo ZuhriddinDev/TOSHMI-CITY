@@ -149,6 +149,8 @@ for(let j=0;j<=40;j++){let f=j/40;points.push(new T.Vector3(fx+Math.sin(a)*f*3,1
 scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),40,.024,6),jetMaterial))}
 const drops=new T.InstancedMesh(shapes[2],new T.MeshBasicMaterial({color:0xc4e8ee}),400);drops.frustumCulled=false;scene.add(drops)
 let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5),campusRoot=null,lastMap=-1
+const moveVel=new T.Vector3()
+let walkBob=0
 let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80}
 try{Object.assign(prefs,JSON.parse(localStorage.toshmi))}catch{}
 function apply(){
@@ -177,7 +179,7 @@ startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){
-active=false;liftMenu=false;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
+active=false;liftMenu=false;if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
 label.textContent='Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!large&&!mobile.open)pause()}
@@ -239,12 +241,26 @@ g.translate(x,z);if(indoor)g.scale(.52,.52);else if(large)g.scale(.78,.78);g.rot
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
 if(active){
-if(!large&&!mobile.open&&!cityState.vehicle&&!cityState.busRide){
+if(!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
-let v=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0)).normalize().applyAxisAngle(new T.Vector3(0,1,0),yaw).multiplyScalar(dt*(keys.ShiftLeft||keys.ShiftRight?9:5))
-if(liftMenu)v.setScalar(0)
-walk(v,dt)
-cam.position.copy(pos);cam.rotation.set(pitch,yaw,0,'YXZ')
+const input=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0))
+const sprinting=!!(keys.ShiftLeft||keys.ShiftRight)&&input.lengthSq()>0
+const targetSpeed=sprinting?9.2:5
+const desired=input.lengthSq()?input.normalize().applyAxisAngle(new T.Vector3(0,1,0),yaw).multiplyScalar(targetSpeed):new T.Vector3()
+if(liftMenu)desired.setScalar(0)
+const accel=desired.lengthSq()?(jump?5:14):(jump?2:12)
+moveVel.lerp(desired,Math.min(1,dt*accel))
+if(moveVel.lengthSq()<.0004)moveVel.setScalar(0)
+const step=moveVel.clone().multiplyScalar(dt)
+walk(step,dt)
+const spd=moveVel.length()
+if(spd>.4&&!jump&&!seated&&!ride)walkBob+=dt*(sprinting?12.5:8.8)
+else walkBob=0
+const targetFov=prefs.fov+(sprinting?5:0)
+if(Math.abs(cam.fov-targetFov)>.05){cam.fov=T.MathUtils.damp(cam.fov,targetFov,7,dt);cam.updateProjectionMatrix()}
+cam.position.copy(pos)
+if(!third&&!ride&&!seated&&spd>.4&&!jump)cam.position.y+=Math.sin(walkBob)*.042
+cam.rotation.set(pitch,yaw,0,'YXZ')
 if(third&&!ride){for(let i=.1;i<=3.5;i+=.1){
 let x=pos.x+Math.sin(yaw)*i,z=pos.z+Math.cos(yaw)*i
 if(blocked(x,z))break
@@ -260,7 +276,7 @@ for(const m of sceneryCells){
  m.visible=d<110**2;m.count=d>58**2?m.userData.fullCount/2:m.userData.fullCount
 }
 document.body.classList.toggle('travelling',!!ride&&active&&!large)
-interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,active&&!large&&!mobile.open&&!cityState.vehicle&&!cityState.busRide&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD))
+interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3)
 sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){

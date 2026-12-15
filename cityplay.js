@@ -11,7 +11,22 @@ const cityState = {
  wetness: 0,
  trafficPhase: 0,
  hornUntil: 0,
+ drone: false,
+ dronePos: null,
+ droneVel: null,
 };
+
+function getTashkentTime() {
+ const d = new Date(Date.now() + 5 * 3600 * 1000);
+ const hour = d.getUTCHours(), minute = d.getUTCMinutes(), month = d.getUTCMonth() + 1;
+ const season = (month === 12 || month <= 2) ? 'Qish' : month <= 5 ? 'Bahor' : month <= 8 ? 'Yoz' : 'Kuz';
+ const label = String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+ return { hour, minute, decimalHour: hour + minute / 60, season, label };
+}
+
+function activeSeasonName() {
+ return (prefs.season === 'Avto' || !SEASON_STYLE[prefs.season]) ? getTashkentTime().season : prefs.season;
+}
 
 const cityVehicles = [];
 const trafficCars = [];
@@ -82,6 +97,7 @@ function setupAAAUI() {
    items: [
     ['Sichqoncha', 'Atrofga qarash (yoki chap tugmani bosib surish)'],
     ['V', '1-shaxs / 3-shaxs kamerani almashtirish'],
+    ['F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
     ['F5', 'Suratga olish (PNG yuklash + Galereyaga saqlash)'],
    ],
   },
@@ -192,7 +208,7 @@ const SEASON_STYLE = {
 };
 
 function applyCitySettings() {
- const s = SEASON_STYLE[prefs.season] || SEASON_STYLE.Bahor;
+ const s = SEASON_STYLE[activeSeasonName()] || SEASON_STYLE.Bahor;
  if (typeof lawn !== 'undefined' && lawn.material) lawn.material.color.setHex(s.lawn);
  if (typeof sceneryCells !== 'undefined') {
   for (const m of sceneryCells) {
@@ -676,9 +692,9 @@ function openPhone(app = 'home') {
  if (!active) return;
  if (large) toggleMap(false);
  keys = {};
- document.exitPointerLock?.();
  renderPhoneApp(app);
  if (!mobile.open) mobile.showModal();
+ if (document.pointerLockElement) document.exitPointerLock?.();
 }
 
 function closePhone() {
@@ -688,7 +704,7 @@ function closePhone() {
 
 function renderPhoneApp(app) {
  const clk = document.getElementById('phoneClock');
- if (clk) clk.textContent = new Date().toTimeString().slice(0, 5);
+ if (clk) clk.textContent = getTashkentTime().label + ' · Toshkent';
  const root = document.getElementById('apps');
  if (!root) return;
 
@@ -933,7 +949,25 @@ function cityPlayInteract() {
 }
 
 function cityPlayKey(e) {
+ if ((e.code === 'F7' || e.key === 'F7' || e.code === 'KeyB') && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
+  if (cityState.interior) { showToast('Dron kamerasi faqat ochiq havoda ishlaydi'); return true; }
+  cityState.drone = !cityState.drone;
+  if (cityState.drone) {
+   cityState.dronePos = new T.Vector3(pos.x, Math.max(pos.y + 18, 22), pos.z + 10);
+   cityState.droneVel = new T.Vector3();
+   pitch = -.38;
+   cam.position.copy(cityState.dronePos);
+   cam.rotation.set(pitch, yaw, 0, 'YXZ');
+   showToast('Dron kamerasi yoqildi (WASD · Space ↑ · C ↓ · Shift tez · F7 chiqish)');
+  } else {
+   pitch = 0;
+   showToast('Dron kamerasi yopildi');
+  }
+  return true;
+ }
  if (e.code === 'KeyP' && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
   if (mobile.open) closePhone();
   else openPhone('home');
   return true;
@@ -1048,9 +1082,27 @@ function updateCityPlay(t, dt, light) {
   urbanGround.material.metalness = cityState.wetness * .28;
  }
 
- // 5. Vehicle driving or bus riding
+ // 5. Drone camera, vehicle driving, or bus riding
  const vHud = document.getElementById('vehicleHud');
- if (active && !large && !mobile.open && cityState.busRide) {
+ if (active && !large && !mobile.open && cityState.drone && cityState.dronePos) {
+  const spd = (keys.ShiftLeft || keys.ShiftRight) ? 46 : 20;
+  const fwd = (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0);
+  const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const vert = (keys.Space ? 1 : 0) - ((keys.KeyC || keys.ControlLeft) ? 1 : 0);
+  const target = new T.Vector3(str, 0, fwd);
+  if (target.lengthSq() > 0) target.normalize().applyAxisAngle(new T.Vector3(0, 1, 0), yaw).multiplyScalar(spd);
+  target.y = vert * (spd * .7);
+  const k = Math.min(1, dt * 6.5);
+  cityState.droneVel.lerp(target, k);
+  cityState.dronePos.addScaledVector(cityState.droneVel, dt);
+  cityState.dronePos.y = T.MathUtils.clamp(cityState.dronePos.y, 2.5, 165);
+  cam.position.copy(cityState.dronePos);
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  if (vHud) {
+   vHud.hidden = false;
+   vHud.innerHTML = `<div class="vname">DRON KAMERA · TDTU</div><div class="spd">${Math.round(cityState.dronePos.y)}<small>m balandlik</small></div><div class="vhint">WASD · Space ↑ · C ↓ · Shift tez · F5 surat · F7 chiqish</div>`;
+  }
+ } else if (active && !large && !mobile.open && cityState.busRide) {
   const b = cityState.busRide;
   pos.set(b.mesh.position.x, 2.35, b.mesh.position.z);
   cam.position.set(
