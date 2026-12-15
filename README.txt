@@ -1,0 +1,24 @@
+TOSHMI CITY
+ZIP faylni alohida papkaga oching. index.html faylini Edge yoki Chrome brauzerida ishga tushiring.
+
+WASD — yurish, Shift — yugurish, Space — sakrash
+Sichqoncha — atrofga qarash. Kursor qulflanmasa chap tugmani bosib harakatlantiring.
+C — o‘tirish yoki turish, V — kamera
+E — o‘rindiq, lift yoki kirish eshigi. Lift oldida E ni bosing va 1 dan 6 gacha qavatni tanlang.
+M — xarita. Manzilni qidiring va yo‘lni ko‘rsatish tugmasini bosing.
+F5 — surat, Esc — pauza
+Grafika sekinlashsa Sozlamalar menyusida Low yoki Medium tanlang.
+
+1-korpus va xiyobon
+Olti qavatli bino, ochiq ichki hovli, xiyobon, favvora va darvoza foydalanuvchining suratlari hamda tavsifi asosida qurilgan. O‘yin birligi bir metr. Tashqi o‘lcham 72 × 58 m, ichki hovli 48 × 28 m. Favvora kirishdan ham, darvozadan ham 32 m masofada. Bular loyihaviy o‘lchamlar. Xonalar va qavat rejalari taxminiy.
+Gerb manbasi https://en.wikipedia.org/wiki/File:Tashkent_Medical_Academy_logo.png
+Akademiya bayrog‘i uchun oq mato ustiga gerb tushirilgan badiiy variant ishlatildi.
+Three.js litsenziyasi THREE-LICENSE.txt faylida.
+Saytda campus.glb yuklanadi. Mahalliy ochilganda brauzer aynan shu modelning campus-offline.js ichidagi nusxasini oladi. Fayllarni birga saqlang.
+High rejimida kadr vaqti oshsa, o‘yin render o‘lchamini pasaytiradi. Ultra rejimi doimiy o‘lchamda ishlaydi.
+Sirtlar uchun Poly Haven CC0 materiallari ishlatilgan.
+https://polyhaven.com/a/grass_ground
+https://polyhaven.com/a/concrete_pavement
+https://polyhaven.com/a/grey_plaster
+https://polyhaven.com/a/marble_01
+https://polyhaven.com/a/bark_brown_01
