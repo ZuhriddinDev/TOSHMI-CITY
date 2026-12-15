@@ -6,7 +6,11 @@ assert.equal(binary.toString('ascii',0,4),'glTF')
 assert.ok(binary.equals(Buffer.from(fs.readFileSync(path.join(root,'campus-offline.js'),'utf8').split('"')[1],'base64')))
 const server=http.createServer((req,res)=>{
  const file=path.basename(req.url.split('?')[0])
- if(!/^[\w.-]+\.(html|js|glb|bin)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
+ if(!/^[\w.-]+\.(html|js|glb|bin|svg|ico|png)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
+ if(/\.(svg|ico|png)$/.test(file)){
+  res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':'image/png')
+  return fs.createReadStream(path.join(root,file)).pipe(res)
+ }
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.glb')?'model/gltf-binary':'text/html; charset=utf-8')
  fs.createReadStream(path.join(root,file)).pipe(res)
 })
