@@ -1,5 +1,6 @@
 node_modules/
 .single-block-test/
+.district-test/
 .test-build/
 *.blend1
 TOSHMI-CITY.zip

@@ -22,3 +22,12 @@ https://polyhaven.com/a/concrete_pavement
 https://polyhaven.com/a/grey_plaster
 https://polyhaven.com/a/marble_01
 https://polyhaven.com/a/bark_brown_01
+
+Shifokorlar hududi
+M tugmasi bilan tashqi xaritani oching. Xona ichida “Tashqi xarita” qatlamini tanlang. “3-sonli”, “stadion” yoki “29-maktab” deb qidiring. GPS uchun “Yo‘lni ko‘rsatish”, tez borish uchun “Joyga o‘tish” tugmasini bosing. Xarita shimolga yo‘naltirilgan.
+Hudud taxminan 1496 × 1151 m. 988 bino konturi, 405 yo‘l bo‘lagi va 12 bekat nuqtasi bor. Qavat soni 187 bino uchun xaritada berilgan. Qolgan balandliklar, fasadlar, ko‘cha jihozlari va daraxtlar taxminiy. Yangi binolarning faqat tashqi ko‘rinishi yaratilgan.
+Shahar geometriyasini district.js fayli district-data.js ma’lumotlaridan yaratadi. Asosiy kampus alohida GLB modelida.
+Xarita va hosila ma’lumotlar © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Hosila ma’lumotlar ZIP ichida district-data.js nomi bilan ODbL 1.0 shartlari asosida beriladi.
