@@ -76,6 +76,12 @@ function inBuilding(x,z){
  if(Math.abs(x)>36.4||z< -58.3)return false
  return z< -19.99&&(Math.abs(x)>23.6||z< -47.6)||z<0&&Math.abs(x)>35.6
 }
+function onPath(x,z,pad){
+ return roads.some(([a,b,w,d,t])=>{
+  const dx=x-a,dz=z-b,c=Math.cos(t),s=Math.sin(t)
+  return Math.abs(dx*c-dz*s)<w/2+pad&&Math.abs(dx*s+dz*c)<d/2+pad
+ })
+}
 function landscaping(){
  function path(x,z,u,v,w){
   let a=Math.atan2(z-v,u-x),l=Math.hypot(u-x,v-z)
@@ -103,6 +109,7 @@ function landscaping(){
   }
  }
  function tree(x,z,h,fir){
+  if(onPath(x,z,1.05))return
   walls.push([x,z,.22,.22]);trees.push([x,z])
   put(x,h*.34,z,fir?.32:.45,h*.68,fir?.32:.45,0x664022,1)
   if(fir){
@@ -123,7 +130,7 @@ function landscaping(){
   for(let z of [-25,-43]){tree(s*7,z,5.5,true);tree(s*18,z,6.8,false)}
   for(let i=0;i<170;i++){
    let z=5+i*.32
-   if(Math.abs(z-32)<2.2)continue
+   if(onPath(s*9.6,z,.68))continue
    put(s*9.6,.28,z,.79,.7,.81,0x579133,2,z)
    put(s*9.34,.56,z,.21,.24,.22,i%3===0?0xffd850:0xd82541,2,z)
   }

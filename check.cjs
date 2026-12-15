@@ -25,6 +25,12 @@ const server=http.createServer((req,res)=>{
  async function load(url){
   await p.goto(url)
   await p.waitForSelector('body[data-ready=yes]',{timeout:60000})
+  const paths=await p.evaluate(()=>({
+   city:streetPlants.length,campus:trees.length,
+   conflicts:streetPlants.filter(p=>!clearStreet(...p)).length+trees.filter(([x,z])=>onPath(x,z,1)).length
+  }))
+  console.log('Street furniture and campus trees',paths)
+  assert.ok(paths.city>20&&paths.campus>10&&paths.conflicts===0)
   assert.ok(await p.evaluate(()=>!!scene.environment&&r.toneMapping===T.ACESFilmicToneMapping&&
    (document.body.dataset.model==='local'?campusRoot.children.length===2:campusRoot.children.length>=35&&glass.length===6)))
  }

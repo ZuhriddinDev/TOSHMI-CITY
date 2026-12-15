@@ -3,6 +3,27 @@ const D=district,cosA=Math.cos(D.angle),sinA=Math.sin(D.angle)
 const toCity=(x,z)=>[x*cosA-z*sinA,x*sinA+z*cosA]
 const fromCity=(x,z)=>[x*cosA+z*sinA,z*cosA-x*sinA]
 const cityGrid=new Uint8Array(total)
+const roadEdges=[],streetPlants=[]
+for(const [p,w] of D.roads)for(let i=1;i<p.length;i++){
+ const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z
+ if(dx||dz)roadEdges.push({x,z,dx,dz,len2:dx*dx+dz*dz,r:w/2+(w>=7?2.5:.8)})
+}
+// Test the whole network, including adjacent carriageways and junctions.
+function clearStreet(x,z,margin){
+ for(const e of roadEdges){
+  const u=x-e.x,v=z-e.z,t=Math.min(1,Math.max(0,(u*e.dx+v*e.dz)/e.len2))
+  if((u-t*e.dx)**2+(v-t*e.dz)**2<(e.r+margin)**2)return false
+ }
+ return true
+}
+function plantSite(x,z,margin){
+ const [u,v]=fromCity(x,z)
+ if(Math.abs(u)<43&&v>-62&&v<69||!clearStreet(x,z,margin))return false
+ if(D.stops.some(([a,b])=>Math.hypot(a-x,b-z)<5)||streetPlants.some(([a,b])=>(a-x)**2+(b-z)**2<32))return false
+ for(let a=-2;a<=2;a+=2)for(let b=-2;b<=2;b+=2)if(cityBlocked(u+a,v+b))return false
+ streetPlants.push([x,z,margin])
+ return true
+}
 let urbanGround,atlas,shadowX=0,shadowZ=0
 function moveSun(){
  const x=Math.round(cam.position.x/36)*36,z=Math.round(cam.position.z/36)*36
@@ -69,11 +90,24 @@ function paintDistrict(plan){
   const major=b>=7,ring=n.includes('halqa')
   if(pass===2&&!major)continue
   outline(c,p);c.lineWidth=pass===2?.33:b+(pass?0:major?5:1.6)
-  c.strokeStyle=pass===2?(plan?'#fff9dc':'#edead7'):pass===0?(plan?'#d4cfc5':'#c6beaa'):plan?(ring?'#ffad88':major?'#fff59e':'white'):b<3?'#cfc9b9':'#535860'
+  c.strokeStyle=pass===2?(plan?'#fff9dc':'#edead7'):pass===0?(plan?'#d4cfc5':'#c6beaa'):plan?(ring?'#ffad88':major&&!n.includes('2-ko')?'#fff59e':'white'):b<3?'#cfc9b9':'#494d51'
   if(pass===2)c.setLineDash([4,5])
   c.stroke()
  }
  c.setLineDash([])
+ if(!plan)for(const [p,b] of D.roads)if(b>=7){
+  for(let i=1;i<p.length;i++){
+   const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,len=Math.hypot(dx,dz)
+   if(len<13)continue
+   c.save();c.translate(x,z);c.rotate(Math.atan2(dz,dx))
+   for(const s of [-1,1]){
+    c.fillStyle='#e0ded1';c.fillRect(5,s*(b*.5-.48),len-10,.19)
+    c.fillStyle='#22282f40'
+    for(const offset of [-.72,.72])c.fillRect(2,s*b*.25+offset,len-4,.35)
+   }
+   c.restore()
+  }
+ }
  c.save();c.translate(-130.5,-120)
  for(let j=0;j<6;j++){
   c.strokeStyle=plan?'#70b78c':'#eed3b9';c.lineWidth=.25;c.beginPath();c.roundRect(-43-j*1.3,-79-j*1.3,86+j*2.6,158+j*2.6,43+j*1.3);c.stroke()
@@ -90,7 +124,12 @@ function paintDistrict(plan){
  c.rotate(D.angle)
  if(!plan)c.clearRect(-39.8,-58,79.6,124)
  else{
-  c.fillStyle='#add296';c.fillRect(-40,-58,80,124);c.fillStyle='#fff';c.fillRect(-7,0,14,66)
+  c.fillStyle='#add296';c.fillRect(-40,-58,80,124);c.fillStyle='#fff'
+  for(const [x,z,w,d,a] of roads){
+   c.save();c.translate(x,z);c.rotate(-a);c.fillRect(-w/2,-d/2,w,d);c.restore()
+  }
+  c.fillStyle='#508553';c.fillRect(-1,9,2,15);c.fillRect(-1,40,2,16)
+  for(const [x,z] of trees){c.beginPath();c.arc(x,z,1.7,0,7);c.fill()}
   c.fillStyle='#496888';c.beginPath();c.rect(-36,-58,72,58);c.rect(-24,-48,48,28);c.fill('evenodd')
   c.fillStyle='#21afd8';c.beginPath();c.arc(0,32,5,0,7);c.fill()
  }
@@ -117,17 +156,21 @@ function cityMap(g,size){
    g.font='bold '+font+'px Arial';g.lineWidth=6;g.strokeStyle='#fffefaed';g.strokeText(name,0,0)
    g.fillStyle=color;g.fillText(name,0,0);g.restore()
   }
-  for(const [x,z,n,a] of [[-29,-540,'D001   Toshkent halqa avtomobil yo‘li',-.73],[561,-727,'Qamarniso',.08],[535,-187,'Shifokorlar ko‘chasi',-.92],[269,-251,'Shifokorlar 2-ko‘chasi',-.72],[67,185,'Shifokor ko‘chasi',.58]]){
-   labelAt(x,z,n,a,'#7b6246',21)
-  }
-  if(zoom>2){
+  {
    const seen=new Set()
+   const reserved=[]
+   for(const [x,z,n] of D.points)reserved.push([dx+x*k,dz+z*k+18,130,29])
    for(const [p,b,n] of D.roads){
-    if(!n||seen.has(n))continue
-    for(let i=1;i<p.length;i++){
-     const [x,z]=p[i],a=p[i-1][0]-x,d=p[i-1][1]-z
-     if(Math.hypot(a,d)*k<240||Math.abs(dx+(x+a/2)*k-700)>650||Math.abs(dz+(z+d/2)*k-700)>650)continue
-     labelAt(x+a/2,z+d/2,n,Math.atan(d/a),'#786e62',21);seen.add(n);break
+    if(!n||seen.has(n)||zoom<1.5&&b<7)continue
+    for(let i=0;i<p.length-1;i++){
+     const [x,z]=p[i],[a,d]=p[i+1],angle=Math.atan((d-z)/(a-x))
+     if(!Number.isFinite(angle))continue
+     const X=dx+(x+a)*k/2,Z=dz+(z+d)*k/2
+     const name=(n.includes('halqa')?'D001  ':'')+n
+     const w=Math.abs(Math.cos(angle))*name.length*5+15,h=Math.abs(Math.sin(angle))*name.length*5+15
+     if(Math.abs(X-700)+w>690||Math.abs(Z-700)+h>530||Z-h<dz+D.top*k||Z+h>dz+(D.top+D.height)*k||reserved.some(([u,v,r,s])=>Math.abs(X-u)<w+r&&Math.abs(Z-v)<h+s))continue
+     labelAt((x+a)/2,(z+d)/2,name,angle,'#705640',20)
+     reserved.push([X,Z,w,h]);seen.add(n);break
     }
    }
   }
@@ -248,8 +291,8 @@ function buildStreets(city){
  for(const [p,w] of D.roads)if(w>=6)for(let j=1;j<p.length;j++){
   const [a,b]=p[j-1],dx=p[j][0]-a,dz=p[j][1]-b,l=Math.hypot(dx,dz)
   for(let i=8;i<l-5;i+=13)for(const side of [-1,1]){
-   const t=(w/2+3)*side,x=a+(dx*i-dz*t)/l,z=b+(dz*i+dx*t)/l,[u,v]=fromCity(x,z)
-   if(cityBlocked(u,v)||Math.abs(u)<43&&v>-62&&v<68)continue
+   const lamp=i%39===21,t=(w/2+(lamp?3.7:5.8))*side,x=a+(dx*i-dz*t)/l,z=b+(dz*i+dx*t)/l
+   if(!plantSite(x,z,lamp?.75:2.8))continue
    if(i%39===21){
     box(x,3.4,z,.14,6.8,.14,0x515b63);box(x,6.8,z,1.3,.15,.53,0xc4c6bc);continue
    }
@@ -261,7 +304,7 @@ function buildStreets(city){
  const foliage=[]
  for(let j=0;j<44;j++){
   const a=j*Math.PI/22,x=-130+70*Math.cos(a),z=-120+101*Math.sin(a)
-  if(cityBlocked(...fromCity(x,z))||x< -181)continue
+  if(x< -181||!plantSite(x,z,2.8))continue
   trees.set('park'+j,[[x,z]]);box(x,2,z,.35,4,.35,0x594234)
  }
  for(const arr of trees.values()){
@@ -283,13 +326,31 @@ function buildStreets(city){
 function urbanMaterials(root,texturesOnly=false){
  const tiles={}
  root.traverse(o=>{if(o.material?.map)tiles[o.material.name]=o.material.map})
+ if(!texturesOnly){
+  // Fine grain remains visible at walking distance while HD textures stream.
+  const c=cityCanvas(256),pixels=c.createImageData(256,256)
+  let seed=39
+  for(let i=0;i<pixels.data.length;i+=4){
+   seed=seed*16807%2147483647
+   const n=133+seed%120
+   pixels.data.set([n,n,n,255],i)
+  }
+  c.putImageData(pixels,0,0)
+  const grain=cityTexture(c.canvas)
+  urbanGround.material.onBeforeCompile=shader=>{
+   shader.uniforms.grain={value:grain}
+   shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 q=vMapUv*vec2(1495.84,1151.05);
+    diffuseColor.rgb*=.46+.71*texture2D(grain,q*.23).r+.17*texture2D(grain,q*.026).r;`)
+  }
+ }
  if(tiles.Meadow&&tiles.Walk){
   urbanGround.material.onBeforeCompile=shader=>{
    shader.uniforms.grains={value:tiles.Meadow}
    shader.uniforms.paving={value:tiles.Walk}
    shader.fragmentShader='uniform sampler2D grains; uniform sampler2D paving;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec2 metric=vMapUv*vec2(1495.84,1151.05);
-    float grassMix=smoothstep(.01,.07,diffuseColor.g-diffuseColor.r);
+    float grassMix=smoothstep(.01,.07,diffuseColor.g-diffuseColor.r)*step(diffuseColor.b,diffuseColor.g);
     vec3 blades=texture2D(grains,metric*.32).rgb;
     vec3 rock=texture2D(paving,metric*.28).rgb;
     float grain=dot(blades,vec3(.33));

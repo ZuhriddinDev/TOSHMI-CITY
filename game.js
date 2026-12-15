@@ -110,7 +110,7 @@ wall(s*x,z,.75,.75,.78,0x914d2b)
 for(let i=0;i<9;i++)put(s*x+rand()*.56-.28,1.14+rand()*.5,z,.54,1,.68,0x438642,2,i)}
 }
 put(fx,.32,fz,8,.68,8,0xe7d7b7,1);put(fx,.67,fz,7.42,.04,7.42,0x19bdd4,1)
-for(let i=0;i<3;i++)put(fx,.85+i*.68,fz,2.1-i*.63,.7,2.1-i*.63,0xf1e0ba,1)
+for(let i=0;i<3;i++)put(fx,.72+i*.112,fz,2.1-i*.63,.116,2.1-i*.63,0xf1e0ba,1)
 for(let i=0;i<32;i++){let a=i*Math.PI/16;put(fx+Math.sin(a)*3.87,.71,fz+Math.cos(a)*3.87,.748,.16,.38,white,0,a)}
 landscaping()
 const wind={value:0}
@@ -145,7 +145,7 @@ water.rotation.x=-Math.PI/2;water.position.set(fx,.703,fz);scene.add(water)
 const jetMaterial=new T.MeshBasicMaterial({color:0xdaeeee,transparent:true,opacity:.42,depthWrite:false})
 for(let i=0;i<16;i++){
 let a=i*Math.PI/8,points=[]
-for(let j=0;j<=40;j++){let f=j/40;points.push(new T.Vector3(fx+Math.sin(a)*f*3,2.55+7*f-8.85*f*f,fz+Math.cos(a)*f*3))}
+for(let j=0;j<=40;j++){let f=j/40;points.push(new T.Vector3(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3))}
 scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),40,.024,6),jetMaterial))}
 const drops=new T.InstancedMesh(shapes[2],new T.MeshBasicMaterial({color:0xc4e8ee}),400);drops.frustumCulled=false;scene.add(drops)
 let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5)
@@ -211,6 +211,7 @@ box(0,3,80,126,'#477668')
 for(let [a,b,w,d,angle,type] of roads){
  if(!large&&Math.hypot(a-x,b-z)>66+w/2)continue
  g.save();g.translate(a,b);g.rotate(-angle);box(0,0,w,d,type==='footway'?'#c9c8b4':'#819295');g.restore()}
+box(0,16.5,2,15,'#508553');box(0,48,2,16,'#508553')
 box(-30,-34,12,28,'#cbbfad');box(30,-34,12,28,'#cbbfad')
 box(0,-53,72,10,'#cbbfad')
 box(0,-10*depth,72,20*depth,'#ebdfc9')
@@ -262,7 +263,7 @@ sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){
 let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
-dummy.position.set(fx+Math.sin(a)*f*3,2.55+7*f-8.85*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.035+.025*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
+dummy.position.set(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.025+.019*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
 drops.instanceMatrix.needsUpdate=true;r.render(scene,cam);requestAnimationFrame(frame)}
 // Existing gameplay primitives provide a playable campus without any model request.
@@ -271,13 +272,22 @@ function localCampus(){
  root.name='Local campus'
  const boxes=batches[0].slice()
  for(const s of [-1,1]){
+  for(const z of benchRows){
+   for(let i=0;i<6;i++)boxes.push([s*(8.17+i*.11),.49,z,.095,.08,3,wood,0])
+   for(let i=0;i<4;i++)boxes.push([s*8.82,.62+i*.135,z,.075,.11,3,wood,0])
+   for(let dz of [-1.12,1.12]){
+    boxes.push([s*8.45,.22,z+dz,.58,.44,.105,ink,0])
+    boxes.push([s*8.86,.63,z+dz,.062,.78,.085,ink,0])
+   }
+  }
+  for(let i=0;i<3;i++)boxes.push([s*3.94,.047*(3-i),1.8+i*.54,4.46,.094*(3-i),3.6+i*1.08,0xcac6b7,0])
   boxes.push([s*30,10.25,-34,12,20.5,28,white,0])
   boxes.push([s*19,2,0,34,4,.08,0x376584,0])
   for(let j=0;j<5;j++)boxes.push([s*19,5.8+3.3*j,0,25.1,2.3,.08,0x417595,0])
  }
  boxes.push([0,10.25,-53,72,20.5,10,white,0])
  for(const k of [0,1]){
-  const items=k?batches[k]:boxes
+  const items=k?batches[k].filter(a=>a[6]!==0x664022):boxes
   const mesh=new T.InstancedMesh(shapes[k],new T.MeshLambertMaterial(),items.length)
   const obj=new T.Object3D()
   items.forEach(([x,y,z,w,h,d,c,a],i)=>{
@@ -290,7 +300,82 @@ function localCampus(){
  scene.add(root)
  return root
 }
+function plazaDetails(){
+ const parts=[]
+ const block=(x,y,z,w,h,d,c)=>parts.push([x,y,z,w,h,d,c])
+ function batch(list,geometry,material){
+  const mesh=new T.InstancedMesh(geometry,material,list.length),obj=new T.Object3D()
+  list.forEach(([x,y,z,w,h,d,c],i)=>{
+   obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.updateMatrix()
+   mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,new T.Color(c))
+  })
+  mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
+ }
+ batch(batches[1].filter(a=>a[6]===0x664022),shapes[1],new T.MeshStandardMaterial({roughness:1}))
+ const panes=[]
+ for(const s of [-1,1]){
+  // Recessed ribbon windows and deep sills on the two wings.
+  for(let j=0;j<5;j++){
+   const y=5.8+j*3.3
+   block(19*s,y+1.08,.42,25.26,.15,.46,0xe5e6e1)
+   block(19*s,y-.99,.44,25.25,.09,.42,0xabb8bf)
+   for(let i=0;i<20;i++){
+    const x=s*(7.15+i*1.24)
+    block(x+s*.59,y,.515,.046,2,.11,0xd9dee0)
+    block(x,y+.44,.515,1.24,.054,.11,0xe5e7df)
+    if((i*7+j*3+(s+1))%11<4)block(x,y+.72,.47,1.13,.39,.025,0xb6c7cb)
+   }
+  }
+  // Continuous central curtain wall and light stone surrounds.
+  block(s*4.85,12.66,.525,.58,16.9,.31,0xf5f3ed)
+  block(s*1.5,12.66,.56,.14,16.9,.27,0xf4f5f2)
+  for(let j=0;j<12;j++){
+   const y=5.53+j*1.344
+   for(let i=0;i<3;i++)panes.push([s*(2.06+.94*i),y,.685,.921,1.321,.032,[0x125589,0x155483,0x165d95,0x0f5187][(j+3*i)%4]])
+  }
+  for(let j=0;j<6;j++){
+   const y=j?heights[j]+1.72:1.98
+   for(let i=0;i<39;i++){
+    const z=-.85-i*1.45
+    panes.push([36.25*s,y,z,.09,1.86,1.38,0x538297])
+    block(36.26*s,y+.4,z,.12,.06,1.45,0xf4f5f2)
+   }
+  }
+  for(let z of [.69,2.85])block(s*5.7,1.8,z,.57,3.6,.57,0x6c747c)
+  block(s*6.4,2.08,64,.95,4.16,.94,0xd8d6cb)
+  for(let i=0;i<79;i++)block(s*(7.1+i*.41),1.15,64,.055,2.3,.065,0x35434a)
+  for(let y of [.36,2.2])block(s*23.2,y,64,32.6,.075,.1,0x34434a)
+ }
+ block(0,4.56,64,13.12,.84,.7,0x112e50)
+ block(0,3.585,1.7,14.3,.054,3.48,0x8d979f)
+ block(0,4.91,1.7,14.4,.14,3.55,0x283238)
+ for(let i=0;i<8;i++)block(-4.9+i*1.4,3.54,2.76,.91,.05,.19,0xfff4cc)
+ // Staggered limestone pavers with darker inserts down the main walk.
+ const tiles=[]
+ for(let j=0;j<113;j++)for(let i=0;i<14;i++){
+  const x=i-6.5,z=4.2+j*.54+(i%2)*.27
+  if(Math.hypot(x,z-fz)<4.42)continue
+  if(Math.abs(x)<1&&(z>9&&z<24||z>40&&z<56))continue
+  const n=(i*19+j*29+i*j*7)%31
+  tiles.push([x,.014,z,.984,.023,.527,n<3?0x8b8986:[0xded9cd,0xc7c5bf,0xd3cfc6,0xe5dfd3][n%4]])
+ }
+ for(const [z,d] of [[16.5,15],[48,16]]){
+  block(0,.028,z,2,.07,d,0x65843d)
+  for(const s of [-1,1])block(s*.97,.058,z,.075,.11,d,0xa3a29a)
+  for(let i=0;i<d*4;i++){
+   const a=z-d/2+i*.25+.125
+   for(const s of [-1,1]){
+    block(s*.74,.105,a,.33,.145,.26,i%3?0x427230:0x548339)
+    block(s*.74,.2,a,.096,.065,.095,i%4?0xb73138:0xffca50)
+   }
+  }
+ }
+ batch(tiles,shapes[0],new T.MeshStandardMaterial({roughness:.82}))
+ batch(parts,shapes[0],new T.MeshStandardMaterial({roughness:.69}))
+ batch(panes,shapes[0],new T.MeshStandardMaterial({roughness:.16,metalness:.42,envMapIntensity:.84}))
+}
 async function bootGame(){
+ plazaDetails()
  const online=location.protocol!=='file:'
  const root=online?localCampus():await loadArchitecture()
  campusRoot=root

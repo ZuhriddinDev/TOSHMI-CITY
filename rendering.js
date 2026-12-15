@@ -62,8 +62,16 @@ async function loadArchitecture(){
  root.traverse(o=>{
   if(!o.isMesh)return
   let m=o.material
+  if(o.name==='Stone'){
+   const p=o.geometry.attributes.position
+   for(let i=0;i<p.count;i++){
+    if(Math.hypot(p.getX(i),p.getZ(i)-fz)<1.2&&p.getY(i)>.69)
+     p.setY(i,.69+(p.getY(i)-.69)*.165)
+   }
+   p.needsUpdate=true
+  }
   // Keep live localized labels and alpha-masked badges in front of their mounts.
-  if(/^(Badge|Inscription|Cloth)/.test(o.name)){o.visible=false;return}
+  if(/^(Badge|Inscription|Cloth|Bark)/.test(o.name)){o.visible=false;return}
   if(o.name.startsWith('FacadeGlass')){
    m.depthWrite=false;m.side=T.FrontSide;m.opacity=.64
    glass.push(o)
