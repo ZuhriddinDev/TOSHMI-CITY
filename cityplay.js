@@ -376,65 +376,39 @@ function makeStoreSign(text, bg, fg, w, h) {
 }
 
 function buildTrafficAndCrosswalks() {
- const majorRoads = D.roads.filter(([, w]) => w >= 7);
+ // 1-to-1 real OSM traffic signals (zebra crossings are baked directly into ground texture at 0 draw calls!)
  const poleMat = new T.MeshStandardMaterial({ color: 0x2c3640, roughness: .5 });
  const boxMat = new T.MeshStandardMaterial({ color: 0x161b20, roughness: .6 });
- const stripeMat = new T.MeshBasicMaterial({ color: 0xf4f5f0 });
- const placed = [];
+ const list = (D.signals && D.signals.length) ? D.signals : [];
 
- for (const [pts, width] of majorRoads) {
-  if (pts.length < 2) continue;
-  for (let i = 1; i < pts.length; i += Math.max(2, Math.floor(pts.length / 3))) {
-   const [x1, z1] = pts[i - 1], [x2, z2] = pts[i];
-   const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
-   if (len < 18) continue;
-   const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-   if (placed.some(([a, b]) => Math.hypot(a - mx, b - mz) < 120)) continue;
-   const [lx, lz] = fromCity(mx, mz);
-   if (Math.abs(lx) < 48 && lz > -65 && lz < 72) continue;
-   if (placed.length >= 10) break;
-   placed.push([mx, mz]);
+ list.forEach(([sx, sz], idx) => {
+  const [lx, lz] = fromCity(sx, sz);
+  const g = new T.Group();
+  g.position.set(lx, 0, lz);
 
-   const roadAngle = Math.atan2(dz, dx);
-   const g = new T.Group();
-   g.position.set(lx, 0, lz);
-   g.rotation.y = D.angle - roadAngle;
+  const pole = new T.Mesh(new T.CylinderGeometry(.09, .11, 5.2, 8), poleMat);
+  pole.position.set(3.2, 2.6, 3.2); g.add(pole);
+  const arm = new T.Mesh(new T.BoxGeometry(.12, .12, 2.2), poleMat);
+  arm.position.set(3.2, 4.9, 2.2); g.add(arm);
+  const head = new T.Mesh(new T.BoxGeometry(.38, 1.15, .34), boxMat);
+  head.position.set(3.2, 4.45, 1.3); g.add(head);
 
-   // Zebra crosswalk stripes
-   for (let s = -Math.floor(width / 2) + .5; s <= width / 2 - .5; s += 1.05) {
-    const stripe = new T.Mesh(new T.PlaneGeometry(3.2, .52), stripeMat);
-    stripe.rotation.x = -Math.PI / 2;
-    stripe.position.set(0, .025, s);
-    g.add(stripe);
-   }
+  const red = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xff2a2a }));
+  const yel = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xffc422 }));
+  const grn = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0x22e866 }));
+  red.position.set(3.0, 4.78, 1.3);
+  yel.position.set(3.0, 4.45, 1.3);
+  grn.position.set(3.0, 4.12, 1.3);
+  g.add(red, yel, grn);
+  scene.add(g);
+  trafficSignals.push({ x: lx, z: lz, group: g, red, yel, grn, offset: (idx % 2) * 8 });
 
-   // Traffic light pole on sidewalk
-   const sideZ = width / 2 + 1.6;
-   const pole = new T.Mesh(new T.CylinderGeometry(.09, .11, 5.2, 8), poleMat);
-   pole.position.set(2.2, 2.6, sideZ); g.add(pole);
-   const arm = new T.Mesh(new T.BoxGeometry(.12, .12, 2.4), poleMat);
-   arm.position.set(2.2, 4.9, sideZ - 1.1); g.add(arm);
-   const head = new T.Mesh(new T.BoxGeometry(.38, 1.15, .34), boxMat);
-   head.position.set(2.2, 4.45, sideZ - 1.9); g.add(head);
-
-   const red = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xff2a2a }));
-   const yel = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0xffc422 }));
-   const grn = new T.Mesh(new T.SphereGeometry(.11, 8, 8), new T.MeshBasicMaterial({ color: 0x22e866 }));
-   red.position.set(2.0, 4.78, sideZ - 1.9);
-   yel.position.set(2.0, 4.45, sideZ - 1.9);
-   grn.position.set(2.0, 4.12, sideZ - 1.9);
-   g.add(red, yel, grn);
-   scene.add(g);
-   trafficSignals.push({ x: lx, z: lz, red, yel, grn, offset: (placed.length % 2) * 8 });
-
-   // Night streetlamp glow at intersection
-   const lamp = new T.Mesh(new T.SphereGeometry(.26, 8, 8), new T.MeshBasicMaterial({ color: 0xffe4a0 }));
-   lamp.position.set(lx, 6.7, lz);
-   lamp.visible = false;
-   scene.add(lamp);
-   nightCityLamps.push(lamp);
-  }
- }
+  const lamp = new T.Mesh(new T.SphereGeometry(.26, 8, 8), new T.MeshBasicMaterial({ color: 0xffe4a0 }));
+  lamp.position.set(lx, 6.7, lz);
+  lamp.visible = false;
+  scene.add(lamp);
+  nightCityLamps.push(lamp);
+ });
 }
 
 function buildTrafficVehicles() {
@@ -501,45 +475,58 @@ function spawnParkedVehicles() {
 // 5. SHOPS (DORIXONA, KAFE, SUPERMARKET) & ENTERABLE INTERIORS
 // ============================================================================
 function buildShopsAndInteriors() {
- const shops = [
-  { id: 'dorixona', name: 'Dorixona 24/7', sign: 'DORIXONA 24/7  ✚', bg: '#0c5c3e', fg: '#baff7a', x: -34, z: 74, yaw: 0, item: 'Vitaminlar to‘plami', price: 18000 },
-  { id: 'kafe', name: 'Toshmi Kafe', sign: 'TOSHMI KAFE  ☕', bg: '#4e2918', fg: '#ffe0a6', x: 34, z: 74, yaw: 0, item: 'Kofe va kruassan', price: 24000 },
-  { id: 'market', name: 'Supermarket', sign: 'SUPERMARKET 24', bg: '#113c6b', fg: '#ffdf4d', x: -54, z: 74, yaw: 0, item: 'Suv va yegulik', price: 15000 },
-  { id: 'ttj3', name: '3-sonli talabalar turar joyi', sign: null, bg: '#0b3451', fg: '#ffffff', x: 60.7, z: -632, yaw: 0, item: 'Dam olish (Bepul)', price: 0 },
- ];
+ // 1-to-1 real OSM locations for Pharmacy, Cafe, Supermarket, and 3-sonli TTJ!
+ const doorGlowMat = new T.MeshBasicMaterial({ color: 0xcaff42, transparent: true, opacity: .38, side: T.DoubleSide });
+ const catStyle = {
+  pharmacy: { id: 'dorixona', bg: '#0c5c3e', fg: '#baff7a', item: 'Vitaminlar to‘plami', price: 18000 },
+  cafe:     { id: 'kafe',     bg: '#4e2918', fg: '#ffe0a6', item: 'Kofe va kruassan', price: 24000 },
+  shop:     { id: 'market',   bg: '#113c6b', fg: '#ffdf4d', item: 'Suv va yegulik', price: 15000 },
+ };
 
- const doorGlowMat = new T.MeshBasicMaterial({ color: 0xcaff42, transparent: true, opacity: .35, side: T.DoubleSide });
+ const selected = [];
+ const usedCat = new Set();
+ if (D.pois) {
+  // Sort by distance from TDTU main gate so closest real OSM pharmacy, cafe & supermarket are enterable
+  const sorted = D.pois
+   .filter(([, , , cat]) => catStyle[cat])
+   .map(p => { const [lx, lz] = fromCity(p[0], p[1]); return { p, lx, lz, d: Math.hypot(lx, lz - 64) }; })
+   .sort((a, b) => a.d - b.d);
 
- for (const s of shops) {
-  if (s.sign) {
-   // Streetfront pavilion for Dorixona, Kafe, Supermarket
-   const g = new T.Group();
-   g.position.set(s.x, 0, s.z);
-   g.rotation.y = s.yaw;
-   const body = new T.Mesh(new T.BoxGeometry(10, 4.2, 7), new T.MeshStandardMaterial({ color: 0xeae5db, roughness: .75 }));
-   body.position.set(0, 2.1, 3.5); body.castShadow = body.receiveShadow = true; g.add(body);
-   const awning = new T.Mesh(new T.BoxGeometry(10.2, .35, 1.4), new T.MeshStandardMaterial({ color: s.bg }));
-   awning.position.set(0, 3.2, -.4); g.add(awning);
-   const win = new T.Mesh(new T.PlaneGeometry(8.6, 2.4), new T.MeshStandardMaterial({ color: 0x265470, metalness: .5, roughness: .15 }));
-   win.position.set(0, 1.6, -.03); win.rotation.y = Math.PI; g.add(win);
-   const board = makeStoreSign(s.sign, s.bg, s.fg, 8.8, 1.05);
-   board.position.set(0, 3.72, -.08); board.rotation.y = Math.PI; g.add(board);
-   scene.add(g);
-   walls.push([s.x, s.z + 3.8, 5, 3.2]);
-   for (let gx = Math.floor(s.x - 5.5); gx <= Math.ceil(s.x + 5.5); gx++) {
-    for (let gz = Math.floor(s.z + .2); gz <= Math.ceil(s.z + 7.4); gz++) {
-     cityGrid[indexOfPoint(gx, gz)] = 1;
+  for (const entry of sorted) {
+   const [, , name, cat] = entry.p;
+   if (usedCat.has(cat)) continue;
+   // Find nearest unblocked exterior point within 18m
+   const cx0 = Math.round(entry.lx), cz0 = Math.round(entry.lz);
+   let bx = cx0, bz = cz0, best = Infinity;
+   for (let a = cx0 - 16; a <= cx0 + 16; a += 2) {
+    for (let b = cz0 - 16; b <= cz0 + 16; b += 2) {
+     if (cityBlocked(a, b)) continue;
+     const dist = Math.hypot(a - entry.lx, b - entry.lz);
+     if (dist < best) { best = dist; bx = a; bz = b; }
     }
    }
-   grids.clear();
-   zones.push([s.x, s.z - 2.4, s.name, 0, 0]);
+   if (best < Infinity) {
+    usedCat.add(cat);
+    selected.push({ ...catStyle[cat], name, x: bx, z: bz });
+   }
   }
-  // Glowing entrance marker
-  const ring = new T.Mesh(new T.RingGeometry(.55, .85, 24), doorGlowMat);
+ }
+ // Always include 3-sonli TTJ real dorm entrance
+ selected.push({ id: 'ttj3', name: '3-sonli talabalar turar joyi', bg: '#0b3451', fg: '#ffffff', x: 60.7, z: -632, item: 'Dam olish (Bepul)', price: 0, noSign: true });
+
+ for (const s of selected) {
+  const ring = new T.Mesh(new T.RingGeometry(.6, .95, 24), doorGlowMat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(s.x, .06, s.z - 1.1);
+  ring.position.set(s.x, .07, s.z);
   scene.add(ring);
-  enterableDoors.push({ ...s, doorX: s.x, doorZ: s.z - 1.1 });
+  let signMesh = null;
+  if (!s.noSign) {
+   signMesh = makeStoreSign(s.name.toUpperCase(), s.bg, s.fg, 4.8, .78);
+   signMesh.position.set(s.x, 3.2, s.z);
+   scene.add(signMesh);
+   if (!zones.some(z => z[2] === s.name)) zones.push([s.x, s.z, s.name, 0, 0]);
+  }
+  enterableDoors.push({ ...s, doorX: s.x, doorZ: s.z, ring, signMesh });
  }
 }
 
@@ -1010,26 +997,48 @@ function updateCityPlay(t, dt, light) {
  if (!cityState.ready) return;
  initCityAudio();
 
- // 1. Traffic light cycle
+ // 1. Traffic light cycle + distance culling for 60 FPS
  cityState.trafficPhase = t;
+ const cx = cam.position.x, cz = cam.position.z, cullD2 = 185 * 185;
  for (const sig of trafficSignals) {
+  const near = (sig.x - cx) ** 2 + (sig.z - cz) ** 2 < cullD2;
+  if (sig.group) sig.group.visible = near;
+  if (!near) continue;
   const p = (t + sig.offset) % 16;
   sig.red.visible = p < 7;
   sig.yel.visible = (p >= 7 && p < 9) || (p >= 14.5);
   sig.grn.visible = p >= 9 && p < 14.5;
  }
 
- // 2. Night city lamps & car headlights
+ // 2. Night city lamps & car headlights + distance culling
  const nightOn = light < .55;
- for (const l of nightCityLamps) l.visible = nightOn;
- for (const c of [...trafficCars, ...cityBuses, ...cityVehicles]) {
-  const hls = c.mesh?.userData?.headlights;
-  if (hls) for (const hl of hls) hl.visible = nightOn;
+ for (const l of nightCityLamps) {
+  l.visible = nightOn && (l.position.x - cx) ** 2 + (l.position.z - cz) ** 2 < cullD2;
+ }
+ for (const d of enterableDoors) {
+  const near = (d.doorX - cx) ** 2 + (d.doorZ - cz) ** 2 < cullD2;
+  if (d.ring) d.ring.visible = near;
+  if (d.signMesh) d.signMesh.visible = near;
  }
 
- // 3. Move traffic & buses
- for (const c of trafficCars) moveAlongRoad(c, dt, true);
- for (const b of cityBuses) moveAlongRoad(b, dt, false);
+ // 3. Move traffic & buses (with distance culling)
+ for (const c of trafficCars) {
+  moveAlongRoad(c, dt, true);
+  const near = (c.mesh.position.x - cx) ** 2 + (c.mesh.position.z - cz) ** 2 < cullD2;
+  c.mesh.visible = near;
+  if (near && c.mesh.userData?.headlights) for (const hl of c.mesh.userData.headlights) hl.visible = nightOn;
+ }
+ for (const b of cityBuses) {
+  moveAlongRoad(b, dt, false);
+  const near = b === cityState.busRide || (b.mesh.position.x - cx) ** 2 + (b.mesh.position.z - cz) ** 2 < cullD2;
+  b.mesh.visible = near;
+  if (near && b.mesh.userData?.headlights) for (const hl of b.mesh.userData.headlights) hl.visible = nightOn;
+ }
+ for (const v of cityVehicles) {
+  const near = v === cityState.vehicle || (v.x - cx) ** 2 + (v.z - cz) ** 2 < cullD2;
+  v.mesh.visible = near;
+  if (near && v.mesh.userData?.headlights) for (const hl of v.mesh.userData.headlights) hl.visible = nightOn;
+ }
 
  // 4. Wet asphalt after rain
  if (prefs.weather === 'rain') cityState.wetness = Math.min(1, cityState.wetness + dt * .45);

@@ -108,6 +108,13 @@ function paintDistrict(plan){
    c.restore()
   }
  }
+ if(D.crossings)for(const [x,z,ang,rw] of D.crossings){
+  c.save();c.translate(x,z);c.rotate(ang)
+  c.fillStyle=plan?'#ffffffcc':'#f0efe8'
+  const half=Math.max(2,rw/2-.4)
+  for(let s=-half;s<=half;s+=1.05)c.fillRect(-1.6,s-.24,3.2,.48)
+  c.restore()
+ }
  c.save();c.translate(-130.5,-120)
  for(let j=0;j<6;j++){
   c.strokeStyle=plan?'#70b78c':'#eed3b9';c.lineWidth=.25;c.beginPath();c.roundRect(-43-j*1.3,-79-j*1.3,86+j*2.6,158+j*2.6,43+j*1.3);c.stroke()
@@ -120,6 +127,7 @@ function paintDistrict(plan){
  if(plan){
   for(const [p] of D.buildings){outline(c,p);c.closePath();c.lineWidth=1;c.strokeStyle='#bfb4a7';c.stroke();c.fillStyle='#d9cec2';c.fill()}
   for(const [x,z] of D.stops){c.fillStyle='#188fc5';c.fillRect(x-4,z-4,8,8)}
+  if(D.signals)for(const [x,z] of D.signals){c.fillStyle='#e53935';c.beginPath();c.arc(x,z,3.6,0,7);c.fill()}
  }
  c.rotate(D.angle)
  if(!plan)c.clearRect(-39.8,-58,79.6,124)
@@ -174,15 +182,25 @@ function cityMap(g,size){
     }
    }
   }
-  for(const [x,z,n] of [...D.points,[0,0,'TOSHMI']]){
+  if(D.pois&&zoom>1.8){
+   const pCol={pharmacy:'#16a34a',cafe:'#ea580c',shop:'#2563eb',clinic:'#dc2626',service:'#7c3aed'}
+   for(const [x,z,n,cat] of D.pois){
+    const X=dx+x*k,Z=dz+z*k
+    if(X<20||X>1380||Z<100||Z>1290)continue
+    g.fillStyle='#fff';g.beginPath();g.arc(X,Z,8,0,7);g.fill()
+    g.fillStyle=pCol[cat]||'#006c74';g.beginPath();g.arc(X,Z,5.5,0,7);g.fill()
+    if(zoom>3.2)labelAt(x,z+20/k,n,0,pCol[cat]||'#154655',18)
+   }
+  }
+  for(const [x,z,n] of [...D.points,[0,0,'TDTU · 1-korpus']]){
    let area=D.labels.some(p=>p[2]===n)
-   if(zoom<=1.5&&['34-poliklinika','Hodjayev dahasi','Shifokorlar dahasi','Med-Tashmi'].includes(n))continue
+   if(zoom<=1.5&&['34-poliklinika','Hodjayev dahasi','Shifokorlar dahasi','Med-Tashmi','Ofarin restorani','Metan AYoQSh','68-bolalar bog‘chasi','106-bolalar bog‘chasi'].includes(n))continue
    const X=dx+x*k,Z=dz+z*k
    if(!area){
     g.fillStyle='#fff';g.beginPath();g.arc(X,Z,13,0,7);g.fill()
     g.fillStyle=n.includes('klinika')||n.includes('markazi')?'#d84a46':'#006c74';g.beginPath();g.arc(X,Z,9,0,7);g.fill()
    }
-   labelAt(x+(n==="TOSHMI"?75/k:0),z+(area?0:31/k),n,0,area?'#77756b':'#154655',area?26:24)
+   labelAt(x+(n==="TDTU · 1-korpus"?95/k:0),z+(area?0:31/k),n,0,area?'#77756b':'#154655',area?26:24)
   }
   if(zoom>8)for(const [x,z,n] of zones.slice(0,5))labelAt(...toCity(x,z),n,0,'#122d49',24)
   g.fillStyle='#e7f7fd';g.font='bold 29px Arial';g.fillText('TOSHMI CITY     /     SHIFOKORLAR',700,83)
