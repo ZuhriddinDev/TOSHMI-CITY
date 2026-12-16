@@ -104,7 +104,7 @@ function setupAAAUI() {
   {
    title: 'O‘zaro ta’sir va Binolar',
    items: [
-    ['E', 'Eshik, lift, o‘rindiq, do‘kon va yotoqxonaga kirish/chiqish'],
+    ['E', 'Eshik, lift, o‘rindiq, do‘kon, E’lonlar taxtasi va 401-doska'],
     ['1 – 6', 'Lift menyusida kerakli qavatni tanlash'],
    ],
   },
@@ -122,10 +122,11 @@ function setupAAAUI() {
    title: 'Telefon, Xarita va Multiplayer',
    items: [
     ['P', 'O‘yin ichidagi smartfonni ochish / yopish'],
-    ['T', 'Tezkor Chat (Onlayn yozishish)'],
-    ['G', 'Salom berish (👋 Emote — Multiplayer)'],
+    ['T', 'Tezkor Chat (Onlayn yozishish + 💬 ...)'],
+    ['G', 'Emotsiya menyusi (👋 👏 👍 📚 ☕ 📸)'],
+    ['N', 'Ovozli aloqa — Mikrofon (15 m WebRTC)'],
+    ['Tab', 'Onlayn talabalar jadvali (GPS + Chaqirish)'],
     ['M', 'Katta xarita va GPS navigatorni ochish / yopish'],
-    ['G‘ildirak / Sudrash', 'Katta xaritani kattalashtirish va surish'],
     ['Esc', 'Pauza / Asosiy menyu'],
    ],
   },
@@ -700,6 +701,7 @@ function openPhone(app = 'home') {
 }
 
 function closePhone() {
+ if (typeof mpSetTyping === 'function') mpSetTyping(false);
  if (mobile.open) mobile.close();
  if (active && !large) r.domElement.requestPointerLock?.()?.catch?.(() => {});
 }
@@ -790,21 +792,31 @@ function renderPhoneApp(app) {
    summonTaxi(kind, di >= 0 ? zones[di] : null);
   };
  } else if (app === 'chat') {
+  const safe = typeof esc === 'function' ? esc : (s => String(s ?? ''));
   const mpBanner = (typeof mpState !== 'undefined' && mpState.connected)
-   ? `<div class="card" style="border-color:#caff4266"><span style="color:#caff42;font-weight:800">🟢 JONLI CHAT · ${mpState.room} (${mpState.count} kishi)</span></div>`
+   ? `<div class="card" style="border-color:#caff4266"><span style="color:#caff42;font-weight:800">🟢 JONLI CHAT · ${safe(mpState.room)} (${mpState.count} talaba)</span></div>`
    : `<div class="card"><span class="muted">Oflayn rejim · Onlayn chat uchun menyudan Multiplayer’ga kiring</span></div>`;
-  const msgs = phoneData.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}"><b>${m.from}</b><br>${m.text}</div>`).join('');
+  const msgs = phoneData.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}"><b>${safe(m.from)}</b><br>${safe(m.text)}</div>`).join('');
   root.innerHTML = head('TDTU Chat') + mpBanner + `
    <div id="chatLog">${msgs}</div>
    <input id="pChatIn" placeholder="Xabar yozing...">
    <button class="primary" id="pChatSend">Yuborish</button>`;
   const log = document.getElementById('chatLog');
   log.scrollTop = log.scrollHeight;
+  const inpEl = document.getElementById('pChatIn');
+  let typTimer = null;
+  inpEl.oninput = () => {
+   if (typeof mpSetTyping === 'function') {
+    mpSetTyping(inpEl.value.trim().length > 0);
+    clearTimeout(typTimer);
+    typTimer = setTimeout(() => mpSetTyping(false), 3000);
+   }
+  };
+  inpEl.onblur = () => { if (typeof mpSetTyping === 'function') mpSetTyping(false); };
   const send = () => {
-   const inp = document.getElementById('pChatIn');
-   const txt = inp.value.trim();
+   const txt = inpEl.value.trim();
    if (!txt) return;
-   inp.value = '';
+   inpEl.value = '';
    if (typeof mpSendChat === 'function' && mpSendChat(txt)) return;
    phoneData.chat.push({ from: 'Siz', text: txt, me: true });
    const replies = [
@@ -820,7 +832,7 @@ function renderPhoneApp(app) {
    renderPhoneApp('chat');
   };
   document.getElementById('pChatSend').onclick = send;
-  document.getElementById('pChatIn').onkeydown = e => { if (e.key === 'Enter') send(); };
+  inpEl.onkeydown = e => { if (e.key === 'Enter') send(); };
  } else if (app === 'uni') {
   const list = SCHEDULE.map(([day, tm, room], i) => `
    <div class="card"><b>${day} · ${tm}</b><br>${room}<button data-room="${room.slice(0, 3)}" style="margin-top:6px">📍 Yo‘lni ko‘rsatish</button></div>`).join('');
@@ -889,6 +901,16 @@ function cityPlayBlocked(x, z) {
 }
 
 function cityPlayInteract() {
+ // 0. Live Foye E'LONLAR notice board & 401 Lecture Hall blackboard
+ if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0 && typeof openNoticeBoardModal === 'function') {
+  openNoticeBoardModal();
+  return true;
+ }
+ if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.2) < 4.5 && typeof openBlackboardModal === 'function') {
+  openBlackboardModal();
+  return true;
+ }
+
  // 1. Inside an interior: exit or buy at counter
  if (cityState.interior) {
   if (pos.z > 2.2 && Math.abs(pos.x - 1600) < 2.2) { exitInterior(); return true; }
@@ -985,9 +1007,19 @@ function cityPlayKey(e) {
   setTimeout(() => document.getElementById('pChatIn')?.focus(), 40);
   return true;
  }
+ if (e.code === 'Tab' && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
+  if (typeof toggleTabBoard === 'function') toggleTabBoard();
+  return true;
+ }
  if (e.code === 'KeyG' && !e.repeat && !ride && !liftMenu) {
   e.preventDefault();
-  if (typeof mpSendEmote === 'function') mpSendEmote('👋');
+  if (typeof toggleEmoteMenu === 'function') toggleEmoteMenu();
+  return true;
+ }
+ if (e.code === 'KeyN' && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
+  if (typeof toggleVoiceChat === 'function') toggleVoiceChat();
   return true;
  }
  if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
@@ -1006,6 +1038,8 @@ function cityPlayHint() {
  }
  if (cityState.busRide) return 'E · Avtobusdan tushish';
  if (cityState.vehicle) return '';
+ if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0) return 'E · Foye E’lonlar taxtasi (jonli)';
+ if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.2) < 4.5) return 'E · 401-xona doskasiga yozish (jonli)';
  if (!level) {
   const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
   if (door) return 'E · ' + door.name + ' ichiga kirish';

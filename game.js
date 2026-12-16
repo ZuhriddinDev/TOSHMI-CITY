@@ -179,21 +179,25 @@ startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){
-active=false;liftMenu=false;if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
+active=false;liftMenu=false;if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();if(tabBoard.open)tabBoard.close();if(boardModal.open)boardModal.close();if(blackboardModal.open)blackboardModal.close();if(typeof emoteMenu!=='undefined')emoteMenu.hidden=true;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
 label.textContent='Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!large&&!mobile.open)pause()}
+const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen())pause()}
 onblur=()=>{if(active)pause()}
 onkeydown=e=>{if(options.open||guide.open||mpModal.open)return
+if(tabBoard.open){if(e.code==='Tab'||e.code==='Escape'){e.preventDefault();toggleTabBoard(false)}return}
+if(boardModal.open){if(e.code==='Escape'){e.preventDefault();boardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
+if(blackboardModal.open){if(e.code==='Escape'){e.preventDefault();blackboardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
 if(mobile.open){if(e.code==='Escape'||e.code==='KeyP'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();closePhone()}return}
 if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!==query)toggleMap(false);return}
 if(active)actions(e)
 keys[e.code]=true
 if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON')start();return}
-if(e.code==='Escape'){pause();return}
+if(e.code==='Escape'){if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
 if(e.code==='KeyM'&&!e.repeat&&!ride&&!liftMenu)toggleMap(!large)}
 onkeyup=e=>keys[e.code]=false
-onmousemove=e=>{if(active&&!large&&!mobile.open&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.00048*prefs.sense;pitch=T.MathUtils.clamp(pitch-e.movementY*.00048*prefs.sense,-1.38,1.38)}}
+onmousemove=e=>{if(active&&!anyModalOpen()&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.00048*prefs.sense;pitch=T.MathUtils.clamp(pitch-e.movementY*.00048*prefs.sense,-1.38,1.38)}}
 const g=map.getContext('2d'),clock=new T.Clock()
 const zones=[[fx,fz,'Favvora'],[0,-10,'Foye'],[0,-34,'Ichki hovli'],[0,gateZ,'Asosiy darvoza'],[0,49,'Xiyobon'],[0,2,'1-korpus']]
 initDistrict()
@@ -326,7 +330,7 @@ if(large&&indoor){
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
 if(active){
-if(!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
+if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
 const input=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0))
 const sprinting=!!(keys.ShiftLeft||keys.ShiftRight)&&input.lengthSq()>0

@@ -1,16 +1,70 @@
-dialog{width:min(720px,94vw);background:radial-gradient(ellipse at top right,#193d49,#091c2e 70%);box-shadow:0 32px 110px #000a;max-height:90vh;overflow:auto;scrollbar-width:thin;color:#fff}
+/* AAA Main Menu Title Screen */
+#menu{background:radial-gradient(ellipse at 72% 45%,transparent 16%,#041220c8 74%),linear-gradient(95deg,#04111ef5 0%,#061a2ce0 34%,#071b2d55 58%,transparent 80%)!important;padding:6vw!important}
+#menu header{left:5vw;right:5vw;top:4.5vh;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:14px}
+.brand svg{width:46px;height:46px;color:#caff42;filter:drop-shadow(0 0 16px #caff4255)}
+.brand b{display:block;font:900 17px/1.05 Arial;letter-spacing:2.4px;color:#fff}
+.brand-sub{display:block;font:700 10.5px Arial;letter-spacing:2.2px;color:#9fc2d8;margin-top:4px}
+.header-right{display:flex;align-items:center;gap:12px}
+.server-pill{display:flex;align-items:center;gap:9px;background:#081c2ee0;border:1px solid #ffffff26;padding:10px 16px;border-radius:999px;font:700 12.5px Arial;color:#dbeaf5;backdrop-filter:blur(14px);box-shadow:0 8px 26px #0006}
+.dot-live{width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e}
+.hero-block{margin-bottom:3.2vh}
+#menu h1{font:1000 min(9.8vw,14.5vh)/.84 'Arial Black',Arial;letter-spacing:-.06em;transform:skew(-7deg);margin:0 0 16px;color:#fffdf8;text-shadow:0 16px 48px #000a}
+#menu h1 em{color:#caff42;text-shadow:0 0 38px #caff4248}
+.hero-accent{width:96px;height:4px;border-radius:4px;background:linear-gradient(90deg,#caff42,#38bdf8)}
+.menu-stack{display:flex;flex-direction:column;gap:10px;width:clamp(285px,24vw,370px)}
+.menu-stack button{width:100%;margin:0;padding:16px 22px;border-radius:14px;font:800 16px Arial;letter-spacing:.3px;position:relative;overflow:hidden;border:1px solid #ffffff24;box-shadow:0 12px 30px #0005}
+.menu-stack #play{background:linear-gradient(135deg,#d6ff5c,#b5f022);color:#081a28;border-color:#e8ff99;box-shadow:0 14px 36px #caff4238}
+.menu-stack #play:hover{transform:translateX(6px);filter:brightness(1.06)}
+.menu-stack button:not(#play){background:linear-gradient(135deg,#0d273ee8,#081929f0);color:#f1f8fc;backdrop-filter:blur(18px)}
+.menu-stack button:not(#play):hover{transform:translateX(6px);border-color:#caff4288;background:linear-gradient(135deg,#133654f2,#0b2338f5)}
+.menu-stack #mpBtn small{background:#caff4222;border:1px solid #caff4266;color:#d6ff6b;padding:4px 10px;border-radius:999px;font:800 11px Arial}
+
+dialog{width:min(760px,94vw);background:radial-gradient(ellipse at top right,#193d49,#091c2e 70%);box-shadow:0 32px 110px #000a;max-height:90vh;overflow:auto;scrollbar-width:thin;color:#fff}
 dialog::backdrop{background:#020d17ba;backdrop-filter:blur(8px)}
-dialog h2{font:900 30px Arial;margin:6px 0 14px;letter-spacing:-.8px}
+dialog h2{font:900 30px Arial;margin:6px 0 12px;letter-spacing:-.8px}
 dialog h2:before{content:"TDTU  /  TOSHMI CITY";display:block;color:#caff42;font:800 11px Arial;letter-spacing:3px;margin-bottom:8px}
-dialog .sub{font-size:14px;color:#b8cfe0;margin:0 0 18px}
+dialog .sub{font-size:14px;color:#b8cfe0;margin:0 0 16px}
 dialog nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 dialog button{font-size:14px;padding:12px 18px;border-radius:10px}
-dialog nav button,#mobile button,#cancelSettings,#resetSettings,#mpCancel,#mpLeave,.mp-rooms button{background:#ffffff0d;color:#eef6fd;border:1px solid #ffffff24}
-dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover,.mp-rooms button:hover{background:#caff42;color:#0a2136;border-color:#caff42}
-#mpModal label{margin:0;align-items:center;padding:12px 6px;border-bottom:1px solid #ffffff16;display:flex;justify-content:space-between;gap:16px;font-size:15px}
-#mpModal input,#mpModal select{color:#fff;background:#132d43;border:1px solid #ffffff33;padding:10px 12px;border-radius:9px;min-width:210px;font-size:14px}
-#mpModal .mp-rooms{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-#mpModal .mp-rooms button{padding:8px 13px;font-size:12.5px}
+dialog nav button,#mobile button,#cancelSettings,#resetSettings,#mpCancel,#mpLeave,#tabClose,#noticeClose,#bbClose,.copy-btn{background:#ffffff0d;color:#eef6fd;border:1px solid #ffffff24}
+dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover,.copy-btn:hover{background:#caff42;color:#0a2136;border-color:#caff42}
+#mpModal{width:min(860px,95vw)}
+.mp-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.mp-topbar .sub{margin:0}
+.mp-ping{background:#0d2a3d;border:1px solid #22c55e66;color:#86efac;padding:6px 12px;border-radius:999px;font:800 12px Arial;white-space:nowrap}
+.mp-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.mp-col{background:#ffffff07;border:1px solid #ffffff16;border-radius:16px;padding:14px 16px}
+.mp-sec-title{font:800 11.5px Arial;letter-spacing:1.8px;text-transform:uppercase;color:#caff42;margin-bottom:10px}
+#mpModal label,#blackboardModal label{margin:0;align-items:center;padding:9px 2px;border-bottom:1px solid #ffffff14;display:flex;justify-content:space-between;gap:12px;font-size:13.5px}
+#mpModal input,#mpModal select,#boardModal input,#blackboardModal input,#blackboardModal textarea{color:#fff;background:#132d43;border:1px solid #ffffff30;padding:9px 11px;border-radius:9px;min-width:175px;font-size:13.5px}
+#boardModal input,#blackboardModal textarea{width:100%;margin-top:10px;font-family:Arial}
+.mp-toggles{display:flex;gap:18px;padding-top:10px}
+.mp-toggles .chk{border:0!important;padding:4px 0!important;gap:8px;justify-content:flex-start;cursor:pointer}
+.mp-toggles input[type=checkbox]{min-width:auto!important;width:19px;height:19px}
+.room-list{display:flex;flex-direction:column;gap:7px;max-height:165px;overflow-y:auto}
+.room-item{display:flex;align-items:center;justify-content:space-between;background:#0e273c;border:1px solid #ffffff20;border-radius:10px;padding:9px 12px;color:#fff;cursor:pointer;font-size:13px;width:100%;text-align:left}
+.room-item:hover,.room-item.active{border-color:#caff42;background:#153852}
+.room-item .rcnt{color:#caff42;font-weight:800;font-size:12px}
+.copy-btn{width:100%;justify-content:center;margin-top:10px;padding:10px!important;font-size:13px!important}
+.mp-error{background:#ef444428;border:1px solid #ef4444;color:#fecaca;padding:10px 14px;border-radius:10px;margin-top:12px;font:700 13px Arial}
+#tabRows,#noticeList{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;margin-bottom:10px}
+.tab-row,.notice-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#ffffff09;border:1px solid #ffffff16;border-radius:12px;padding:10px 14px;font-size:13.5px}
+.tab-row .fac-badge{display:inline-block;padding:2px 8px;border-radius:999px;font:800 11px Arial;color:#fff;margin-left:6px}
+.tab-row .tab-acts{display:flex;gap:6px}
+.tab-row .tab-acts button{padding:7px 11px;font-size:12px}
+.notice-card{flex-direction:column;align-items:flex-start;gap:4px}
+.notice-card small{color:#9ab6c9;font-size:11.5px;margin:0}
+#voiceBadge{position:absolute;left:3vw;top:calc(5vh + 94px);background:#081a2de0;border:1px solid #ffffff26;padding:8px 14px;border-radius:11px;font:700 12.5px Arial;color:#dbeaf5}
+#voiceBadge.on{border-color:#22c55e;color:#86efac;box-shadow:0 0 18px #22c55e33}
+#inviteCard{position:absolute;right:3vw;bottom:14vh;width:320px;background:#0a2237f5;border:1.5px solid #caff42;border-radius:16px;padding:14px 16px;pointer-events:auto;box-shadow:0 18px 46px #000a;z-index:11}
+#inviteCard p{font-size:13.5px;margin:0 0 10px;color:#fff;line-height:1.45}
+#inviteCard .inv-btns{display:flex;gap:8px}
+#inviteCard button{padding:8px 12px;font-size:12.5px;flex:1;justify-content:center}
+#emoteMenu{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);display:flex;gap:8px;background:#081c2ef2;border:1px solid #caff4266;padding:10px 14px;border-radius:18px;pointer-events:auto;box-shadow:0 16px 46px #0009;z-index:11}
+#emoteMenu button{background:#ffffff10;color:#fff;border:1px solid #ffffff20;padding:10px 13px;border-radius:12px;font:700 13px Arial;gap:6px}
+#emoteMenu button:hover{background:#caff42;color:#0a2136;transform:translateY(-2px)}
+@media(max-width:760px){.mp-grid{grid-template-columns:1fr}}
 .dlg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .val-wrap{display:flex;align-items:center;gap:12px;width:48%;justify-content:flex-end}
 .val-wrap input[type=range]{flex:1}

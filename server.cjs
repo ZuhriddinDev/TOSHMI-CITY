@@ -1,10 +1,13 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
+const MAX_ROOM_PLAYERS = 30;
+const MAX_CONN_PER_IP = 12;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -22,19 +25,68 @@ const MIME = {
 };
 
 const BLOCKED = new Set(['.git', 'node_modules', '.single-block-test', '.test-build', '.district-test']);
+const COURSES = new Set(['1-kurs', '2-kurs', '3-kurs', '4-kurs', '5-kurs', '6-kurs', 'Magistr', 'Ordinator']);
+const FACULTIES = new Set(['Davolash', 'Pediatriya', 'Stomatologiya', 'Farmatsiya', 'Tibbiy profilaktika']);
+const COATS = new Set(['white', 'blue', 'navy', 'green']);
+const HAIRS = new Set(['black', 'brown', 'blonde']);
+const ALLOWED_EMOTES = new Set(['👋', '👏', '👍', '📚', '☕', '📸']);
 
-const rooms = new Map(); // roomId -> Map<playerId, { ws, state }>
+// roomId -> { passSalt, passHash, players: Map<id,{ws,state}>, notices: [], blackboard: {} }
+const rooms = new Map();
+const ipCounts = new Map();
 let nextId = 1;
 
 function cleanText(val, max = 32, fallback = '') {
-  return String(val || fallback).replace(/[<>]/g, '').trim().slice(0, max) || fallback;
+  return String(val ?? '')
+    .replace(/[\u0000-\u001f<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max) || fallback;
+}
+
+function tashkentClock() {
+  const d = new Date(Date.now() + 5 * 3600 * 1000);
+  return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+}
+
+function hashPass(pass, salt) {
+  return crypto.createHash('sha256').update(salt + ':' + pass).digest();
+}
+
+function verifyPass(pass, salt, expectedBuf) {
+  if (!expectedBuf) return true;
+  if (!pass) return false;
+  const actual = hashPass(pass, salt);
+  return actual.length === expectedBuf.length && crypto.timingSafeEqual(actual, expectedBuf);
+}
+
+function getOrCreateRoom(roomId, password) {
+  if (rooms.has(roomId)) return { room: rooms.get(roomId), created: false };
+  const cleanPass = String(password || '').trim().slice(0, 32);
+  const salt = cleanPass ? crypto.randomBytes(12).toString('hex') : null;
+  const room = {
+    passSalt: salt,
+    passHash: cleanPass ? hashPass(cleanPass, salt) : null,
+    players: new Map(),
+    notices: [
+      { author: 'TDTU Talabalar kengashi', text: 'Xush kelibsiz! 401-xonada ochiq muhokama va 201-xonada kutubxona ishlamoqda.', time: '09:00' },
+    ],
+    blackboard: {
+      title: '401 · MA’RUZA ZALI',
+      body: 'Toshkent davlat tibbiyot universiteti\nTalabalar jonli doskasi — yozish uchun E bosing',
+      author: 'TDTU',
+      time: '09:00',
+    },
+  };
+  rooms.set(roomId, room);
+  return { room, created: true };
 }
 
 function broadcast(roomId, payload, exceptId = null) {
   const room = rooms.get(roomId);
   if (!room) return;
   const raw = JSON.stringify(payload);
-  for (const [id, client] of room) {
+  for (const [id, client] of room.players) {
     if (id !== exceptId && client.ws.readyState === 1) {
       client.ws.send(raw);
     }
@@ -43,21 +95,50 @@ function broadcast(roomId, payload, exceptId = null) {
 
 function getOnlineStats() {
   let online = 0;
-  const list = {};
-  for (const [roomId, room] of rooms) {
-    if (room.size > 0) {
-      list[roomId] = room.size;
-      online += room.size;
-    }
+  const defaultRooms = ['TDTU-Asosiy', 'TDTU-2', '3-sonli-TTJ'];
+  const list = [];
+  const seen = new Set();
+  for (const r of defaultRooms) {
+    const rm = rooms.get(r);
+    const count = rm ? rm.players.size : 0;
+    online += count;
+    seen.add(r);
+    list.push({ name: r, count, max: MAX_ROOM_PLAYERS, locked: !!(rm && rm.passHash) });
+  }
+  for (const [name, rm] of rooms) {
+    if (seen.has(name) || rm.players.size === 0) continue;
+    online += rm.players.size;
+    list.push({ name, count: rm.players.size, max: MAX_ROOM_PLAYERS, locked: !!rm.passHash });
   }
   return { online, rooms: list };
 }
 
+function setSecurityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+}
+
+function isAllowedOrigin(origin, host) {
+  if (!origin || origin === 'null') return true; // desktop file:// or non-browser client
+  try {
+    const u = new URL(origin);
+    if (u.host === host) return true;
+    if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return true;
+    if (u.hostname === 'toshmi-city.onrender.com') return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 const server = http.createServer((req, res) => {
+  setSecurityHeaders(res);
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
 
   if (urlPath === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('{"ok":true}');
   }
 
@@ -114,13 +195,33 @@ const server = http.createServer((req, res) => {
   });
 });
 
-// Real-time Multiplayer WebSocket Server (/ws)
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16384 });
+// Secure Real-Time Multiplayer WebSocket Server (/ws)
+const wss = new WebSocketServer({
+  server,
+  path: '/ws',
+  maxPayload: 12288,
+  verifyClient: (info, done) => {
+    const ok = isAllowedOrigin(info.origin, info.req.headers.host);
+    done(ok, ok ? 200 : 403, ok ? '' : 'Forbidden origin');
+  },
+});
 
-wss.on('connection', (ws) => {
+function clampNum(n, min, max, fallback) {
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+}
+
+wss.on('connection', (ws, req) => {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local').split(',')[0].trim();
+  const curIp = (ipCounts.get(ip) || 0) + 1;
+  if (curIp > MAX_CONN_PER_IP) {
+    ws.close(1008, 'Too many connections');
+    return;
+  }
+  ipCounts.set(ip, curIp);
+
   const id = String(nextId++);
   let roomId = null;
-  let lastChat = 0;
+  const limits = { state: 0, chat: 0, emote: 0, invite: 0, notice: 0, bb: 0, rtc: 0 };
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
@@ -128,78 +229,184 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg.type !== 'string') return;
+    const now = Date.now();
+
+    if (msg.type === 'ping_req') {
+      ws.send(JSON.stringify({ type: 'ping_res', t: Number(msg.t) || now }));
+      return;
+    }
 
     if (msg.type === 'join') {
-      if (roomId && rooms.has(roomId)) {
-        rooms.get(roomId).delete(id);
-        broadcast(roomId, { type: 'leave', id });
+      const targetRoomId = cleanText(msg.room, 24, 'TDTU-Asosiy');
+      const { room, created } = getOrCreateRoom(targetRoomId, msg.password);
+
+      if (!created && !verifyPass(String(msg.password || ''), room.passSalt, room.passHash)) {
+        ws.send(JSON.stringify({ type: 'join_error', reason: 'Xona paroli noto‘g‘ri!' }));
+        return;
       }
-      roomId = cleanText(msg.room, 24, 'TDTU-Asosiy');
-      if (!rooms.has(roomId)) rooms.set(roomId, new Map());
-      const room = rooms.get(roomId);
+      if (room.players.size >= MAX_ROOM_PLAYERS) {
+        ws.send(JSON.stringify({ type: 'join_error', reason: 'Xona to‘lgan (maksimal 30 talaba)!' }));
+        return;
+      }
+
+      if (roomId && rooms.has(roomId)) {
+        const old = rooms.get(roomId);
+        old.players.delete(id);
+        broadcast(roomId, { type: 'leave', id, count: old.players.size });
+        if (old.players.size === 0) rooms.delete(roomId);
+      }
+
+      roomId = targetRoomId;
+      const course = COURSES.has(msg.course) ? msg.course : '1-kurs';
+      const faculty = FACULTIES.has(msg.faculty) ? msg.faculty : 'Davolash';
+      const coat = COATS.has(msg.coat) ? msg.coat : 'white';
+      const hair = HAIRS.has(msg.hair) ? msg.hair : 'black';
+
       const state = {
         id,
         name: cleanText(msg.name, 20, 'Talaba-' + id),
-        course: cleanText(msg.course, 16, '1-kurs'),
-        coat: cleanText(msg.coat, 16, 'white'),
-        x: Number(msg.x) || 0,
-        y: Number(msg.y) || 1.72,
-        z: Number(msg.z) || 37.5,
-        yaw: Number(msg.yaw) || 0,
-        level: Number(msg.level) || 0,
+        course,
+        faculty,
+        coat,
+        hair,
+        glasses: !!msg.glasses,
+        steth: !!msg.steth,
+        x: clampNum(Number(msg.x), -900, 1700, 0),
+        y: clampNum(Number(msg.y), -5, 180, 1.72),
+        z: clampNum(Number(msg.z), -1450, 900, 37.5),
+        yaw: clampNum(Number(msg.yaw), -100, 100, 0),
+        level: Math.max(0, Math.min(5, Math.floor(Number(msg.level) || 0))),
+        place: cleanText(msg.place, 32, 'Favvora'),
         moving: false,
         seated: false,
-        vehicle: '',
+        typing: false,
+        voice: false,
+        ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
-      const existing = Array.from(room.values()).map((c) => c.state);
-      room.set(id, { ws, state });
-      ws.send(JSON.stringify({ type: 'welcome', id, room: roomId, players: existing, count: room.size }));
-      broadcast(roomId, { type: 'join', player: state, count: room.size }, id);
+
+      const existing = Array.from(room.players.values()).map((c) => c.state);
+      room.players.set(id, { ws, state });
+
+      ws.send(JSON.stringify({
+        type: 'welcome',
+        id,
+        room: roomId,
+        locked: !!room.passHash,
+        players: existing,
+        count: room.players.size,
+        notices: room.notices,
+        blackboard: room.blackboard,
+      }));
+      broadcast(roomId, { type: 'join', player: state, count: room.players.size }, id);
       return;
     }
 
     if (!roomId || !rooms.has(roomId)) return;
     const room = rooms.get(roomId);
-    const client = room.get(id);
+    const client = room.players.get(id);
     if (!client) return;
 
     if (msg.type === 'state') {
+      if (now - limits.state < 35) return;
+      limits.state = now;
       const s = client.state;
-      if (Number.isFinite(msg.x)) s.x = msg.x;
-      if (Number.isFinite(msg.y)) s.y = msg.y;
-      if (Number.isFinite(msg.z)) s.z = msg.z;
-      if (Number.isFinite(msg.yaw)) s.yaw = msg.yaw;
-      if (Number.isInteger(msg.level)) s.level = msg.level;
+      s.x = clampNum(Number(msg.x), -900, 1700, s.x);
+      s.y = clampNum(Number(msg.y), -5, 180, s.y);
+      s.z = clampNum(Number(msg.z), -1450, 900, s.z);
+      s.yaw = clampNum(Number(msg.yaw), -100, 100, s.yaw);
+      if (Number.isInteger(msg.level)) s.level = Math.max(0, Math.min(5, msg.level));
+      if (typeof msg.place === 'string') s.place = cleanText(msg.place, 32, s.place);
+      if (Number.isFinite(msg.ping)) s.ping = clampNum(msg.ping, 0, 999, s.ping);
       s.moving = !!msg.moving;
       s.seated = !!msg.seated;
-      s.vehicle = typeof msg.vehicle === 'string' ? msg.vehicle.slice(0, 16) : '';
-      broadcast(roomId, { type: 'state', id, x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: s.level, moving: s.moving, seated: s.seated, vehicle: s.vehicle }, id);
+      broadcast(roomId, {
+        type: 'state', id,
+        x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: s.level,
+        place: s.place, ping: s.ping, moving: s.moving, seated: s.seated,
+      }, id);
     } else if (msg.type === 'chat') {
-      const now = Date.now();
-      if (now - lastChat < 350) return;
-      lastChat = now;
+      if (now - limits.chat < 550) return;
+      limits.chat = now;
       const text = cleanText(msg.text, 180, '');
       if (!text) return;
-      const d = new Date(Date.now() + 5 * 3600 * 1000);
-      const time = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-      broadcast(roomId, { type: 'chat', id, name: client.state.name, course: client.state.course, text, time });
+      broadcast(roomId, {
+        type: 'chat', id,
+        name: client.state.name,
+        course: client.state.course,
+        faculty: client.state.faculty,
+        text,
+        time: tashkentClock(),
+      });
+    } else if (msg.type === 'typing') {
+      const typing = !!msg.typing;
+      if (client.state.typing !== typing) {
+        client.state.typing = typing;
+        broadcast(roomId, { type: 'typing', id, typing }, id);
+      }
     } else if (msg.type === 'emote') {
-      const emote = cleanText(msg.emote, 8, '👋');
+      if (now - limits.emote < 400) return;
+      limits.emote = now;
+      const emote = ALLOWED_EMOTES.has(msg.emote) ? msg.emote : '👋';
       broadcast(roomId, { type: 'emote', id, name: client.state.name, emote });
+    } else if (msg.type === 'invite') {
+      if (now - limits.invite < 1500) return;
+      limits.invite = now;
+      const target = room.players.get(String(msg.to || ''));
+      if (!target || target.ws.readyState !== 1) return;
+      target.ws.send(JSON.stringify({
+        type: 'invite',
+        fromId: id,
+        fromName: client.state.name,
+        fromFaculty: client.state.faculty,
+        place: client.state.place,
+        x: client.state.x,
+        z: client.state.z,
+        level: client.state.level,
+      }));
+    } else if (msg.type === 'notice_add') {
+      if (now - limits.notice < 1500) return;
+      limits.notice = now;
+      const text = cleanText(msg.text, 110, '');
+      if (!text) return;
+      const entry = { author: `${client.state.name} (${client.state.course})`, text, time: tashkentClock() };
+      room.notices.unshift(entry);
+      if (room.notices.length > 8) room.notices.pop();
+      broadcast(roomId, { type: 'notices', notices: room.notices });
+    } else if (msg.type === 'blackboard_set') {
+      if (now - limits.bb < 1200) return;
+      limits.bb = now;
+      const title = cleanText(msg.title, 44, '401 · MA’RUZA ZALI');
+      const body = String(msg.body ?? '').replace(/[\u0000-\u0008\u000b-\u001f<>]/g, '').trim().slice(0, 260);
+      if (!body) return;
+      room.blackboard = { title, body, author: `${client.state.name} (${client.state.faculty})`, time: tashkentClock() };
+      broadcast(roomId, { type: 'blackboard', blackboard: room.blackboard });
+    } else if (msg.type === 'voice_state') {
+      client.state.voice = !!msg.on;
+      broadcast(roomId, { type: 'voice_state', id, on: client.state.voice }, id);
+    } else if (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
+      if (now - limits.rtc < 20) return;
+      limits.rtc = now;
+      const target = room.players.get(String(msg.to || ''));
+      if (!target || target.ws.readyState !== 1) return;
+      const payload = { type: msg.type, from: id };
+      if (msg.sdp) payload.sdp = msg.sdp;
+      if (msg.candidate) payload.candidate = msg.candidate;
+      target.ws.send(JSON.stringify(payload));
     }
   });
 
   ws.on('close', () => {
+    const leftIp = (ipCounts.get(ip) || 1) - 1;
+    if (leftIp <= 0) ipCounts.delete(ip); else ipCounts.set(ip, leftIp);
     if (roomId && rooms.has(roomId)) {
       const room = rooms.get(roomId);
-      room.delete(id);
-      if (room.size === 0) rooms.delete(roomId);
-      else broadcast(roomId, { type: 'leave', id, count: room.size });
+      room.players.delete(id);
+      if (room.players.size === 0) rooms.delete(roomId);
+      else broadcast(roomId, { type: 'leave', id, count: room.players.size });
     }
   });
 });
 
-// Keep WebSocket connections alive behind Render reverse proxy
 setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.isAlive) { ws.terminate(); continue; }
@@ -209,5 +416,5 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`TOSHMI CITY server (HTTP + WS) listening on http://0.0.0.0:${PORT}`);
+  console.log(`TOSHMI CITY secure server (HTTP + WSS) listening on http://0.0.0.0:${PORT}`);
 });
