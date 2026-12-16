@@ -501,6 +501,27 @@ const CURB_PARKING_SPOTS = [
  [28.44, -564.59, -3.12], [27.21, -699.7, -3.141],
 ];
 
+let uzPlateTex = null;
+function getUzPlateTexture() {
+ if (uzPlateTex) return uzPlateTex;
+ const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+ const g = c.getContext('2d');
+ g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 256, 64);
+ g.strokeStyle = '#111827'; g.lineWidth = 4; g.strokeRect(2, 2, 252, 60);
+ g.fillStyle = '#111827'; g.fillRect(54, 4, 3, 56);
+ g.font = '900 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+ g.fillText('01', 28, 34);
+ g.font = '900 32px Arial';
+ g.fillText('T 777 DA', 140, 34);
+ // UZ flag strip on right
+ g.fillStyle = '#009abb'; g.fillRect(218, 8, 28, 12);
+ g.fillStyle = '#ffffff'; g.fillRect(218, 20, 28, 12);
+ g.fillStyle = '#1eb543'; g.fillRect(218, 32, 28, 12);
+ g.fillStyle = '#009abb'; g.font = '900 13px Arial'; g.fillText('UZ', 232, 53);
+ uzPlateTex = new T.CanvasTexture(c); uzPlateTex.colorSpace = T.SRGBColorSpace;
+ return uzPlateTex;
+}
+
 function setupCarWheelRig(root, targetLen) {
  root.updateMatrixWorld(true);
  let box = new T.Box3().setFromObject(root);
@@ -521,34 +542,84 @@ function setupCarWheelRig(root, targetLen) {
  root.position.z -= center.z;
  root.position.y -= box.min.y;
  root.updateMatrixWorld(true);
+ const finalBox = new T.Box3().setFromObject(root);
+ const finalSize = new T.Vector3(); finalBox.getSize(finalSize);
 
  const wrapper = new T.Group();
  wrapper.add(root);
 
- // Zero-lag rendering + realistic AAA showroom paint calibration (prevents liquid-chrome distortion!)
+ // AAA Showroom Automotive Paint Calibration (smooth lacquered clearcoat + brushed alloy rims + dark glass + matte tires!)
  root.traverse(o => {
   if (!o.isMesh) return;
   o.castShadow = false;
   o.receiveShadow = true;
+  if (o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
   const mats = Array.isArray(o.material) ? o.material : [o.material];
-  for (const m of mats) {
-   if (!m || !m.isMeshStandardMaterial) continue;
+  const upgraded = mats.map(m => {
+   if (!m || !m.isMeshStandardMaterial) return m;
    const nm = (m.name || '').toLowerCase();
+   const isWheelPart = /wheel_/i.test(o.parent?.name || '');
    if (/tire|tyre|rubber/.test(nm) && !/rim|disk|disc|brake|hub|caliper/.test(nm)) {
-    m.metalness = 0.04; m.roughness = 0.88; m.envMapIntensity = 0.15;
-   } else if (/glass|window|windscreen/.test(nm) && !/red|orange|tail|signal/.test(nm)) {
-    m.metalness = 0.14; m.roughness = 0.14; m.envMapIntensity = 0.48;
-   } else if (/chrome|rim|alloy|exhaust|mirror/.test(nm)) {
-    m.metalness = Math.min(m.metalness ?? 0.6, 0.65);
-    m.roughness = Math.max(m.roughness ?? 0.28, 0.24);
-    m.envMapIntensity = 0.45;
-   } else {
-    m.metalness = Math.min(m.metalness ?? 0.25, 0.30);
-    m.roughness = Math.max(m.roughness ?? 0.28, 0.24);
-    m.envMapIntensity = 0.38;
+    m.metalness = 0.04; m.roughness = 0.88; m.envMapIntensity = 0.14;
+    return m;
    }
-  }
+   if (/glass|window|windscreen/.test(nm) && !/red|orange|tail|signal/.test(nm)) {
+    m.metalness = 0.16; m.roughness = 0.10; m.envMapIntensity = 0.52;
+    return m;
+   }
+   if (/chrome|rim|alloy|exhaust|mirror/.test(nm) || (isWheelPart && !/tire|tyre|rubber/.test(nm))) {
+    // Crisp metallic brushed alloy rim (never chalky white plastic!)
+    if (!m.map && m.color && m.color.r > 0.85 && m.color.g > 0.85 && m.color.b > 0.85) m.color.setHex(0xc6d0da);
+    m.metalness = 0.72; m.roughness = 0.24; m.envMapIntensity = 0.55;
+    return m;
+   }
+   if (/interior|leather|cuero|carpet|seat|plastic|grille|grid|base/.test(nm)) {
+    m.metalness = Math.min(m.metalness ?? 0.12, 0.16);
+    m.roughness = Math.max(m.roughness ?? 0.58, 0.52);
+    m.envMapIntensity = 0.25;
+    return m;
+   }
+   // True AAA lacquered automotive clearcoat paint!
+   const phys = new T.MeshPhysicalMaterial({
+    name: m.name,
+    color: m.color ? m.color.clone() : new T.Color(0xffffff),
+    map: m.map || null,
+    normalMap: m.normalMap || null,
+    roughnessMap: m.roughnessMap || null,
+    metalness: Math.min(m.metalness ?? 0.28, 0.34),
+    roughness: Math.max(m.roughness ?? 0.26, 0.22),
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 0.44,
+    transparent: m.transparent,
+    opacity: m.opacity,
+   });
+   return phys;
+  });
+  o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
  });
+
+ // Add real Uzbek License Plates (01 | T 777 DA) & crisp LED Headlight/Taillight glow bars!
+ const halfL = finalSize.z / 2;
+ const halfW = finalSize.x / 2;
+ const plateMat = new T.MeshBasicMaterial({ map: getUzPlateTexture() });
+ const plateF = new T.Mesh(new T.PlaneGeometry(.48, .12), plateMat);
+ plateF.position.set(0, .44, halfL + .018); wrapper.add(plateF);
+ const plateR = new T.Mesh(new T.PlaneGeometry(.48, .12), plateMat);
+ plateR.position.set(0, .54, -halfL - .018); plateR.rotation.y = Math.PI; wrapper.add(plateR);
+
+ const brakeMat = new T.MeshBasicMaterial({ color: 0xff2424, transparent: true, opacity: .88 });
+ const headGlowMat = new T.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: .9 });
+ const brakeLights = [];
+ const headLights = [];
+ for (const sx of [-halfW * .66, halfW * .66]) {
+  const hl = new T.Mesh(new T.SphereGeometry(.085, 8, 6), headGlowMat);
+  hl.scale.set(1.6, .65, .4); hl.position.set(sx, .66, halfL - .06); hl.visible = false;
+  wrapper.add(hl); headLights.push(hl);
+  const bl = new T.Mesh(new T.SphereGeometry(.085, 8, 6), brakeMat);
+  bl.scale.set(1.7, .65, .4); bl.position.set(sx, .74, -halfL + .06); bl.visible = false;
+  wrapper.add(bl); brakeLights.push(bl);
+ }
 
  // 1) Prefer pre-baked optimized Wheel_FL/FR/RL/RR nodes from optimize-cars.cjs
  const wheels = [];
@@ -571,7 +642,7 @@ function setupCarWheelRig(root, targetLen) {
    spinGrp.attach(node);
    wheels.push({ steerGrp, spinGrp, front: q.startsWith('F') });
   }
-  return { wrapper, wheels };
+  return { wrapper, wheels, cabinHeight: finalBox.max.y, headLights, brakeLights };
  }
 
  // 2) Fallback quadrant detector for any ungrouped wheels
@@ -605,7 +676,7 @@ function setupCarWheelRig(root, targetLen) {
   for (const it of items) spinGrp.attach(it.mesh);
   wheels.push({ steerGrp, spinGrp, front: q.startsWith('F') });
  }
- return { wrapper, wheels };
+ return { wrapper, wheels, cabinHeight: finalBox.max.y, headLights, brakeLights };
 }
 
 const glbLoader = typeof GLTFLoader !== 'undefined' ? new GLTFLoader() : null;
@@ -636,11 +707,15 @@ function attachRealGLB(car, template) {
  const meta = GLB_CAR_CATALOG[car.glbKey] || GLB_CAR_CATALOG.malibu;
  car.glbLoaded = true;
  const cloned = template.clone(true);
- const { wrapper, wheels } = setupCarWheelRig(cloned, meta.len);
+ const { wrapper, wheels, cabinHeight, headLights, brakeLights } = setupCarWheelRig(cloned, meta.len);
  // Keep contact shadow child (index 0), replace any previous car model
  while (car.mesh.children.length > 1) car.mesh.remove(car.mesh.children[1]);
  car.mesh.add(wrapper);
+ car.bodyRig = wrapper;
  car.wheels = wheels;
+ car.cabinHeight = cabinHeight || 1.44;
+ car.headLights = headLights || [];
+ car.brakeLights = brakeLights || [];
 }
 
 function loadRealGLBForCar(car, priority = false) {
@@ -781,15 +856,26 @@ function updateGLBCarsAndAudio(t, dt) {
    c.mesh.rotation.y = c.yaw;
   }
 
-  // Spin & steer real 3D wheels!
-  const spd = cityState.vehicle === c && cityState.seatIndex === 0 ? cityState.speed : (c.speed || 0);
-  const st = cityState.vehicle === c && cityState.seatIndex === 0 ? (cityState.steer || 0) : (c.steer || 0);
+  // Spin & steer real 3D wheels + dynamic suspension pitch/roll & LED brake/headlights!
+  const isMyCar = cityState.vehicle === c && cityState.seatIndex === 0;
+  const spd = isMyCar ? cityState.speed : (c.speed || 0);
+  const st = isMyCar ? (cityState.steer || 0) : (c.steer || 0);
   if (c.wheels && c.wheels.length) {
    const spinDelta = (spd * dt) / .34;
    for (const w of c.wheels) {
     w.spinGrp.rotation.x += spinDelta;
     if (w.front) w.steerGrp.rotation.y = st * .45;
    }
+  }
+  if (c.bodyRig) {
+   const braking = isMyCar && (keys.Space || (keys.KeyS && spd > 1));
+   const accel = isMyCar && keys.KeyW ? 1 : (braking ? -1.4 : 0);
+   const targetPitch = -accel * 0.022;
+   const targetRoll = -st * Math.min(1, Math.abs(spd) / 16) * 0.045;
+   c.bodyRig.rotation.x += (targetPitch - c.bodyRig.rotation.x) * Math.min(1, dt * 8);
+   c.bodyRig.rotation.z += (targetRoll - c.bodyRig.rotation.z) * Math.min(1, dt * 8);
+   if (c.brakeLights) for (const bl of c.brakeLights) bl.visible = braking;
+   if (c.headLights) for (const hl of c.headLights) hl.visible = (typeof sun !== 'undefined' && sun.intensity < 1.35) || isMyCar;
   }
  }
 

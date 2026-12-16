@@ -16,101 +16,121 @@ let tone=ac.createOscillator(),env=ac.createGain(),now=ac.currentTime,v=.014*((p
 tone.frequency.setValueAtTime(1900+Math.random()*650,now);tone.frequency.linearRampToValueAtTime(3200,now+.09)
 env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(Math.max(.0002,v),now+.04);env.gain.exponentialRampToValueAtTime(.0001,now+.16)
 tone.connect(env).connect(ac.destination);tone.start();tone.stop(now+.18)},4300)}
-// Reusable AAA procedural CanvasTextures for sculpted human faces & tailored TDTU medical coats
-let _aaaFaceTex=null,_aaaCoatTex=null,_aaaHeadGeo=null
-function getAAAFaceTexture(){
- if(_aaaFaceTex)return _aaaFaceTex
- const c=document.createElement('canvas');c.width=512;c.height=256
+// Reusable AAA procedural 1024x512 CanvasTextures for Male & Female faces + tailored TDTU medical coats
+const _aaaFaceTexMap={male:null,female:null};let _aaaCoatTex=null,_aaaHeadGeo=null
+function getAAAFaceTexture(gender='male'){
+ const key=gender==='female'?'female':'male'
+ if(_aaaFaceTexMap[key])return _aaaFaceTexMap[key]
+ const fem=key==='female'
+ const c=document.createElement('canvas');c.width=1024;c.height=512
  const g=c.getContext('2d')
- // Neutral warm-white base so MeshStandardMaterial color tints natural skin tones cleanly
- g.fillStyle='#fff6ee';g.fillRect(0,0,512,256)
- // Subtle cheek & forehead shading around front face (u=0.5 -> x=256)
- const glow=g.createRadialGradient(256,126,18,256,126,115)
- glow.addColorStop(0,'rgba(255,250,245,0.22)')
- glow.addColorStop(0.65,'rgba(218,176,154,0.14)')
- glow.addColorStop(1,'rgba(170,126,104,0.28)')
- g.fillStyle=glow;g.fillRect(0,0,512,256)
- // Soft rosy cheeks
+ // Smooth luminous skin base (neutral warm-ivory so material color tints naturally!)
+ g.fillStyle='#fff6ef';g.fillRect(0,0,1024,512)
+ // Soft 3D facial contour shading (forehead highlight, temple/jaw softness)
+ const glow=g.createRadialGradient(512,265,30,512,265,240)
+ glow.addColorStop(0,'rgba(255,252,248,0.28)')
+ glow.addColorStop(0.55,'rgba(225,184,160,0.12)')
+ glow.addColorStop(1,'rgba(165,118,96,0.30)')
+ g.fillStyle=glow;g.fillRect(0,0,1024,512)
+ // Warm healthy cheek blush
  for(const sx of [-1,1]){
-  const chk=g.createRadialGradient(256+sx*34,146,2,256+sx*34,146,22)
-  chk.addColorStop(0,'rgba(224,132,124,0.22)');chk.addColorStop(1,'rgba(224,132,124,0)')
-  g.fillStyle=chk;g.beginPath();g.arc(256+sx*34,146,22,0,Math.PI*2);g.fill()
+  const chk=g.createRadialGradient(512+sx*78,318,4,512+sx*78,318,fem?48:36)
+  chk.addColorStop(0,fem?'rgba(235,120,126,0.34)':'rgba(218,132,120,0.18)')
+  chk.addColorStop(1,'rgba(235,120,126,0)')
+  g.fillStyle=chk;g.beginPath();g.arc(512+sx*78,318,fem?48:36,0,Math.PI*2);g.fill()
  }
- // Realistic eyes (sclera, warm dark-brown iris, pupil, specular catchlight, upper lash)
+ // Expressive AAA eyes positioned cleanly BELOW the hairline (ey = 276 on 512px height!)
  for(const sx of [-1,1]){
-  const ex=256+sx*22,ey=122
-  g.fillStyle='rgba(155,112,92,0.28)';g.beginPath();g.ellipse(ex,ey-2,13.5,8.5,0,0,Math.PI*2);g.fill()
-  g.fillStyle='#fbfdff';g.beginPath();g.ellipse(ex,ey,11.5,6.2,0,0,Math.PI*2);g.fill()
-  g.fillStyle='#3b2518';g.beginPath();g.arc(ex,ey,5.0,0,Math.PI*2);g.fill()
-  g.fillStyle='#110d0b';g.beginPath();g.arc(ex,ey,2.7,0,Math.PI*2);g.fill()
-  g.fillStyle='#ffffff';g.beginPath();g.arc(ex-1.8,ey-1.8,1.5,0,Math.PI*2);g.fill()
-  // Upper eyelid & lash line
-  g.strokeStyle='#241814';g.lineWidth=2.5;g.lineCap='round'
-  g.beginPath();g.moveTo(ex-12,ey);g.quadraticCurveTo(ex,ey-8.5,ex+12,ey);g.stroke()
-  // Natural sculpted eyebrow
-  g.strokeStyle='#2b1d17';g.lineWidth=4.2
-  g.beginPath();g.moveTo(ex-sx*14,ey-13);g.quadraticCurveTo(ex,ey-19,ex+sx*13,ey-11);g.stroke()
+  const ex=512+sx*52,ey=276
+  // Subtle upper orbital shadow
+  g.fillStyle='rgba(148,104,84,0.22)';g.beginPath();g.ellipse(ex,ey-6,28,16,0,0,Math.PI*2);g.fill()
+  // Crisp white sclera
+  g.fillStyle='#fcfdff';g.beginPath();g.ellipse(ex,ey,24,fem?15:12.5,0,0,Math.PI*2);g.fill()
+  // Deep gradient iris
+  const ir=g.createRadialGradient(ex,ey-2,2,ex,ey,fem?12.5:11)
+  ir.addColorStop(0,fem?'#5b3822':'#452b1b');ir.addColorStop(0.7,'#2c1a10');ir.addColorStop(1,'#140c08')
+  g.fillStyle=ir;g.beginPath();g.arc(ex,ey,fem?12.5:11,0,Math.PI*2);g.fill()
+  // Pupil + dual catchlights
+  g.fillStyle='#0c0908';g.beginPath();g.arc(ex,ey,fem?6.2:5.5,0,Math.PI*2);g.fill()
+  g.fillStyle='#ffffff';g.beginPath();g.arc(ex-4,ey-4,3.4,0,Math.PI*2);g.fill()
+  g.fillStyle='rgba(255,255,255,0.75)';g.beginPath();g.arc(ex+3.5,ey+3,1.6,0,Math.PI*2);g.fill()
+  // Upper lash line (graceful winged lash for female, crisp natural line for male)
+  g.strokeStyle='#1c120e';g.lineWidth=fem?6.5:4.8;g.lineCap='round'
+  g.beginPath();g.moveTo(ex-sx*25,ey+2);g.quadraticCurveTo(ex,ey-(fem?19:15),ex+sx*(fem?29:25),ey-(fem?4:0));g.stroke()
+  // Lower eyelid hint
+  g.strokeStyle='rgba(120,82,66,0.35)';g.lineWidth=2.2
+  g.beginPath();g.moveTo(ex-18,ey+9);g.quadraticCurveTo(ex,ey+14,ex+18,ey+9);g.stroke()
+  // Sculpted natural eyebrows
+  g.strokeStyle='#241812';g.lineWidth=fem?6.8:9.5
+  g.beginPath();g.moveTo(ex-sx*28,ey-26);g.quadraticCurveTo(ex,ey-(fem?39:35),ex+sx*28,ey-(fem?23:25));g.stroke()
  }
- // Subtle nose bridge & nostril shading
- g.fillStyle='rgba(165,120,96,0.22)';g.beginPath();g.ellipse(256,144,6.5,4.2,0,0,Math.PI*2);g.fill()
- g.strokeStyle='rgba(150,104,82,0.25)';g.lineWidth=2
- g.beginPath();g.moveTo(252,126);g.lineTo(250,141);g.moveTo(260,126);g.lineTo(262,141);g.stroke()
- // Natural warm lips with gentle friendly smile
- g.fillStyle='#b96c62'
- g.beginPath();g.moveTo(239,165);g.quadraticCurveTo(256,158,273,165);g.quadraticCurveTo(256,177,239,165);g.fill()
- g.strokeStyle='#8c4942';g.lineWidth=1.6
- g.beginPath();g.moveTo(240,165);g.quadraticCurveTo(256,169,272,165);g.stroke()
- _aaaFaceTex=new T.CanvasTexture(c);_aaaFaceTex.colorSpace=T.SRGBColorSpace
- return _aaaFaceTex
+ // Sculpted nose bridge highlight & soft tip shadow
+ g.fillStyle='rgba(255,255,255,0.26)';g.beginPath();g.ellipse(512,300,5,18,0,0,Math.PI*2);g.fill()
+ g.fillStyle='rgba(155,108,86,0.26)';g.beginPath();g.ellipse(512,324,14,7,0,0,Math.PI*2);g.fill()
+ g.fillStyle='rgba(122,78,60,0.30)';g.beginPath();g.arc(504,326,3.2,0,Math.PI*2);g.arc(520,326,3.2,0,Math.PI*2);g.fill()
+ // Natural friendly lips
+ g.fillStyle=fem?'#d46672':'#bc7366'
+ g.beginPath()
+ g.moveTo(476,364)
+ g.quadraticCurveTo(494,352,512,358)
+ g.quadraticCurveTo(530,352,548,364)
+ g.quadraticCurveTo(512,fem?386:380,476,364)
+ g.fill()
+ g.strokeStyle=fem?'#9e424e':'#8a4c42';g.lineWidth=2.4
+ g.beginPath();g.moveTo(478,365);g.quadraticCurveTo(512,373,546,365);g.stroke()
+ g.fillStyle='rgba(255,255,255,0.30)';g.beginPath();g.ellipse(512,372,11,3,0,0,Math.PI*2);g.fill()
+ const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4
+ _aaaFaceTexMap[key]=tx
+ return tx
 }
 function getAAACoatTexture(){
  if(_aaaCoatTex)return _aaaCoatTex
  const c=document.createElement('canvas');c.width=512;c.height=512
  const g=c.getContext('2d')
- // Woven crisp medical fabric base (neutral bright so coat color tints white/blue/navy/green!)
- g.fillStyle='#f5f8fb';g.fillRect(0,0,512,512)
- g.fillStyle='rgba(160,178,195,0.08)'
- for(let y=0;y<512;y+=6)g.fillRect(0,y,512,2)
- // Subtle back & side waist tailoring seams
- g.strokeStyle='rgba(90,112,132,0.18)';g.lineWidth=3
- g.strokeRect(16,80,480,380)
- // Front center (u=0.5 -> x=256): navy medical scrub V-neck shirt inside coat
- g.fillStyle='#1d3b5c'
- g.beginPath();g.moveTo(222,0);g.lineTo(290,0);g.lineTo(256,148);g.closePath();g.fill()
- // White inner collar rim
- g.strokeStyle='#ffffff';g.lineWidth=5
- g.beginPath();g.moveTo(220,4);g.lineTo(256,148);g.lineTo(292,4);g.stroke()
- // Tailored coat lapels with stitching
- g.fillStyle='#ffffff';g.strokeStyle='rgba(100,122,145,0.45)';g.lineWidth=3
+ g.fillStyle='#f7fafd';g.fillRect(0,0,512,512)
+ // Fine woven cotton-polyester medical coat grain
+ g.fillStyle='rgba(150,170,190,0.07)'
+ for(let y=0;y<512;y+=5)g.fillRect(0,y,512,1.5)
+ // Tailored side darts & back vent seam
+ g.strokeStyle='rgba(85,108,130,0.18)';g.lineWidth=2.5
+ g.beginPath();g.moveTo(135,140);g.lineTo(135,470);g.moveTo(377,140);g.lineTo(377,470);g.stroke()
+ // Inner V-neck dark navy medical scrub top + crisp collar edge
+ g.fillStyle='#193554'
+ g.beginPath();g.moveTo(222,0);g.lineTo(290,0);g.lineTo(256,142);g.closePath();g.fill()
+ g.strokeStyle='#ffffff';g.lineWidth=4.5
+ g.beginPath();g.moveTo(221,2);g.lineTo(256,142);g.lineTo(291,2);g.stroke()
+ // Crisp tailored coat lapels
+ g.fillStyle='#ffffff';g.strokeStyle='rgba(95,118,142,0.42)';g.lineWidth=2.5
  for(const sx of [-1,1]){
-  g.beginPath();g.moveTo(256+sx*34,6);g.lineTo(256+sx*56,64);g.lineTo(256+sx*42,102);g.lineTo(256+sx*2,148);g.closePath()
+  g.beginPath();g.moveTo(256+sx*34,4);g.lineTo(256+sx*54,60);g.lineTo(256+sx*40,98);g.lineTo(256+sx*2,144);g.closePath()
   g.fill();g.stroke()
  }
- // Center placket + 4 medical coat buttons
- g.fillStyle='rgba(120,140,160,0.22)';g.fillRect(253,148,6,330)
+ // Center placket + pearl medical coat buttons
+ g.fillStyle='rgba(115,138,160,0.20)';g.fillRect(253,144,6,340)
  for(let i=0;i<4;i++){
-  const by=186+i*62
-  g.fillStyle='#4b5c6e';g.beginPath();g.arc(262,by,6.5,0,Math.PI*2);g.fill()
-  g.fillStyle='#cbd5e1';g.beginPath();g.arc(260,by-1.5,2.2,0,Math.PI*2);g.fill()
+  const by=184+i*62
+  g.fillStyle='#3f5164';g.beginPath();g.arc(262,by,6,0,Math.PI*2);g.fill()
+  g.fillStyle='#e2e8f0';g.beginPath();g.arc(260,by-1.5,2.2,0,Math.PI*2);g.fill()
  }
- // Left chest pocket (avatar left = +X -> x ~ 305) + blue pen + TDTU medical badge!
- g.fillStyle='rgba(225,234,242,0.55)';g.strokeStyle='rgba(95,118,140,0.55)';g.lineWidth=2.5
- g.fillRect(292,158,54,60);g.strokeRect(292,158,54,60)
- g.fillStyle='#0ea5e9';g.fillRect(300,142,6,26) // pen clip
- // Right chest TDTU student ID lanyard card
- g.fillStyle='#0b4b78';g.fillRect(166,154,48,60)
- g.fillStyle='#caff42';g.fillRect(172,160,36,10)
- g.fillStyle='#ffffff';g.fillRect(172,175,36,24)
- // Lower side coat pockets
+ // Chest pocket + blue medical pen
+ g.fillStyle='rgba(225,235,244,0.52)';g.strokeStyle='rgba(90,115,138,0.52)';g.lineWidth=2.2
+ g.fillRect(292,156,54,58);g.strokeRect(292,156,54,58)
+ g.fillStyle='#0ea5e9';g.fillRect(300,140,6,26)
+ // TDTU Student ID badge with green-lime stripe
+ g.fillStyle='#0b4b78';g.fillRect(166,154,46,58)
+ g.fillStyle='#caff42';g.fillRect(171,160,36,9)
+ g.fillStyle='#ffffff';g.fillRect(171,174,36,24)
+ // Lower pockets with subtle flap shadow
  for(const px of [162,298]){
-  g.fillStyle='rgba(220,230,238,0.45)';g.strokeStyle='rgba(95,118,140,0.45)'
-  g.fillRect(px,340,56,74);g.strokeRect(px,340,56,74)
+  g.fillStyle='rgba(222,232,240,0.42)';g.strokeStyle='rgba(90,115,138,0.45)'
+  g.fillRect(px,342,56,74);g.strokeRect(px,342,56,74)
  }
- _aaaCoatTex=new T.CanvasTexture(c);_aaaCoatTex.colorSpace=T.SRGBColorSpace
+ _aaaCoatTex=new T.CanvasTexture(c);_aaaCoatTex.colorSpace=T.SRGBColorSpace;txAniso(_aaaCoatTex)
  return _aaaCoatTex
 }
+function txAniso(t){if(t)t.anisotropy=4}
 function getAAAHeadGeo(){
- if(!_aaaHeadGeo)_aaaHeadGeo=new T.SphereGeometry(.138,24,18,-Math.PI/2,Math.PI*2)
+ if(!_aaaHeadGeo)_aaaHeadGeo=new T.SphereGeometry(.134,26,20,-Math.PI/2,Math.PI*2)
  return _aaaHeadGeo
 }
 
@@ -142,59 +162,66 @@ academy.position.set(-9.5,12.6,5);scene.add(academy)
 function part(group,x,y,z,w,h,d,col,k=0,opts={}){
 let p=new T.Mesh(typeof k==='number'?shapes[k]:k,new T.MeshStandardMaterial({color:col,roughness:opts.roughness??.68,metalness:opts.metalness??.04,map:opts.map||null}))
 p.position.set(x,y,z);p.scale.set(w,h,d);group.add(p);return p}
-// Tapered high-segment rings give realistic tailored clothing & human proportions
 function profile(rows,phiStart=0){
- let g=new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),18,phiStart,Math.PI*2)
+ let g=new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),20,phiStart,Math.PI*2)
  g.computeVertexNormals()
  return g
 }
-const jacket=profile([[.68,.002],[.68,.208],[.83,.196],[1.06,.166],[1.24,.198],[1.36,.218],[1.425,.178],[1.46,.078],[1.46,.001]],Math.PI)
-const sleeve=profile([[-.57,.044],[-.54,.056],[-.30,.066],[-.20,.065],[-.04,.080],[.03,.068],[.055,.012]])
-const trouser=profile([[-.755,.066],[-.66,.060],[-.44,.076],[-.36,.070],[-.08,.094],[.02,.092]])
+const maleJacket=profile([[.66,.002],[.66,.206],[.84,.192],[1.06,.172],[1.26,.204],[1.37,.224],[1.42,.182],[1.46,.082],[1.46,.001]],Math.PI)
+const femaleJacket=profile([[.64,.002],[.64,.225],[.82,.198],[1.06,.148],[1.24,.182],[1.35,.192],[1.41,.155],[1.45,.074],[1.45,.001]],Math.PI)
+const sleeve=profile([[-.55,.040],[-.52,.048],[-.28,.056],[-.16,.058],[-.02,.066],[.045,.052],[.065,.012]])
+const trouser=profile([[-.755,.058],[-.66,.054],[-.42,.072],[-.34,.068],[-.08,.090],[.02,.088]])
 const headGeo=getAAAHeadGeo()
-const hairCapGeo=new T.SphereGeometry(.147,20,14,0,Math.PI*2,0,Math.PI*.56)
-const stethArcGeo=new T.TorusGeometry(.125,.014,8,18,Math.PI*1.38)
-const faceTex=getAAAFaceTexture()
+const hairCapGeo=new T.SphereGeometry(.141,22,16,0,Math.PI*2,0,Math.PI*.48)
+const stethArcGeo=new T.TorusGeometry(.118,.013,8,18,Math.PI*1.38)
+const faceTexM=getAAAFaceTexture('male')
+const faceTexF=getAAAFaceTexture('female')
 const coatTex=getAAACoatTexture()
 function person(coat,index){
  const p=new T.Group()
- const skin=[0xd8a888,0xe3b695,0xc69272,0xebc1a3][index%4]
- const hair=[0x1b1512,0x3a281d,0x141214,0x4a3324][index%4]
- const pantCol=[0x1d293a,0x253040,0x1a222e][index%3]
- const scale=.96+.022*(index%5);p.scale.setScalar(scale)
- // Tailored textured TDTU medical coat (with collar, lapels, buttons, pocket, ID badge!)
- part(p,0,0,0,1,1,.70,coat,jacket,{map:coatTex,roughness:.66})
- // Smooth sculpted neck & AAA painted human head
- part(p,0,1.485,0,.114,.145,.114,skin,1,{roughness:.74})
- part(p,0,1.635,.010,.96,1.08,1.02,skin,headGeo,{map:faceTex,roughness:.72})
- // Natural layered hair + back volume + female ponytail/bun on alternating students
- part(p,0,1.662,-.008,1.02,1.02,1.06,hair,hairCapGeo,{roughness:.84})
- part(p,0,1.635,-.072,.205,.175,.142,hair,3,{roughness:.84})
- if(index%3===1)part(p,0,1.595,-.162,.135,.16,.135,hair,3,{roughness:.84})
- // Subtle sculpted ears & nose bridge
- part(p,0,1.620,.134,.022,.038,.026,skin,3,{roughness:.74})
- for(const s of [-1,1])part(p,.132*s,1.622,0,.028,.056,.032,skin,3,{roughness:.74})
- // Stylish thin glasses on some students
- if(index%4===2)part(p,0,1.642,.138,.125,.034,.022,0x18222c,0,{roughness:.25,metalness:.55})
- // Draped 3D stethoscope with metallic chrome chestpiece
- const steth=part(p,0,1.435,.028,1,1,1,0x1e293b,stethArcGeo,{roughness:.45})
+ const fem=index%2===1
+ const skin=[0xe3b899,0xebc2a5,0xd4a282,0xf0cab0][index%4]
+ const hair=[0x1b1512,0x3c281c,0x141214,0x523826][index%4]
+ const pantCol=[0x1c2838,0x233040,0x1a2230][index%3]
+ const scale=(fem?.94:.98)+.018*(index%4);p.scale.setScalar(scale)
+ // Sculpted anatomical Male / Female medical coat
+ part(p,0,0,0,1,1,fem?.66:.70,coat,fem?femaleJacket:maleJacket,{map:coatTex,roughness:.64})
+ // Seamless neck & sculpted AAA painted head (eyes cleanly below hairline!)
+ part(p,0,1.495,0,.104,.16,.104,skin,1,{roughness:.72})
+ part(p,0,1.635,.010,.94,1.06,1.00,skin,headGeo,{map:fem?faceTexF:faceTexM,roughness:.68})
+ // Stylish AAA Hair (Male modern layered cut vs Female flowing hair + side locks + bun)
+ part(p,0,1.668,-.008,1.02,1.04,1.06,hair,hairCapGeo,{roughness:.82})
+ part(p,0,1.635,-.068,.198,.168,.138,hair,3,{roughness:.82})
+ if(fem){
+  // Female long back hair + framing side locks + high sleek bun
+  part(p,0,1.495,-.102,.205,.32,.115,hair,3,{roughness:.82})
+  part(p,0,1.675,-.152,.118,.118,.118,hair,3,{roughness:.82})
+  for(const s of [-1,1])part(p,s*.118,1.56,.018,.048,.22,.075,hair,3,{roughness:.82})
+ }else{
+  // Male sculpted front quiff
+  part(p,.018,1.745,.058,.155,.068,.125,hair,3,{roughness:.82})
+ }
+ // Subtle ears
+ for(const s of [-1,1])part(p,.124*s,1.618,-.004,.024,.052,.028,skin,3,{roughness:.72})
+ if(index%4===2)part(p,0,1.622,.135,.12,.028,.018,0x18222c,0,{roughness:.25,metalness:.55})
+ // Draped 3D stethoscope with chrome chestpiece
+ const steth=part(p,0,1.438,.026,1,1,1,0x1e293b,stethArcGeo,{roughness:.42})
  steth.rotation.set(Math.PI/2,0,-.68)
- part(p,-.095,1.25,.148,.034,.034,.018,0xdbe4ec,3,{roughness:.22,metalness:.78})
+ part(p,-.092,1.25,.142,.032,.032,.016,0xdbe4ec,3,{roughness:.22,metalness:.80})
  p.limbs=[]
+ const armX=fem?.188:.214
  for(let s of [-1,1]){
-  // Rounded shoulder cap so arms blend seamlessly with the tailored coat
-  part(p,s*.218,1.362,0,.145,.145,.145,coat,3,{roughness:.66})
   for(let arm of [false,true]){
    let pivot=new T.Group()
-   pivot.position.set(s*(arm?.222:.092),arm?1.355:.838,0)
-   pivot.rotation.z=s*(arm?.075:.015)
-   part(pivot,0,0,0,1,1,1.02,arm?coat:pantCol,arm?sleeve:trouser,{roughness:.72})
+   pivot.position.set(s*(arm?armX:.088),arm?1.352:.835,0)
+   pivot.rotation.z=s*(arm?.095:.012)
+   part(pivot,0,0,0,1,1,1.0,arm?coat:pantCol,arm?sleeve:trouser,{roughness:.70})
    if(arm){
-    part(pivot,0,-.615,.015,.074,.132,.082,skin,3,{roughness:.74})
-    if(s<0)part(pivot,0,-.52,.01,.068,.026,.068,0x334155,1,{roughness:.35,metalness:.55})
+    part(pivot,0,-.585,.012,.066,.122,.074,skin,3,{roughness:.72})
    }else{
-    part(pivot,0,-.775,.048,.142,.112,.255,0x1e242c,3,{roughness:.58})
-    part(pivot,0,-.825,.050,.148,.032,.262,0xf4f7fa,0,{roughness:.82})
+    // Rounded sculpted sneakers + white midsole
+    part(pivot,0,-.775,.046,.132,.098,.248,0x1d232b,3,{roughness:.55})
+    part(pivot,0,-.822,.048,.138,.032,.255,0xf4f7fa,3,{roughness:.80})
    }
    p.add(pivot);p.limbs.push(pivot)
   }

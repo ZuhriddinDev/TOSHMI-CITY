@@ -30,6 +30,7 @@ const COURSES = new Set(['1-kurs', '2-kurs', '3-kurs', '4-kurs', '5-kurs', '6-ku
 const FACULTIES = new Set(['Davolash', 'Pediatriya', 'Stomatologiya', 'Farmatsiya', 'Tibbiy profilaktika']);
 const COATS = new Set(['white', 'blue', 'navy', 'green']);
 const HAIRS = new Set(['black', 'brown', 'blonde']);
+const GENDERS = new Set(['male', 'female']);
 const ALLOWED_EMOTES = new Set(['👋', '👏', '👍', '📚', '☕', '📸']);
 
 // roomId -> { passSalt, passHash, players: Map<id,{ws,state}>, notices: [], blackboard: {} }
@@ -250,7 +251,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({
   server,
   path: '/ws',
-  maxPayload: 12288,
+  maxPayload: 32768,
   verifyClient: (info, done) => {
     const ok = isAllowedOrigin(info.origin, info.req.headers.host);
     done(ok, ok ? 200 : 403, ok ? '' : 'Forbidden origin');
@@ -272,7 +273,7 @@ wss.on('connection', (ws, req) => {
 
   const id = String(nextId++);
   let roomId = null;
-  const limits = { state: 0, chat: 0, emote: 0, invite: 0, notice: 0, bb: 0, rtc: 0 };
+  const limits = { state: 0, chat: 0, emote: 0, invite: 0, notice: 0, bb: 0, rtc: 0, voice: 0 };
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
@@ -312,6 +313,7 @@ wss.on('connection', (ws, req) => {
       const faculty = FACULTIES.has(msg.faculty) ? msg.faculty : 'Davolash';
       const coat = COATS.has(msg.coat) ? msg.coat : 'white';
       const hair = HAIRS.has(msg.hair) ? msg.hair : 'black';
+      const gender = GENDERS.has(msg.gender) ? msg.gender : 'male';
 
       const existing = Array.from(room.players.values()).map((c) => c.state);
       const slot = room.players.size;
@@ -319,6 +321,7 @@ wss.on('connection', (ws, req) => {
         id,
         slot,
         name: cleanText(msg.name, 20, 'Talaba-' + id),
+        gender,
         course,
         faculty,
         coat,
@@ -537,6 +540,20 @@ wss.on('connection', (ws, req) => {
     } else if (msg.type === 'voice_state') {
       client.state.voice = !!msg.on;
       broadcast(roomId, { type: 'voice_state', id, on: client.state.voice }, id);
+    } else if (msg.type === 'voice_chunk') {
+      // Low-latency 18m proximity voice relay over existing TLS WebSocket (100% firewall/NAT proof!)
+      if (now - limits.voice < 38) return;
+      limits.voice = now;
+      if (typeof msg.pcm !== 'string' || msg.pcm.length < 16 || msg.pcm.length > 16000) return;
+      const sr = clampNum(Number(msg.sr), 8000, 24000, 12000);
+      const me = client.state;
+      const raw = JSON.stringify({ type: 'voice_chunk', from: id, pcm: msg.pcm, sr });
+      for (const [otherId, peer] of room.players) {
+        if (otherId === id || peer.ws.readyState !== 1) continue;
+        if (peer.state.level !== me.level) continue;
+        const d2 = (peer.state.x - me.x) ** 2 + (peer.state.z - me.z) ** 2;
+        if (d2 <= 22 * 22) peer.ws.send(raw);
+      }
     } else if (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
       if (now - limits.rtc < 20) return;
       limits.rtc = now;

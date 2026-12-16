@@ -6,6 +6,7 @@ const mpState = {
  room: 'TDTU-Asosiy',
  password: '',
  name: 'Talaba',
+ gender: 'male',
  faculty: 'Davolash',
  course: '1-kurs',
  coat: 'white',
@@ -15,14 +16,18 @@ const mpState = {
  count: 1,
  ping: 0,
  pingSentAt: 0,
- players: new Map(), // id -> { state, target, targetYaw, group, limbs, tag, phase, emoteUntil }
+ players: new Map(), // id -> { state, target, targetYaw, group, limbs, shadowMesh, tag, phase, emoteUntil, talkingUntil }
  notices: [{ author: 'TDTU Talabalar kengashi', text: 'Xush kelibsiz! 401-xonada ochiq muhokama va 201-xonada kutubxona ishlamoqda.', time: '09:00' }],
  blackboard: { title: '401 · MA’RUZA ZALI', body: 'Toshkent davlat tibbiyot universiteti\nTalabalar jonli doskasi — yozish uchun E bosing', author: 'TDTU', time: '09:00' },
  lastSent: 0,
  lastPosKey: '',
  voiceOn: false,
  localStream: null,
- peers: new Map(), // id -> { pc, audio }
+ voiceCtx: null,
+ voiceProc: null,
+ voiceSrc: null,
+ voicePeers: new Map(), // id -> { ac, gain, nextTime }
+ peers: new Map(),
  pendingInvite: null,
 };
 
@@ -53,6 +58,7 @@ try {
  if (saved) {
   Object.assign(mpState, {
    name: saved.name || 'Talaba',
+   gender: saved.gender === 'female' ? 'female' : 'male',
    faculty: MP_FAC_COLORS[saved.faculty] ? saved.faculty : 'Davolash',
    course: saved.course && saved.course !== 'O‘qituvchi' ? saved.course : '1-kurs',
    coat: MP_COATS[saved.coat] ? saved.coat : 'white',
@@ -221,113 +227,160 @@ function refreshAvatarTag(entry, emote = '') {
 let _mpAvatarGeos = null;
 function getMpAvatarGeos() {
  if (_mpAvatarGeos) return _mpAvatarGeos;
- const torsoPts = [[.68, .002], [.68, .212], [.84, .198], [1.07, .168], [1.26, .202], [1.37, .222], [1.43, .180], [1.46, .080], [1.46, .001]];
- const torso = new T.LatheGeometry(torsoPts.map(([y, r]) => new T.Vector2(r, y)), 18, Math.PI, Math.PI * 2);
- torso.computeVertexNormals();
- const leg = new T.CylinderGeometry(.078, .056, .68, 14);
- const arm = new T.CylinderGeometry(.064, .048, .56, 14);
- const shoulder = new T.SphereGeometry(.076, 12, 10);
- const hairCap = new T.SphereGeometry(.148, 20, 14, 0, Math.PI * 2, 0, Math.PI * .56);
- const hairBack = new T.SphereGeometry(.11, 14, 10);
- const neck = new T.CylinderGeometry(.056, .062, .14, 12);
- const hand = new T.SphereGeometry(.044, 10, 8);
- const shadow = new T.CircleGeometry(.34, 14);
- _mpAvatarGeos = { torso, leg, arm, shoulder, hairCap, hairBack, neck, hand, shadow };
+ const malePts = [[.66, .002], [.66, .206], [.84, .192], [1.06, .172], [1.26, .204], [1.37, .224], [1.42, .182], [1.46, .082], [1.46, .001]];
+ const femalePts = [[.64, .002], [.64, .225], [.82, .198], [1.06, .148], [1.24, .182], [1.35, .192], [1.41, .155], [1.45, .074], [1.45, .001]];
+ const maleTorso = new T.LatheGeometry(malePts.map(([y, r]) => new T.Vector2(r, y)), 22, Math.PI, Math.PI * 2);
+ maleTorso.computeVertexNormals();
+ const femaleTorso = new T.LatheGeometry(femalePts.map(([y, r]) => new T.Vector2(r, y)), 22, Math.PI, Math.PI * 2);
+ femaleTorso.computeVertexNormals();
+ const armPts = [[-.55, .038], [-.52, .048], [-.28, .054], [-.15, .058], [-.02, .064], [.045, .052], [.065, .012]];
+ const arm = new T.LatheGeometry(armPts.map(([y, r]) => new T.Vector2(r, y)), 16);
+ arm.computeVertexNormals();
+ const legPts = [[-.72, .052], [-.64, .052], [-.40, .068], [-.30, .066], [-.06, .088], [.02, .086]];
+ const leg = new T.LatheGeometry(legPts.map(([y, r]) => new T.Vector2(r, y)), 16);
+ leg.computeVertexNormals();
+ const hairCap = new T.SphereGeometry(.141, 24, 16, 0, Math.PI * 2, 0, Math.PI * .48);
+ const sphere = new T.SphereGeometry(.5, 16, 12);
+ const neck = new T.CylinderGeometry(.049, .055, .155, 14);
+ const shadow = new T.CircleGeometry(.34, 16);
+ _mpAvatarGeos = { maleTorso, femaleTorso, leg, arm, hairCap, sphere, neck, shadow };
  return _mpAvatarGeos;
 }
 
-function buildRemoteAvatar(p) {
+// Unified AAA Male/Female 3D Student Character Builder (Lobby 3D Studio + Live Multiplayer!)
+function buildAAACharacterMesh(cfg, withShadow = false) {
  const g = new T.Group();
  const geos = getMpAvatarGeos();
- const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture() : null;
+ const fem = cfg.gender === 'female';
+ const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture(fem ? 'female' : 'male') : null;
  const coatTex = typeof getAAACoatTexture === 'function' ? getAAACoatTexture() : null;
- const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.14, 20, 16, -Math.PI / 2, Math.PI * 2);
+ const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.134, 24, 18, -Math.PI / 2, Math.PI * 2);
 
- const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, map: coatTex, roughness: .64 });
- const coatSolidMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, roughness: .64 });
- const skinMat = new T.MeshStandardMaterial({ color: 0xe0b291, roughness: .72 });
- const faceMat = new T.MeshStandardMaterial({ color: 0xe0b291, map: faceTex, roughness: .70 });
- const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[p.hair] || MP_HAIRS.black, roughness: .84 });
- const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .76 });
- const shoeMat = new T.MeshStandardMaterial({ color: 0x1e242c, roughness: .58 });
+ const coatColor = MP_COATS[cfg.coat] || MP_COATS.white;
+ const coatMat = new T.MeshStandardMaterial({ color: coatColor, map: coatTex, roughness: .62, metalness: .03 });
+ const coatSolidMat = new T.MeshStandardMaterial({ color: coatColor, roughness: .64, metalness: .03 });
+ const skinTone = fem ? 0xebc2a8 : 0xe0b291;
+ const skinMat = new T.MeshStandardMaterial({ color: skinTone, roughness: .70 });
+ const faceMat = new T.MeshStandardMaterial({ color: skinTone, map: faceTex, roughness: .66 });
+ const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[cfg.hair] || MP_HAIRS.black, roughness: .82 });
+ const pantsMat = new T.MeshStandardMaterial({ color: fem ? 0x1e293b : 0x1b2636, roughness: .76 });
+ const shoeMat = new T.MeshStandardMaterial({ color: fem ? 0x262d38 : 0x1b212a, roughness: .52 });
  const soleMat = new T.MeshStandardMaterial({ color: 0xf4f7fa, roughness: .82 });
 
- // Soft ground contact shadow (0 shadow-map cost -> 60 FPS even with 30 students!)
- const sh = new T.Mesh(geos.shadow, new T.MeshBasicMaterial({ color: 0x101820, transparent: true, opacity: .28, depthWrite: false }));
- sh.rotation.x = -Math.PI / 2; sh.position.y = .04; g.add(sh);
+ let shadowMesh = null;
+ if (withShadow) {
+  shadowMesh = new T.Mesh(geos.shadow, new T.MeshBasicMaterial({ color: 0x101820, transparent: true, opacity: .28, depthWrite: false }));
+  shadowMesh.rotation.x = -Math.PI / 2; shadowMesh.position.y = .04; g.add(shadowMesh);
+ }
 
- // Tailored medical coat torso + neck + sculpted AAA painted head
- const torso = new T.Mesh(geos.torso, coatMat);
- torso.scale.set(1, 1, .72); g.add(torso);
+ // Sculpted anatomical Male / Female medical coat torso (ZERO bulging robot shoulder balls!)
+ const torso = new T.Mesh(fem ? geos.femaleTorso : geos.maleTorso, coatMat);
+ torso.scale.set(1, 1, fem ? .66 : .70); g.add(torso);
+
+ // Seamless warm neck + sculpted AAA painted human head
  const neck = new T.Mesh(geos.neck, skinMat);
- neck.position.y = 1.49; g.add(neck);
+ neck.position.y = 1.495; g.add(neck);
  const head = new T.Mesh(headGeo, faceMat);
- head.scale.set(.96, 1.08, 1.02); head.position.set(0, 1.635, .01); g.add(head);
- const hair = new T.Mesh(geos.hairCap, hairMat);
- hair.scale.set(1.02, 1.02, 1.06); hair.position.set(0, 1.662, -.008); g.add(hair);
- const hairB = new T.Mesh(geos.hairBack, hairMat);
- hairB.scale.set(1.0, .82, .72); hairB.position.set(0, 1.63, -.072); g.add(hairB);
- for (const sx of [-1, 1]) {
-  const ear = new T.Mesh(geos.hand, skinMat);
-  ear.scale.set(.32, .65, .36); ear.position.set(sx * .134, 1.622, 0); g.add(ear);
-  const shCap = new T.Mesh(geos.shoulder, coatSolidMat);
-  shCap.position.set(sx * .225, 1.365, 0); g.add(shCap);
- }
- // Faculty color badge over coat chest
- const badge = new T.Mesh(new T.BoxGeometry(.072, .024, .014), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[p.faculty] || '#0ea5e9' }));
- badge.position.set(-.095, 1.29, .152); g.add(badge);
+ head.scale.set(.94, 1.06, 1.00); head.position.set(0, 1.635, .010); g.add(head);
 
- // Optional 3D glasses
- if (p.glasses) {
-  const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .65, roughness: .2 });
-  for (const sx of [-.044, .044]) {
-   const lens = new T.Mesh(new T.BoxGeometry(.056, .034, .016), glMat);
-   lens.position.set(sx, 1.644, .142); g.add(lens);
+ // Distinct AAA Male vs Female Hairstyles (positioned cleanly above eyes!)
+ const hairTop = new T.Mesh(geos.hairCap, hairMat);
+ hairTop.scale.set(1.02, 1.04, 1.06); hairTop.position.set(0, 1.668, -.008); g.add(hairTop);
+ const hairBack = new T.Mesh(geos.sphere, hairMat);
+ hairBack.scale.set(.202, .168, .138); hairBack.position.set(0, 1.635, -.068); g.add(hairBack);
+
+ if (fem) {
+  // Female flowing shoulder-length layered hair + temple framing locks + sleek high bun
+  const longBack = new T.Mesh(geos.sphere, hairMat);
+  longBack.scale.set(.21, .34, .118); longBack.position.set(0, 1.488, -.102); g.add(longBack);
+  const bun = new T.Mesh(geos.sphere, hairMat);
+  bun.scale.set(.122, .122, .122); bun.position.set(0, 1.682, -.152); g.add(bun);
+  for (const sx of [-1, 1]) {
+   const lock = new T.Mesh(geos.sphere, hairMat);
+   lock.scale.set(.050, .23, .078); lock.position.set(sx * .118, 1.552, .016); g.add(lock);
   }
-  const bridge = new T.Mesh(new T.BoxGeometry(.036, .01, .016), glMat);
-  bridge.position.set(0, 1.648, .145); g.add(bridge);
+ } else {
+  // Male modern sculpted side-swept front quiff + tapered sides
+  const quiff = new T.Mesh(geos.sphere, hairMat);
+  quiff.scale.set(.165, .068, .130); quiff.position.set(.016, 1.744, .054); quiff.rotation.z = -.12; g.add(quiff);
  }
 
- // Optional 3D stethoscope around neck
- if (p.steth) {
-  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .42 });
-  const ring = new T.Mesh(new T.TorusGeometry(.125, .015, 8, 16, Math.PI * 1.4), stMat);
-  ring.position.set(0, 1.44, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
-  const bell = new T.Mesh(new T.CylinderGeometry(.028, .028, .016, 10), new T.MeshStandardMaterial({ color: 0xdbe4ec, metalness: .82, roughness: .2 }));
-  bell.position.set(.09, 1.24, .168); bell.rotation.x = Math.PI / 2; g.add(bell);
+ // Sculpted subtle ears
+ for (const sx of [-1, 1]) {
+  const ear = new T.Mesh(geos.sphere, skinMat);
+  ear.scale.set(.024, .052, .028); ear.position.set(sx * .124, 1.618, -.004); g.add(ear);
  }
 
+ // Faculty color badge bar on coat chest
+ const badge = new T.Mesh(new T.BoxGeometry(.068, .022, .012), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[cfg.faculty] || '#0ea5e9' }));
+ badge.position.set(-.092, 1.29, .148); g.add(badge);
+
+ // Sleek modern thin-rim glasses with translucent lenses (never solid black bricks!)
+ if (cfg.glasses) {
+  const rimMat = new T.MeshStandardMaterial({ color: 0x18222e, metalness: .72, roughness: .22 });
+  const lensMat = new T.MeshStandardMaterial({ color: 0x2a4a68, transparent: true, opacity: .42, metalness: .35, roughness: .1 });
+  for (const sx of [-.042, .042]) {
+   const rim = new T.Mesh(new T.TorusGeometry(.024, .0035, 6, 16), rimMat);
+   rim.scale.set(1.15, .82, 1); rim.position.set(sx, 1.622, .136); g.add(rim);
+   const lens = new T.Mesh(new T.CircleGeometry(.022, 14), lensMat);
+   lens.scale.set(1.12, .80, 1); lens.position.set(sx, 1.622, .135); g.add(lens);
+  }
+  const bridge = new T.Mesh(new T.BoxGeometry(.028, .005, .006), rimMat);
+  bridge.position.set(0, 1.626, .137); g.add(bridge);
+ }
+
+ // Optional draped 3D stethoscope with metallic chrome chestpiece
+ if (cfg.steth) {
+  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .40 });
+  const ring = new T.Mesh(new T.TorusGeometry(.118, .013, 8, 18, Math.PI * 1.4), stMat);
+  ring.position.set(0, 1.442, .026); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
+  const bell = new T.Mesh(new T.CylinderGeometry(.026, .026, .014, 12), new T.MeshStandardMaterial({ color: 0xdbe4ec, metalness: .85, roughness: .18 }));
+  bell.position.set(.088, 1.25, .158); bell.rotation.x = Math.PI / 2; g.add(bell);
+ }
+
+ // Tapered limbs + sculpted rounded sneakers (ZERO blocky boxes!)
  const limbs = [];
+ const armX = fem ? .188 : .214;
+ const legX = fem ? .082 : .090;
  for (const sx of [-1, 1]) {
   const legPiv = new T.Group();
-  legPiv.position.set(sx * .094, .74, 0);
+  legPiv.position.set(sx * legX, .76, 0);
   const leg = new T.Mesh(geos.leg, pantsMat);
-  leg.position.y = -.34; legPiv.add(leg);
-  const shoe = new T.Mesh(new T.BoxGeometry(.11, .078, .235), shoeMat);
-  shoe.position.set(0, -.685, .04); legPiv.add(shoe);
-  const sole = new T.Mesh(new T.BoxGeometry(.116, .025, .242), soleMat);
-  sole.position.set(0, -.728, .04); legPiv.add(sole);
+  legPiv.add(leg);
+  const shoe = new T.Mesh(geos.sphere, shoeMat);
+  shoe.scale.set(.124, .092, .240); shoe.position.set(0, -.715, .042); legPiv.add(shoe);
+  const sole = new T.Mesh(geos.sphere, soleMat);
+  sole.scale.set(.130, .030, .248); sole.position.set(0, -.748, .044); legPiv.add(sole);
   g.add(legPiv); limbs.push(legPiv);
 
   const armPiv = new T.Group();
-  armPiv.position.set(sx * .232, 1.36, 0);
-  armPiv.rotation.z = sx * .06;
+  armPiv.position.set(sx * armX, 1.352, 0);
+  armPiv.rotation.z = sx * .095;
   const arm = new T.Mesh(geos.arm, coatSolidMat);
-  arm.position.y = -.28; armPiv.add(arm);
-  const hand = new T.Mesh(geos.hand, skinMat);
-  hand.position.y = -.58; armPiv.add(hand);
+  armPiv.add(arm);
+  const hand = new T.Mesh(geos.sphere, skinMat);
+  hand.scale.set(.064, .112, .070); hand.position.set(0, -.582, .012); armPiv.add(hand);
   g.add(armPiv); limbs.push(armPiv);
  }
 
+ if (fem) g.scale.setScalar(.95);
+ return { group: g, limbs, shadowMesh };
+}
+
+function buildRemoteAvatar(p) {
+ const { group: g, limbs, shadowMesh } = buildAAACharacterMesh(p, true);
  const entry = {
   state: { ...p },
   target: new T.Vector3(p.x, (p.y || 1.72) - 1.72, p.z),
   targetYaw: (p.yaw || 0) + Math.PI,
   group: g,
   limbs,
+  shadowMesh,
+  baseScale: p.gender === 'female' ? .95 : 1.0,
   tag: null,
   phase: Math.random() * 6,
   emoteUntil: 0,
+  talkingUntil: 0,
  };
  refreshAvatarTag(entry);
  g.position.copy(entry.target);
@@ -350,83 +403,177 @@ function clearRemotePlayers() {
 }
 
 // ============================================================================
-// 3. PROXIMITY VOICE CHAT (WEBRTC DTLS-SRTP + 15m SPATIAL ATTENUATION)
+// 3. BULLETPROOF 18m PROXIMITY VOICE CHAT (REAL-TIME WS AUDIO + LIVE MIC METER)
 // ============================================================================
-const RTC_CFG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+const VOICE_TARGET_SR = 12000;
+let voiceHangoverUntil = 0;
 
-function closeVoicePeer(id) {
- const peer = mpState.peers.get(id);
- if (!peer) return;
- try { peer.pc.close(); } catch {}
- if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
- mpState.peers.delete(id);
+function ensureVoiceAudioCtx() {
+ if (typeof listener !== 'undefined' && listener) {
+  if (listener.state === 'suspended') listener.resume().catch(() => {});
+  return listener;
+ }
+ if (!mpState.voiceCtx && (window.AudioContext || window.webkitAudioContext)) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  mpState.voiceCtx = new AC();
+ }
+ if (mpState.voiceCtx && mpState.voiceCtx.state === 'suspended') {
+  mpState.voiceCtx.resume().catch(() => {});
+ }
+ return mpState.voiceCtx;
 }
 
-function createVoicePeer(remoteId, initiator) {
- closeVoicePeer(remoteId);
- if (!window.RTCPeerConnection) return null;
- const pc = new RTCPeerConnection(RTC_CFG);
- const audio = document.createElement('audio');
- audio.autoplay = true;
- audio.volume = 0;
- document.body.append(audio);
+function encodePCM8(floatBuf, inSr, outSr) {
+ const ratio = inSr / outSr;
+ const outLen = Math.max(1, Math.floor(floatBuf.length / ratio));
+ const bytes = new Uint8Array(outLen);
+ let sumSq = 0;
+ for (let i = 0; i < outLen; i++) {
+  const v = Math.max(-1, Math.min(1, floatBuf[Math.floor(i * ratio)] || 0));
+  sumSq += v * v;
+  const comp = Math.sign(v) * Math.log1p(64 * Math.abs(v)) / Math.log1p(64);
+  bytes[i] = Math.max(0, Math.min(255, Math.round(comp * 127 + 128)));
+ }
+ let bin = '';
+ for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+ return { b64: btoa(bin), rms: Math.sqrt(sumSq / outLen) };
+}
 
- if (mpState.localStream) {
-  for (const track of mpState.localStream.getTracks()) pc.addTrack(track, mpState.localStream);
+function decodePCM8(b64) {
+ const bin = atob(b64);
+ const out = new Float32Array(bin.length);
+ const inv = 1 / 64;
+ for (let i = 0; i < bin.length; i++) {
+  const c = (bin.charCodeAt(i) - 128) / 127;
+  out[i] = Math.sign(c) * (Math.expm1(Math.abs(c) * Math.log1p(64)) * inv);
  }
- pc.ontrack = (ev) => {
-  audio.srcObject = ev.streams[0];
-  audio.play().catch(() => {});
- };
- pc.onicecandidate = (ev) => {
-  if (ev.candidate && mpState.ws?.readyState === 1) {
-   mpState.ws.send(JSON.stringify({ type: 'rtc_ice', to: remoteId, candidate: ev.candidate }));
-  }
- };
- mpState.peers.set(remoteId, { pc, audio });
- if (initiator) {
-  pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => {
-   if (mpState.ws?.readyState === 1) mpState.ws.send(JSON.stringify({ type: 'rtc_offer', to: remoteId, sdp: pc.localDescription }));
-  }).catch(() => {});
+ return out;
+}
+
+function closeVoicePeer(id) {
+ const vp = mpState.voicePeers.get(id);
+ if (vp) {
+  try { vp.gain.disconnect(); } catch {}
+  mpState.voicePeers.delete(id);
  }
- return mpState.peers.get(remoteId);
+}
+
+function handleIncomingVoiceChunk(fromId, pcmB64, sr) {
+ const entry = mpState.players.get(fromId);
+ if (!entry) return;
+ const ac = ensureVoiceAudioCtx();
+ if (!ac) return;
+ const wasTalking = entry.talkingUntil && performance.now() < entry.talkingUntil;
+ entry.talkingUntil = performance.now() + 480;
+ if (!wasTalking) refreshAvatarTag(entry, '🔊');
+
+ const d = Math.hypot(entry.group.position.x - pos.x, entry.group.position.z - pos.z);
+ const sameFloor = (entry.state.level || 0) === level;
+ const master = prefs.sound ? (prefs.volume ?? 80) / 100 : 0;
+ const atten = sameFloor ? Math.max(0, Math.min(1, 1 - (d - 4) / 14)) : 0;
+ const vol = atten * master * 1.45;
+ if (vol <= 0.005) return;
+
+ let vp = mpState.voicePeers.get(fromId);
+ if (!vp || vp.ac !== ac) {
+  const gain = ac.createGain();
+  gain.connect(ac.destination);
+  vp = { ac, gain, nextTime: ac.currentTime };
+  mpState.voicePeers.set(fromId, vp);
+ }
+ vp.gain.gain.setTargetAtTime(vol, ac.currentTime, 0.03);
+
+ const samples = decodePCM8(pcmB64);
+ const buf = ac.createBuffer(1, samples.length, sr || VOICE_TARGET_SR);
+ buf.copyToChannel(samples, 0);
+ const src = ac.createBufferSource();
+ src.buffer = buf;
+ src.connect(vp.gain);
+ const now = ac.currentTime;
+ if (vp.nextTime < now || vp.nextTime > now + 0.35) vp.nextTime = now + 0.02;
+ src.start(vp.nextTime);
+ vp.nextTime += buf.duration;
+}
+
+function setVoiceBadgeUI(on, level01 = 0) {
+ const badge = document.getElementById('voiceBadge');
+ if (!badge) return;
+ if (!on) {
+  badge.classList.remove('on', 'talking');
+  badge.innerHTML = '🔇 Ovoz: O‘chiq · <b>N</b>';
+  return;
+ }
+ badge.hidden = false;
+ badge.classList.add('on');
+ const activeTalk = level01 > 0.08;
+ badge.classList.toggle('talking', activeTalk);
+ const h1 = Math.round(3 + Math.min(1, level01 * 2.5) * 10);
+ const h2 = Math.round(3 + Math.min(1, level01 * 3.8) * 10);
+ const h3 = Math.round(3 + Math.min(1, level01 * 3.0) * 10);
+ const h4 = Math.round(3 + Math.min(1, level01 * 2.0) * 10);
+ badge.innerHTML = `🎙️ Ovoz (18 m) <span class="mic-bars"><i style="height:${h1}px"></i><i style="height:${h2}px"></i><i style="height:${h3}px"></i><i style="height:${h4}px"></i></span> · <b>N</b>`;
 }
 
 async function toggleVoiceChat() {
- if (!mpState.connected) { showToast('Ovozli aloqa uchun Multiplayer’ga kiring'); return; }
- const badge = document.getElementById('voiceBadge');
+ if (!mpState.connected) { showToast('🎙️ Ovozli aloqa uchun avval Multiplayer’ga kiring'); return; }
  if (mpState.voiceOn) {
   mpState.voiceOn = false;
+  if (mpState.voiceProc) { try { mpState.voiceProc.disconnect(); } catch {} mpState.voiceProc = null; }
+  if (mpState.voiceSrc) { try { mpState.voiceSrc.disconnect(); } catch {} mpState.voiceSrc = null; }
   if (mpState.localStream) { mpState.localStream.getTracks().forEach(t => t.stop()); mpState.localStream = null; }
-  for (const id of [...mpState.peers.keys()]) closeVoicePeer(id);
   if (mpState.ws?.readyState === 1) mpState.ws.send(JSON.stringify({ type: 'voice_state', on: false }));
-  if (badge) { badge.classList.remove('on'); badge.textContent = '🔇 Ovoz: O‘chiq · N'; }
-  showToast('Mikrofon o‘chirildi');
+  setVoiceBadgeUI(false);
+  showToast('🔇 Mikrofon o‘chirildi');
   return;
  }
- if (!navigator.mediaDevices?.getUserMedia) { showToast('Brauzer mikrofonni qo‘llab-quvvatlamaydi'); return; }
+ if (!navigator.mediaDevices?.getUserMedia) {
+  showToast('Brauzer mikrofonni qo‘llab-quvvatlamaydi (HTTPS talab qilinadi)');
+  return;
+ }
  try {
-  mpState.localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const stream = await navigator.mediaDevices.getUserMedia({
+   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  const ac = ensureVoiceAudioCtx();
+  if (!ac) throw new Error('No AudioContext');
+  mpState.localStream = stream;
   mpState.voiceOn = true;
+
+  const src = ac.createMediaStreamSource(stream);
+  const proc = ac.createScriptProcessor(4096, 1, 1);
+  const silentGain = ac.createGain(); silentGain.gain.value = 0;
+  proc.onaudioprocess = (ev) => {
+   if (!mpState.voiceOn || !mpState.connected || mpState.ws?.readyState !== 1) return;
+   const ch = ev.inputBuffer.getChannelData(0);
+   const { b64, rms } = encodePCM8(ch, ac.sampleRate, VOICE_TARGET_SR);
+   const now = performance.now();
+   setVoiceBadgeUI(true, Math.min(1, rms * 8));
+   if (rms > 0.012) voiceHangoverUntil = now + 320;
+   if (now < voiceHangoverUntil) {
+    mpState.ws.send(JSON.stringify({ type: 'voice_chunk', pcm: b64, sr: VOICE_TARGET_SR }));
+   }
+  };
+  src.connect(proc);
+  proc.connect(silentGain);
+  silentGain.connect(ac.destination);
+  mpState.voiceSrc = src;
+  mpState.voiceProc = proc;
+
   if (mpState.ws?.readyState === 1) mpState.ws.send(JSON.stringify({ type: 'voice_state', on: true }));
-  if (badge) { badge.hidden = false; badge.classList.add('on'); badge.textContent = '🎙️ Ovoz: Yoniq (15 m) · N'; }
-  for (const remoteId of mpState.players.keys()) createVoicePeer(remoteId, true);
-  showToast('Ovozli aloqa yoqildi (15 m ichida eshitiladi)');
+  setVoiceBadgeUI(true, 0);
+  showToast('🎙️ Ovozli aloqa yoqildi! Gapiring — 18 m ichidagi kursdoshlar eshitadi');
  } catch {
-  showToast('Mikrofonga ruxsat berilmadi');
+  showToast('Mikrofonga ruxsat berilmadi — brauzer yuqorisidan mikrofonga ruxsat bering');
  }
 }
 
 function updateVoiceProximity() {
- if (!mpState.peers.size) return;
- const master = prefs.sound ? (prefs.volume ?? 80) / 100 : 0;
- for (const [id, peer] of mpState.peers) {
-  const entry = mpState.players.get(id);
-  if (!entry || !peer.audio) continue;
-  const d = Math.hypot(entry.group.position.x - pos.x, entry.group.position.z - pos.z);
-  const sameFloor = entry.state.level === level;
-  const atten = sameFloor ? Math.max(0, Math.min(1, 1 - (d - 3) / 12)) : 0;
-  peer.audio.volume = atten * master;
+ const now = performance.now();
+ for (const entry of mpState.players.values()) {
+  if (entry.talkingUntil && now > entry.talkingUntil) {
+   entry.talkingUntil = 0;
+   refreshAvatarTag(entry);
+  }
  }
 }
 
@@ -597,6 +744,7 @@ function mpConnect(opts = {}) {
  if (errBox) errBox.hidden = true;
 
  mpState.name = (opts.name || mpState.name || 'Talaba').trim().slice(0, 20) || 'Talaba';
+ mpState.gender = opts.gender === 'female' ? 'female' : 'male';
  mpState.faculty = MP_FAC_COLORS[opts.faculty] ? opts.faculty : 'Davolash';
  mpState.course = opts.course || '1-kurs';
  mpState.coat = MP_COATS[opts.coat] ? opts.coat : 'white';
@@ -608,7 +756,7 @@ function mpConnect(opts = {}) {
 
  try {
   localStorage.toshmi_mp = JSON.stringify({
-   name: mpState.name, faculty: mpState.faculty, course: mpState.course,
+   name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
    coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth, room: mpState.room,
   });
  } catch {}
@@ -620,7 +768,7 @@ function mpConnect(opts = {}) {
  ws.onopen = () => {
   ws.send(JSON.stringify({
    type: 'join',
-   name: mpState.name, faculty: mpState.faculty, course: mpState.course,
+   name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
    coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth,
    room: mpState.room, password: mpState.password, ping: mpState.ping,
    x: pos.x, y: pos.y, z: pos.z, yaw, level, place: currentZoneLabel(),
@@ -685,7 +833,6 @@ function mpConnect(opts = {}) {
    mpState.count = msg.count || (mpState.players.size + 1);
    updateMpBadge();
    mpPushStateNow();
-   if (mpState.voiceOn) createVoicePeer(msg.player.id, true);
    if (tabBoard.open) renderTabBoard();
    showToast(`🟢 ${msg.player.name} (${msg.player.faculty}) xonaga kirdi`);
   } else if (msg.type === 'leave') {
@@ -755,21 +902,8 @@ function mpConnect(opts = {}) {
   } else if (msg.type === 'voice_state') {
    const entry = mpState.players.get(msg.id);
    if (entry) { entry.state.voice = !!msg.on; refreshAvatarTag(entry); }
-  } else if (msg.type === 'rtc_offer' && msg.from && msg.sdp) {
-   const peer = createVoicePeer(msg.from, false);
-   if (peer) {
-    peer.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp))
-     .then(() => peer.pc.createAnswer())
-     .then(ans => peer.pc.setLocalDescription(ans))
-     .then(() => { if (mpState.ws?.readyState === 1) mpState.ws.send(JSON.stringify({ type: 'rtc_answer', to: msg.from, sdp: peer.pc.localDescription })); })
-     .catch(() => {});
-   }
-  } else if (msg.type === 'rtc_answer' && msg.from && msg.sdp) {
-   const peer = mpState.peers.get(msg.from);
-   if (peer) peer.pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)).catch(() => {});
-  } else if (msg.type === 'rtc_ice' && msg.from && msg.candidate) {
-   const peer = mpState.peers.get(msg.from);
-   if (peer) peer.pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(() => {});
+  } else if (msg.type === 'voice_chunk' && msg.from && msg.pcm) {
+   handleIncomingVoiceChunk(msg.from, msg.pcm, msg.sr);
   }
  };
 
@@ -787,7 +921,10 @@ function mpConnect(opts = {}) {
 function mpDisconnect(silent = false) {
  if (mpState.voiceOn) {
   mpState.voiceOn = false;
+  if (mpState.voiceProc) { try { mpState.voiceProc.disconnect(); } catch {} mpState.voiceProc = null; }
+  if (mpState.voiceSrc) { try { mpState.voiceSrc.disconnect(); } catch {} mpState.voiceSrc = null; }
   if (mpState.localStream) { mpState.localStream.getTracks().forEach(t => t.stop()); mpState.localStream = null; }
+  setVoiceBadgeUI(false);
  }
  if (mpState.ws) {
   const w = mpState.ws; mpState.ws = null; mpState.connected = false;
@@ -865,17 +1002,25 @@ function updateSquadHud() {
 
 function updateMultiplayer(t, dt, moving) {
  const nowMs = performance.now();
- const seatOffsets = [[-.38, .28, .12], [.38, .28, .12], [-.38, .28, -.68], [.38, .28, -.68]];
+ // Exact in-cabin seat X/Z offsets (driver front-left, passenger front-right, rear-left, rear-right)
+ const seatXZ = [[-.38, -.14], [.38, -.14], [-.38, -.92], [.38, -.92]];
  for (const entry of mpState.players.values()) {
   const carObj = entry.state.carId && typeof cityVehicles !== 'undefined'
    ? cityVehicles.find(c => c.id === entry.state.carId) : null;
   if (carObj) {
-   // Real-time seated inside the 3D GLB car (driver or passenger 1..3) with ZERO roof clipping!
-   const [ox, oy, oz] = seatOffsets[Math.max(0, Math.min(3, entry.state.seatIdx))] || seatOffsets[0];
+   // Seated cleanly INSIDE the cabin below roof glass (ZERO head-through-roof or feet-on-hood clipping!)
+   const [ox, oz] = seatXZ[Math.max(0, Math.min(3, entry.state.seatIdx))] || seatXZ[0];
+   const cabH = carObj.cabinHeight || 1.44;
+   const sc = (entry.baseScale || 1) * 0.80;
+   const seatY = cabH - 1.84 * sc - 0.14;
    const sinY = Math.sin(carObj.yaw), cosY = Math.cos(carObj.yaw);
-   entry.group.position.set(carObj.x + ox * cosY + oz * sinY, oy, carObj.z - ox * sinY + oz * cosY);
+   entry.group.scale.setScalar(sc);
+   entry.group.position.set(carObj.x + ox * cosY + oz * sinY, seatY, carObj.z - ox * sinY + oz * cosY);
    entry.group.rotation.y = carObj.yaw;
+   if (entry.shadowMesh) entry.shadowMesh.visible = false;
   } else {
+   entry.group.scale.setScalar(entry.baseScale || 1);
+   if (entry.shadowMesh) entry.shadowMesh.visible = true;
    // Velocity-predicted smooth 60 FPS dead-reckoning interpolation
    const age = Math.min(.18, Math.max(0, (nowMs - (entry.lastRecv || nowMs)) / 1000));
    const predX = entry.target.x + (entry.state.vx || 0) * age;
@@ -895,18 +1040,26 @@ function updateMultiplayer(t, dt, moving) {
    entry.group.rotation.y += diff * Math.min(1, dt * 14);
   }
 
-  // Natural walking, sprinting, sitting & idle animations
+  // Natural walking, sprinting, sitting & in-car driving animations (legs tucked down in footwell!)
   const speedMul = entry.state.sprint ? 14 : 9.5;
   if (entry.state.moving && !carObj) entry.phase += dt * speedMul;
   const swing = (entry.state.moving && !carObj) ? Math.sin(entry.phase) * (entry.state.sprint ? .72 : .52) : 0;
-  const isSit = entry.state.seated || !!carObj;
   entry.limbs.forEach((l, j) => {
-   const targetRot = isSit ? (j % 2 === 0 ? -1.35 : -.45) : (j === 0 || j === 3 ? swing : -swing);
+   let targetRot;
+   if (carObj) {
+    // j=0,2 legs tucked cleanly downward in footwell; j=1,3 arms resting forward on steering wheel / lap
+    targetRot = (j % 2 === 0) ? -0.42 : (entry.state.seatIdx === 0 ? -0.78 : -0.45);
+   } else if (entry.state.seated) {
+    targetRot = (j % 2 === 0) ? -1.25 : -0.35;
+   } else {
+    targetRot = (j === 0 || j === 3) ? swing : -swing;
+   }
    l.rotation.x += (targetRot - l.rotation.x) * Math.min(1, dt * 16);
   });
 
-  // Scale floating nametag gently with distance so friends stay legible across the campus plaza
+  // Scale floating nametag gently with distance & lift slightly above car roof when inside a car
   if (entry.tag) {
+   entry.tag.position.y = carObj ? 2.55 : 2.22;
    const camDist = entry.group.position.distanceTo(cam.position);
    const s = T.MathUtils.clamp(0.85 + camDist * 0.032, 0.9, 2.8);
    entry.tag.scale.set(2.45 * s, 0.71 * s, 1);
@@ -989,57 +1142,9 @@ function initLobby3DPreview() {
  } catch {}
 }
 
-function buildLobbyPreviewMesh(cfg) {
- const g = new T.Group();
- const geos = getMpAvatarGeos();
- const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture() : null;
- const coatTex = typeof getAAACoatTexture === 'function' ? getAAACoatTexture() : null;
- const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.14, 20, 16, -Math.PI / 2, Math.PI * 2);
-
- const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[cfg.coat] || MP_COATS.white, map: coatTex, roughness: .62 });
- const coatSolidMat = new T.MeshStandardMaterial({ color: MP_COATS[cfg.coat] || MP_COATS.white, roughness: .62 });
- const skinMat = new T.MeshStandardMaterial({ color: 0xe0b291, roughness: .70 });
- const faceMat = new T.MeshStandardMaterial({ color: 0xe0b291, map: faceTex, roughness: .68 });
- const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[cfg.hair] || MP_HAIRS.black, roughness: .82 });
- const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .75 });
- const shoeMat = new T.MeshStandardMaterial({ color: 0x1e242c, roughness: .55 });
- const soleMat = new T.MeshStandardMaterial({ color: 0xf4f7fa, roughness: .8 });
-
- const torso = new T.Mesh(geos.torso, coatMat); torso.scale.set(1, 1, .72); g.add(torso);
- const neck = new T.Mesh(geos.neck, skinMat); neck.position.y = 1.49; g.add(neck);
- const head = new T.Mesh(headGeo, faceMat); head.scale.set(.96, 1.08, 1.02); head.position.set(0, 1.635, .01); g.add(head);
- const hair = new T.Mesh(geos.hairCap, hairMat); hair.scale.set(1.02, 1.02, 1.06); hair.position.set(0, 1.662, -.008); g.add(hair);
- const hairB = new T.Mesh(geos.hairBack, hairMat); hairB.scale.set(1, .82, .72); hairB.position.set(0, 1.63, -.072); g.add(hairB);
- for (const sx of [-1, 1]) {
-  const ear = new T.Mesh(geos.hand, skinMat); ear.scale.set(.32, .65, .36); ear.position.set(sx * .134, 1.622, 0); g.add(ear);
-  const shCap = new T.Mesh(geos.shoulder, coatSolidMat); shCap.position.set(sx * .225, 1.365, 0); g.add(shCap);
-  const leg = new T.Mesh(geos.leg, pantsMat); leg.position.set(sx * .094, .40, 0); g.add(leg);
-  const shoe = new T.Mesh(new T.BoxGeometry(.11, .078, .235), shoeMat); shoe.position.set(sx * .094, .055, .04); g.add(shoe);
-  const sole = new T.Mesh(new T.BoxGeometry(.116, .025, .242), soleMat); sole.position.set(sx * .094, .012, .04); g.add(sole);
-  const armPiv = new T.Group(); armPiv.position.set(sx * .232, 1.36, 0); armPiv.rotation.z = sx * .09;
-  const arm = new T.Mesh(geos.arm, coatSolidMat); arm.position.y = -.28; armPiv.add(arm);
-  const hand = new T.Mesh(geos.hand, skinMat); hand.position.y = -.58; armPiv.add(hand);
-  g.add(armPiv);
- }
- const badge = new T.Mesh(new T.BoxGeometry(.072, .024, .014), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[cfg.faculty] || '#0ea5e9' }));
- badge.position.set(-.095, 1.29, .152); g.add(badge);
- if (cfg.glasses) {
-  const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .65, roughness: .2 });
-  for (const sx of [-.044, .044]) { const l = new T.Mesh(new T.BoxGeometry(.056, .034, .016), glMat); l.position.set(sx, 1.644, .142); g.add(l); }
-  const br = new T.Mesh(new T.BoxGeometry(.036, .01, .016), glMat); br.position.set(0, 1.648, .145); g.add(br);
- }
- if (cfg.steth) {
-  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .42 });
-  const ring = new T.Mesh(new T.TorusGeometry(.125, .015, 8, 16, Math.PI * 1.4), stMat);
-  ring.position.set(0, 1.44, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
-  const bell = new T.Mesh(new T.CylinderGeometry(.028, .028, .016, 10), new T.MeshStandardMaterial({ color: 0xdbe4ec, metalness: .82, roughness: .2 }));
-  bell.position.set(.09, 1.24, .168); bell.rotation.x = Math.PI / 2; g.add(bell);
- }
- return g;
-}
-
 function updateLobbyPreview() {
  const name = (document.getElementById('mpName')?.value || 'Talaba').trim() || 'Talaba';
+ const gender = document.getElementById('mpGender')?.value === 'female' ? 'female' : 'male';
  const faculty = document.getElementById('mpFaculty')?.value || 'Davolash';
  const course = document.getElementById('mpCourse')?.value || '1-kurs';
  const coat = document.getElementById('mpCoat')?.value || 'white';
@@ -1055,7 +1160,7 @@ function updateLobbyPreview() {
  initLobby3DPreview();
  if (!lobbyPreview.scene) return;
  if (lobbyPreview.avatar) lobbyPreview.scene.remove(lobbyPreview.avatar);
- lobbyPreview.avatar = buildLobbyPreviewMesh({ faculty, coat, hair, glasses, steth });
+ lobbyPreview.avatar = buildAAACharacterMesh({ gender, faculty, coat, hair, glasses, steth }, false).group;
  lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
  lobbyPreview.scene.add(lobbyPreview.avatar);
 }
@@ -1077,6 +1182,7 @@ function startLobbyPreviewLoop() {
 function setupMultiplayerUI() {
  initLive3DBoards();
  const nameIn = document.getElementById('mpName');
+ const genIn = document.getElementById('mpGender');
  const facIn = document.getElementById('mpFaculty');
  const courseIn = document.getElementById('mpCourse');
  const coatIn = document.getElementById('mpCoat');
@@ -1090,6 +1196,7 @@ function setupMultiplayerUI() {
  if (urlRoom) mpState.room = urlRoom.trim().slice(0, 24);
 
  if (nameIn) nameIn.value = mpState.name;
+ if (genIn) genIn.value = mpState.gender;
  if (facIn) facIn.value = mpState.faculty;
  if (courseIn) courseIn.value = mpState.course;
  if (coatIn) coatIn.value = mpState.coat;
@@ -1097,6 +1204,19 @@ function setupMultiplayerUI() {
  if (glassesIn) glassesIn.checked = mpState.glasses;
  if (stethIn) stethIn.checked = mpState.steth;
  if (roomIn) roomIn.value = mpState.room;
+
+ // Interactive AAA Male / Female Gender Switch
+ const genWrap = document.getElementById('mpGenderRow');
+ if (genWrap && genIn) {
+  genWrap.querySelectorAll('.mp-gender').forEach(b => {
+   b.classList.toggle('active', b.dataset.val === genIn.value);
+   b.onclick = () => {
+    genIn.value = b.dataset.val;
+    genWrap.querySelectorAll('.mp-gender').forEach(x => x.classList.toggle('active', x === b));
+    updateLobbyPreview();
+   };
+  });
+ }
 
  // Interactive AAA Faculty Chips
  const facWrap = document.getElementById('mpFacChips');
@@ -1175,7 +1295,7 @@ function setupMultiplayerUI() {
  };
  document.getElementById('mpJoin').onclick = () => {
   mpConnect({
-   name: nameIn?.value, faculty: facIn?.value, course: courseIn?.value,
+   name: nameIn?.value, gender: genIn?.value, faculty: facIn?.value, course: courseIn?.value,
    coat: coatIn?.value, hair: hairIn?.value, glasses: glassesIn?.checked, steth: stethIn?.checked,
    room: roomIn?.value, password: passIn?.value,
   });

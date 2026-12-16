@@ -13,7 +13,7 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 #navigatorPanel small{font-size:12px;line-height:1.4}
 #attribution{position:absolute;right:3vw;top:calc(5vh + 209px);font:11px Arial;padding:4px;background:#0b2034cc;border-radius:4px}
 #map[hidden]+#attribution,#map.big+#attribution{display:none}
-</style><link rel="stylesheet" href="city.css?v=10">
+</style><link rel="stylesheet" href="city.css?v=11">
 <div id="menu"><header><div class="brand"><svg viewBox="0 0 40 44"><path d="M20 2L37 9V23Q36 34 20 42Q4 34 3 23V9Z"/><path stroke-width="5" d="M20 12v18M11 21h18"/></svg><div><b>TOSHMI CITY</b><span class="brand-sub" data-i18n="brandSub">TDTU · TALABALAR KAMPUSI</span></div></div><div class="header-right"><div class="server-pill" id="serverPill"><span class="dot-live"></span><span id="serverMeta">0 talaba onlayn</span></div><button class="icon" id="full" title="To‘liq ekran"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div></header>
 <main><div class="hero-block"><h1>TOSHMI<br><em>CITY</em></h1><div class="hero-accent"></div></div>
 <div class="menu-stack">
@@ -48,6 +48,12 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
  <div class="mp-col mp-custom-col">
   <div class="mp-sec-title">1 · Personaj va Fakultet</div>
   <label class="mp-field"><span>Ismingiz</span><input id="mpName" maxlength="20" placeholder="Ismingizni kiriting..."></label>
+  <div class="mp-block-lbl">Jins (Personaj turi)</div>
+  <div class="mp-gender-row" id="mpGenderRow">
+   <button type="button" class="mp-gender active" data-val="male">👨 O‘g‘il bola</button>
+   <button type="button" class="mp-gender" data-val="female">👩 Qiz bola</button>
+  </div>
+  <select id="mpGender" hidden><option value="male">O‘g‘il bola</option><option value="female">Qiz bola</option></select>
   <div class="mp-block-lbl">Fakultet</div>
   <div class="mp-chips" id="mpFacChips"></div>
   <select id="mpFaculty" hidden><option>Davolash</option><option>Pediatriya</option><option>Stomatologiya</option><option>Farmatsiya</option><option>Tibbiy profilaktika</option></select>
@@ -110,4 +116,4 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
  setTimeout(()=>retry('Ulanish sekin · Qayta urinish'),30000)
 })()
 </script>
-<script src="three.js"></script><script src="yuka.js"></script><script src="emblem.js"></script><script src="world.js?v=city9"></script><script src="life.js?v=10"></script><script src="navigation.js?v=10"></script><script src="rendering.js?v=10"></script><script src="district-data.js"></script><script src="district.js?v=10"></script><script src="multiplayer.js?v=10"></script><script src="features.js?v=10"></script><script src="cityplay.js?v=10"></script><script src="game.js?v=10"></script></html>
+<script src="three.js"></script><script src="yuka.js"></script><script src="emblem.js"></script><script src="world.js?v=city9"></script><script src="life.js?v=11"></script><script src="navigation.js?v=10"></script><script src="rendering.js?v=10"></script><script src="district-data.js"></script><script src="district.js?v=10"></script><script src="multiplayer.js?v=11"></script><script src="features.js?v=11"></script><script src="cityplay.js?v=10"></script><script src="game.js?v=10"></script></html>
