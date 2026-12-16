@@ -313,8 +313,11 @@ wss.on('connection', (ws, req) => {
       const coat = COATS.has(msg.coat) ? msg.coat : 'white';
       const hair = HAIRS.has(msg.hair) ? msg.hair : 'black';
 
+      const existing = Array.from(room.players.values()).map((c) => c.state);
+      const slot = room.players.size;
       const state = {
         id,
+        slot,
         name: cleanText(msg.name, 20, 'Talaba-' + id),
         course,
         faculty,
@@ -325,22 +328,27 @@ wss.on('connection', (ws, req) => {
         x: clampNum(Number(msg.x), -900, 1700, 0),
         y: clampNum(Number(msg.y), -5, 180, 1.72),
         z: clampNum(Number(msg.z), -1450, 900, 37.5),
+        vx: 0,
+        vz: 0,
         yaw: clampNum(Number(msg.yaw), -100, 100, 0),
         level: Math.max(0, Math.min(5, Math.floor(Number(msg.level) || 0))),
         place: cleanText(msg.place, 32, 'Favvora'),
         moving: false,
+        sprint: false,
         seated: false,
+        carId: null,
+        seatIdx: -1,
         typing: false,
         voice: false,
         ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
 
-      const existing = Array.from(room.players.values()).map((c) => c.state);
       room.players.set(id, { ws, state });
 
       ws.send(JSON.stringify({
         type: 'welcome',
         id,
+        slot,
         room: roomId,
         locked: !!room.passHash,
         players: existing,
@@ -360,22 +368,28 @@ wss.on('connection', (ws, req) => {
     if (!client) return;
 
     if (msg.type === 'state') {
-      if (now - limits.state < 35) return;
+      if (now - limits.state < 26) return;
       limits.state = now;
       const s = client.state;
       s.x = clampNum(Number(msg.x), -900, 1700, s.x);
       s.y = clampNum(Number(msg.y), -5, 180, s.y);
       s.z = clampNum(Number(msg.z), -1450, 900, s.z);
+      s.vx = clampNum(Number(msg.vx), -60, 60, 0);
+      s.vz = clampNum(Number(msg.vz), -60, 60, 0);
       s.yaw = clampNum(Number(msg.yaw), -100, 100, s.yaw);
       if (Number.isInteger(msg.level)) s.level = Math.max(0, Math.min(5, msg.level));
       if (typeof msg.place === 'string') s.place = cleanText(msg.place, 32, s.place);
       if (Number.isFinite(msg.ping)) s.ping = clampNum(msg.ping, 0, 999, s.ping);
       s.moving = !!msg.moving;
+      s.sprint = !!msg.sprint;
       s.seated = !!msg.seated;
+      s.carId = msg.carId ? cleanText(msg.carId, 24, null) : null;
+      s.seatIdx = Number.isInteger(msg.seatIdx) ? Math.max(-1, Math.min(3, msg.seatIdx)) : -1;
       broadcast(roomId, {
         type: 'state', id,
-        x: s.x, y: s.y, z: s.z, yaw: s.yaw, level: s.level,
-        place: s.place, ping: s.ping, moving: s.moving, seated: s.seated,
+        x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, yaw: s.yaw, level: s.level,
+        place: s.place, ping: s.ping, moving: s.moving, sprint: s.sprint, seated: s.seated,
+        carId: s.carId, seatIdx: s.seatIdx,
       }, id);
     } else if (msg.type === 'chat') {
       if (now - limits.chat < 550) return;

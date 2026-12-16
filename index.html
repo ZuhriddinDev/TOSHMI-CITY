@@ -13,7 +13,7 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 #navigatorPanel small{font-size:12px;line-height:1.4}
 #attribution{position:absolute;right:3vw;top:calc(5vh + 209px);font:11px Arial;padding:4px;background:#0b2034cc;border-radius:4px}
 #map[hidden]+#attribution,#map.big+#attribution{display:none}
-</style><link rel="stylesheet" href="city.css?v=9">
+</style><link rel="stylesheet" href="city.css?v=10">
 <div id="menu"><header><div class="brand"><svg viewBox="0 0 40 44"><path d="M20 2L37 9V23Q36 34 20 42Q4 34 3 23V9Z"/><path stroke-width="5" d="M20 12v18M11 21h18"/></svg><div><b>TOSHMI CITY</b><span class="brand-sub" data-i18n="brandSub">TDTU · TALABALAR KAMPUSI</span></div></div><div class="header-right"><div class="server-pill" id="serverPill"><span class="dot-live"></span><span id="serverMeta">0 talaba onlayn</span></div><button class="icon" id="full" title="To‘liq ekran"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div></header>
 <main><div class="hero-block"><h1>TOSHMI<br><em>CITY</em></h1><div class="hero-accent"></div></div>
 <div class="menu-stack">
@@ -24,28 +24,58 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 <button id="guideBtn"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 10h2m2 0h2m2 0h2m2 0h2M7 14h10"/></svg><span data-i18n="controls">Boshqaruv</span></button>
 </div></main>
 <dialog id="guide"><h2 data-i18n="controls">Boshqaruv</h2><p class="sub" data-i18n="controlsSub">TOSHMI CITY o‘yinidagi barcha boshqaruv tugmalari va imkoniyatlar</p><div id="bindings"></div><div class="dlg-actions"><button onclick="guide.close()" data-i18n="close">Yopish</button></div></dialog>
-<dialog id="mpModal"><h2>Multiplayer · Talabalar</h2><div class="mp-topbar"><p class="sub" id="mpStatus">TDTU talabalari uchun xavfsiz jonli kampus</p><span class="mp-ping" id="mpSecBadge">🔒 Himoyalangan</span></div>
-<div class="mp-grid">
-<div class="mp-col">
-<div class="mp-sec-title">Personaj va Fakultet</div>
-<label>Ismingiz<input id="mpName" maxlength="20" placeholder="Masalan: Jasur"></label>
-<label>Fakultet<select id="mpFaculty"><option>Davolash</option><option>Pediatriya</option><option>Stomatologiya</option><option>Farmatsiya</option><option>Tibbiy profilaktika</option></select></label>
-<label>Kurs<select id="mpCourse"><option>1-kurs</option><option>2-kurs</option><option>3-kurs</option><option>4-kurs</option><option>5-kurs</option><option>6-kurs</option><option>Magistr</option><option>Ordinator</option></select></label>
-<label>Kiyim<select id="mpCoat"><option value="white">Oq tibbiy xalat</option><option value="blue">Ko‘k xirurg formasi</option><option value="navy">To‘q ko‘k kostyum</option><option value="green">Yashil tibbiy forma</option></select></label>
-<label>Soch rangi<select id="mpHair"><option value="black">Qora</option><option value="brown">Jigarrang</option><option value="blonde">Sarg‘ish</option></select></label>
-<div class="mp-toggles"><label class="chk"><input type="checkbox" id="mpGlasses"> Ko‘zoynak</label><label class="chk"><input type="checkbox" id="mpSteth" checked> Stetoskop</label></div>
+<dialog id="mpModal" class="aaa-lobby">
+<div class="mp-hero-bar">
+ <div><span class="mp-kicker">TDTU · TOSHMI CITY · ONLINE STUDIO</span><h2>Multiplayer · Talabalar</h2></div>
+ <div class="mp-hero-pills">
+  <span class="mp-live-pill" id="mpLobbyOnline"><i class="dot-live"></i><b id="mpLobbyCnt">0 talaba onlayn</b></span>
+  <span class="mp-ping" id="mpSecBadge">🔒 Himoyalangan</span>
+  <button id="mpCancel" type="button" class="mp-x" title="Yopish">✕</button>
+ </div>
 </div>
-<div class="mp-col">
-<div class="mp-sec-title">Jonli xonalar (Server Browser)</div>
-<div id="mpRoomList" class="room-list"></div>
-<div class="mp-sec-title" style="margin-top:12px">Xona yaratish / Qo‘shilish</div>
-<label>Xona kodi<input id="mpRoom" maxlength="24" value="TDTU-Asosiy" placeholder="Masalan: 204-davolash"></label>
-<label>Parol (ixtiyoriy)<input id="mpPass" type="password" maxlength="32" placeholder="Ochiq xona uchun bo‘sh"></label>
-<button id="mpCopyLink" type="button" class="copy-btn">🔗 Telegramga ulashish havolasini nusxalash</button>
+<div class="mp-studio-grid">
+ <div class="mp-stage-col">
+  <div class="mp-stage-wrap">
+   <canvas id="mpPreviewCanvas" width="320" height="420"></canvas>
+   <div class="mp-stage-hint">↔ Sichqoncha bilan 360° aylantiring</div>
+  </div>
+  <div class="mp-id-card" id="mpIdCard">
+   <div class="mp-id-top"><span>TDTU TALABA ID</span><span id="mpIdCourse">1-kurs</span></div>
+   <b id="mpIdName">Talaba</b>
+   <span class="mp-id-fac" id="mpIdFac">Davolash</span>
+  </div>
+ </div>
+ <div class="mp-col mp-custom-col">
+  <div class="mp-sec-title">1 · Personaj va Fakultet</div>
+  <label class="mp-field"><span>Ismingiz</span><input id="mpName" maxlength="20" placeholder="Ismingizni kiriting..."></label>
+  <div class="mp-block-lbl">Fakultet</div>
+  <div class="mp-chips" id="mpFacChips"></div>
+  <select id="mpFaculty" hidden><option>Davolash</option><option>Pediatriya</option><option>Stomatologiya</option><option>Farmatsiya</option><option>Tibbiy profilaktika</option></select>
+  <label class="mp-field"><span>Kurs</span><select id="mpCourse"><option>1-kurs</option><option>2-kurs</option><option>3-kurs</option><option>4-kurs</option><option>5-kurs</option><option>6-kurs</option><option>Magistr</option><option>Ordinator</option></select></label>
+  <div class="mp-block-lbl">Tibbiy kiyim</div>
+  <div class="mp-swatches" id="mpCoatSwatches"></div>
+  <select id="mpCoat" hidden><option value="white">Oq tibbiy xalat</option><option value="blue">Ko‘k xirurg formasi</option><option value="navy">To‘q ko‘k kostyum</option><option value="green">Yashil tibbiy forma</option></select>
+  <div class="mp-block-lbl">Soch rangi</div>
+  <div class="mp-swatches hair" id="mpHairSwatches"></div>
+  <select id="mpHair" hidden><option value="black">Qora</option><option value="brown">Jigarrang</option><option value="blonde">Sarg‘ish</option></select>
+  <div class="mp-toggles"><label class="chk"><input type="checkbox" id="mpGlasses"> 👓 Ko‘zoynak</label><label class="chk"><input type="checkbox" id="mpSteth" checked> 🩺 Stetoskop</label></div>
+ </div>
+ <div class="mp-col mp-rooms-col">
+  <div class="mp-sec-row"><span class="mp-sec-title">2 · Jonli xonalar</span><button type="button" id="mpRefreshRooms" class="mp-mini-btn">↻ Yangilash</button></div>
+  <div id="mpRoomList" class="room-list"></div>
+  <div class="mp-sec-title" style="margin-top:14px">3 · Xona yaratish / Qo‘shilish</div>
+  <label class="mp-field"><span>Xona kodi</span><input id="mpRoom" maxlength="24" value="TDTU-Asosiy" placeholder="Masalan: 204-davolash"></label>
+  <label class="mp-field"><span>Parol (ixtiyoriy)</span><input id="mpPass" type="password" maxlength="32" placeholder="Ochiq xona uchun bo‘sh"></label>
+  <button id="mpCopyLink" type="button" class="copy-btn">🔗 Telegramga ulashish havolasini nusxalash</button>
+  <div class="mp-error" id="mpError" hidden></div>
+  <div class="mp-cta-row">
+   <button id="mpJoin" class="mp-enter-btn">▶ ONLAYN KIRISH</button>
+   <button id="mpLeave" type="button" hidden>Chiqish</button>
+  </div>
+  <p class="mp-foot-note" id="mpStatus">TDTU talabalari uchun xavfsiz real-time jonli kampus</p>
+ </div>
 </div>
-</div>
-<div class="mp-error" id="mpError" hidden></div>
-<div class="dlg-actions"><button id="mpJoin">Onlayn kirish</button><button id="mpLeave" type="button" hidden>Onlayndan chiqish</button><button id="mpCancel" type="button">Yopish</button></div></dialog>
+</dialog>
 <dialog id="options"><h2 data-i18n="settings">Sozlamalar</h2><nav id="sections"></nav>
 <label data-tab="graphics"><span data-i18n="langLabel">Til / Язык / Language</span><select id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select></label>
 <label data-tab="graphics"><span data-i18n="qualityLabel">Grafika sifati</span><select id="quality"><option value="0.75">Low</option><option value="0.9">Medium</option><option value="1">High</option><option value="1.5">Ultra</option></select></label>
@@ -63,7 +93,7 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
 <dialog id="tabBoard"><h2>Onlayn talabalar</h2><p class="sub" id="tabMeta">Xona: TDTU-Asosiy</p><div id="tabRows"></div><div class="dlg-actions"><button id="tabClose" type="button">Yopish · Tab</button></div></dialog>
 <dialog id="boardModal"><h2>Foye · E’lonlar taxtasi</h2><p class="sub">Xonadagi barcha talabalar 1-korpus foyesidagi devorda ko‘radi</p><div id="noticeList"></div><input id="noticeInput" maxlength="110" placeholder="Yangi e’lon yozing... (masalan: 201-xonada tayyorlanamiz)"><div class="dlg-actions"><button id="noticeSend">E’lon qoldirish</button><button id="noticeClose" type="button">Yopish</button></div></dialog>
 <dialog id="blackboardModal"><h2>401 · Ma’ruza zali doskasi</h2><p class="sub">Yozilgan mavzu 401-xonadagi 3D doskada hamma uchun jonli yangilanadi</p><label>Mavzu sarlavhasi<input id="bbTitle" maxlength="44" placeholder="Masalan: Kardiologiya · EKG"></label><textarea id="bbBody" rows="4" maxlength="260" placeholder="Doska matnini yozing..."></textarea><div class="dlg-actions"><button id="bbSend">Doskaga yozish</button><button id="bbClose" type="button">Yopish</button></div></dialog>
-<div id="hud" hidden><span style="position:absolute;bottom:2px;right:6px;font:11px Arial;background:#102235dc;padding:3px">© OpenStreetMap contributors · ODbL</span><div id="locationName"></div><div id="voiceBadge" hidden>🔇 Ovoz: O‘chiq · N</div><div id="inviteCard" hidden></div><div id="emoteMenu" hidden></div><canvas id="map" width="182" height="164"></canvas><div id="mapTools" hidden><button id="zoomIn" title="Kattalashtirish">+</button><button id="zoomOut" title="Kichraytirish">−</button><button id="recenter" title="O‘z joyimga qaytish">◎</button></div><div id="navigatorPanel" hidden><div class="nav-head"><span class="nav-tag">TDTU · NAVIGATOR</span><b>TOSHMI • XARITA</b></div><input id="query" placeholder="🔍 Xona, ko‘cha yoki manzil..."><select id="places" size="6"></select><div class="nav-label">Qavat / Ko‘rinish</div><select id="layer"><option value="-1">🗺️ Tashqi xarita (Shifokorlar)</option><option value="0">🏢 1-qavat · Foye & Auditoriyalar</option><option value="1">🏢 2-qavat · Kutubxona & Oshxona</option><option value="2">🏢 3-qavat · Laboratoriyalar</option><option value="3">🏢 4-qavat · Ma’ruza zali & Gistologiya</option><option value="4">🏢 5-qavat · Dekanat & Rektorat</option><option value="5">🏢 6-qavat · Seminar & Konferensiya</option></select><div class="nav-btns"><button id="go">Yo‘lni ko‘rsatish</button><button id="visit">Joyga o‘tish</button><button id="clearPath" class="ghost">Yo‘lni o‘chirish</button></div><div class="map-legend"><span><i style="background:#006c74"></i>TDTU / O‘quv</span><span><i style="background:#dc2626"></i>Klinika</span><span><i style="background:#16a34a"></i>Dorixona</span><span><i style="background:#ea580c"></i>Kafe</span><span><i style="background:#2563eb"></i>Do‘kon</span><span><i style="background:#10b981"></i>Avtobus</span></div><small>G‘ildirak bilan kattalashtiring, sichqoncha bilan sudrab suring.</small><button id="backMap" class="ghost">Yopish · M</button></div><div id="help">WASD · Yurish　 E · Foydalanish / Mashina　 L · Qulflash　 P · Telefon　 T · Chat　 G · Emotsiya　 N · Ovoz　 Tab · Talabalar　 M · Xarita　 F7 · Dron</div><div id="tourCard" hidden></div><div id="vehicleHud" hidden></div><div id="toast" hidden></div><div id="dot"></div><div id="hint" hidden></div></div>
+<div id="hud" hidden><span style="position:absolute;bottom:2px;right:6px;font:11px Arial;background:#102235dc;padding:3px">© OpenStreetMap contributors · ODbL</span><div id="locationName"></div><div id="voiceBadge" hidden>🔇 Ovoz: O‘chiq · N</div><div id="mpSquadHud" hidden></div><div id="inviteCard" hidden></div><div id="emoteMenu" hidden></div><canvas id="map" width="182" height="164"></canvas><div id="mapTools" hidden><button id="zoomIn" title="Kattalashtirish">+</button><button id="zoomOut" title="Kichraytirish">−</button><button id="recenter" title="O‘z joyimga qaytish">◎</button></div><div id="navigatorPanel" hidden><div class="nav-head"><span class="nav-tag">TDTU · NAVIGATOR</span><b>TOSHMI • XARITA</b></div><input id="query" placeholder="🔍 Xona, ko‘cha yoki manzil..."><select id="places" size="6"></select><div class="nav-label">Qavat / Ko‘rinish</div><select id="layer"><option value="-1">🗺️ Tashqi xarita (Shifokorlar)</option><option value="0">🏢 1-qavat · Foye & Auditoriyalar</option><option value="1">🏢 2-qavat · Kutubxona & Oshxona</option><option value="2">🏢 3-qavat · Laboratoriyalar</option><option value="3">🏢 4-qavat · Ma’ruza zali & Gistologiya</option><option value="4">🏢 5-qavat · Dekanat & Rektorat</option><option value="5">🏢 6-qavat · Seminar & Konferensiya</option></select><div class="nav-btns"><button id="go">Yo‘lni ko‘rsatish</button><button id="visit">Joyga o‘tish</button><button id="clearPath" class="ghost">Yo‘lni o‘chirish</button></div><div class="map-legend"><span><i style="background:#006c74"></i>TDTU / O‘quv</span><span><i style="background:#dc2626"></i>Klinika</span><span><i style="background:#16a34a"></i>Dorixona</span><span><i style="background:#ea580c"></i>Kafe</span><span><i style="background:#2563eb"></i>Do‘kon</span><span><i style="background:#10b981"></i>Avtobus</span></div><small>G‘ildirak bilan kattalashtiring, sichqoncha bilan sudrab suring.</small><button id="backMap" class="ghost">Yopish · M</button></div><div id="help">WASD · Yurish　 E · Foydalanish / Mashina　 L · Qulflash　 P · Telefon　 T · Chat　 G · Emotsiya　 N · Ovoz　 Tab · Talabalar　 M · Xarita　 F7 · Dron</div><div id="tourCard" hidden></div><div id="vehicleHud" hidden></div><div id="toast" hidden></div><div id="dot"></div><div id="hint" hidden></div></div>
 <script>
 (()=>{
  const button=document.getElementById('play'),caption=document.getElementById('label')
@@ -80,4 +110,4 @@ main button{display:flex;width:clamp(265px,22vw,350px);margin:9px 0;padding:1.65
  setTimeout(()=>retry('Ulanish sekin · Qayta urinish'),30000)
 })()
 </script>
-<script src="three.js"></script><script src="yuka.js"></script><script src="emblem.js"></script><script src="world.js?v=city9"></script><script src="life.js?v=9"></script><script src="navigation.js?v=9"></script><script src="rendering.js?v=city9"></script><script src="district-data.js"></script><script src="district.js?v=city9"></script><script src="multiplayer.js?v=9"></script><script src="features.js?v=9"></script><script src="cityplay.js?v=9"></script><script src="game.js?v=city9"></script></html>
+<script src="three.js"></script><script src="yuka.js"></script><script src="emblem.js"></script><script src="world.js?v=city9"></script><script src="life.js?v=10"></script><script src="navigation.js?v=10"></script><script src="rendering.js?v=10"></script><script src="district-data.js"></script><script src="district.js?v=10"></script><script src="multiplayer.js?v=10"></script><script src="features.js?v=10"></script><script src="cityplay.js?v=10"></script><script src="game.js?v=10"></script></html>

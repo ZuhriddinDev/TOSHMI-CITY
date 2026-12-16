@@ -525,13 +525,28 @@ function setupCarWheelRig(root, targetLen) {
  const wrapper = new T.Group();
  wrapper.add(root);
 
- // Zero-lag rendering: cars use soft ground contact shadows instead of expensive dynamic shadow-map redraws
+ // Zero-lag rendering + realistic AAA showroom paint calibration (prevents liquid-chrome distortion!)
  root.traverse(o => {
   if (!o.isMesh) return;
   o.castShadow = false;
   o.receiveShadow = true;
-  if (o.material && o.material.isMeshStandardMaterial) {
-   o.material.envMapIntensity = 1.15;
+  const mats = Array.isArray(o.material) ? o.material : [o.material];
+  for (const m of mats) {
+   if (!m || !m.isMeshStandardMaterial) continue;
+   const nm = (m.name || '').toLowerCase();
+   if (/tire|tyre|rubber/.test(nm) && !/rim|disk|disc|brake|hub|caliper/.test(nm)) {
+    m.metalness = 0.04; m.roughness = 0.88; m.envMapIntensity = 0.15;
+   } else if (/glass|window|windscreen/.test(nm) && !/red|orange|tail|signal/.test(nm)) {
+    m.metalness = 0.14; m.roughness = 0.14; m.envMapIntensity = 0.48;
+   } else if (/chrome|rim|alloy|exhaust|mirror/.test(nm)) {
+    m.metalness = Math.min(m.metalness ?? 0.6, 0.65);
+    m.roughness = Math.max(m.roughness ?? 0.28, 0.24);
+    m.envMapIntensity = 0.45;
+   } else {
+    m.metalness = Math.min(m.metalness ?? 0.25, 0.30);
+    m.roughness = Math.max(m.roughness ?? 0.28, 0.24);
+    m.envMapIntensity = 0.38;
+   }
   }
  });
 

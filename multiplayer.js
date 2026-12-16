@@ -564,16 +564,19 @@ function refreshOnlineCount() {
   if (!data) return;
   const badge = document.getElementById('mpBadge');
   const meta = document.getElementById('serverMeta');
+  const lobCnt = document.getElementById('mpLobbyCnt');
   if (meta) meta.textContent = `${data.online} ${suffix}`;
+  if (lobCnt) lobCnt.textContent = `${data.online} ${suffix}`;
   if (!mpState.connected && badge) {
    badge.textContent = `${data.online} ${shortOn}`;
   }
   const listEl = document.getElementById('mpRoomList');
   if (listEl && Array.isArray(data.rooms)) {
    const curRoom = document.getElementById('mpRoom')?.value || mpState.room;
-   listEl.innerHTML = data.rooms.map(rm =>
-    `<button type="button" class="room-item ${rm.name === curRoom ? 'active' : ''}" data-rname="${esc(rm.name)}"><span>${rm.locked ? '🔒 ' : '🟢 '}${esc(rm.name)}</span><span class="rcnt">${rm.count}/${rm.max}</span></button>`
-   ).join('');
+   listEl.innerHTML = data.rooms.map(rm => {
+    const pct = Math.min(100, Math.round((rm.count / Math.max(1, rm.max)) * 100));
+    return `<button type="button" class="room-item ${rm.name === curRoom ? 'active' : ''}" data-rname="${esc(rm.name)}"><div class="room-top"><span>${rm.locked ? '🔒 ' : '🟢 '}${esc(rm.name)}</span><span class="rcnt">${rm.count}/${rm.max}</span></div><div class="room-bar"><span style="width:${Math.max(rm.count ? 8 : 0, pct)}%"></span></div></button>`;
+   }).join('');
    for (const b of listEl.querySelectorAll('.room-item')) {
     b.onclick = () => {
      const inp = document.getElementById('mpRoom');
@@ -646,6 +649,22 @@ function mpConnect(opts = {}) {
    mpState.id = msg.id;
    mpState.room = msg.room;
    mpState.count = msg.count || 1;
+   // Natural face-to-face spawn spread around Favvora plaza so joining friends immediately see each other!
+   if (typeof pos !== 'undefined' && level === 0 && Math.hypot(pos.x - fx, pos.z - (fz + 5.5)) < 4.5) {
+    const slot = Number(msg.slot) || 0;
+    const spots = [
+     [-1.8, fz + 5.6, -0.55],
+     [1.8, fz + 5.6, 0.55],
+     [0, fz + 7.4, 0],
+     [-3.2, fz + 7.0, -0.35],
+     [3.2, fz + 7.0, 0.35],
+     [0, fz + 4.4, Math.PI],
+    ];
+    const [sx, sz, syaw] = spots[slot % spots.length];
+    pos.set(sx, 1.72, sz);
+    yaw = syaw;
+    pitch = 0.04;
+   }
    if (Array.isArray(msg.notices)) { mpState.notices = msg.notices; redrawLiveNoticeBoard(); }
    if (msg.blackboard) { mpState.blackboard = msg.blackboard; redrawLiveBlackboard(); }
    if (Array.isArray(msg.cars) && typeof spawnRandomGLBCars === 'function') spawnRandomGLBCars(msg.cars);
@@ -656,6 +675,7 @@ function mpConnect(opts = {}) {
     if (p.id !== mpState.id) mpState.players.set(p.id, buildRemoteAvatar(p));
    }
    updateMpBadge();
+   mpPushStateNow();
    if (mpModal.open) mpModal.close();
    if (!active && typeof start === 'function' && campusRoot) start();
    showToast(`Multiplayer ulandi: ${mpState.room} (${mpState.count} talaba)`);
@@ -664,9 +684,10 @@ function mpConnect(opts = {}) {
    mpState.players.set(msg.player.id, buildRemoteAvatar(msg.player));
    mpState.count = msg.count || (mpState.players.size + 1);
    updateMpBadge();
+   mpPushStateNow();
    if (mpState.voiceOn) createVoicePeer(msg.player.id, true);
    if (tabBoard.open) renderTabBoard();
-   showToast(`${msg.player.name} (${msg.player.faculty}) qo‘shildi`);
+   showToast(`🟢 ${msg.player.name} (${msg.player.faculty}) xonaga kirdi`);
   } else if (msg.type === 'leave') {
    const left = mpState.players.get(msg.id);
    removeRemotePlayer(msg.id);
@@ -677,9 +698,15 @@ function mpConnect(opts = {}) {
   } else if (msg.type === 'state') {
    const entry = mpState.players.get(msg.id);
    if (!entry) return;
-   Object.assign(entry.state, { x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw, level: msg.level, place: msg.place, ping: msg.ping, moving: msg.moving, seated: msg.seated });
+   Object.assign(entry.state, {
+    x: msg.x, y: msg.y, z: msg.z, vx: msg.vx || 0, vz: msg.vz || 0,
+    yaw: msg.yaw, level: msg.level, place: msg.place, ping: msg.ping,
+    moving: !!msg.moving, sprint: !!msg.sprint, seated: !!msg.seated,
+    carId: msg.carId || null, seatIdx: Number.isInteger(msg.seatIdx) ? msg.seatIdx : -1,
+   });
    entry.target.set(msg.x, (msg.y || 1.72) - 1.72, msg.z);
    entry.targetYaw = (msg.yaw || 0) + Math.PI;
+   entry.lastRecv = performance.now();
   } else if (msg.type === 'chat') {
    const isMe = msg.id === mpState.id;
    if (typeof phoneData !== 'undefined') {
@@ -793,26 +820,105 @@ function mpSendEmote(emote = '👋') {
  return true;
 }
 
-let lastPingTime = 0;
+function mpPushStateNow() {
+ if (!mpState.connected || mpState.ws?.readyState !== 1) return;
+ const inCar = typeof cityState !== 'undefined' && cityState.vehicle && cityState.vehicle.glbKey;
+ const vx = typeof moveVel !== 'undefined' ? moveVel.x : 0;
+ const vz = typeof moveVel !== 'undefined' ? moveVel.z : 0;
+ const sprint = !!(typeof keys !== 'undefined' && (keys.ShiftLeft || keys.ShiftRight) && (vx * vx + vz * vz > 1));
+ mpState.ws.send(JSON.stringify({
+  type: 'state',
+  x: +pos.x.toFixed(3), y: +pos.y.toFixed(3), z: +pos.z.toFixed(3),
+  vx: +vx.toFixed(2), vz: +vz.toFixed(2),
+  yaw: +yaw.toFixed(3), level, place: currentZoneLabel(), ping: mpState.ping,
+  moving: (vx * vx + vz * vz) > 0.16 && !inCar,
+  sprint,
+  seated: !!seated || !!inCar,
+  carId: inCar ? cityState.vehicle.id : null,
+  seatIdx: inCar ? cityState.seatIndex : -1,
+ }));
+}
+
+let lastPingTime = 0, lastSquadDraw = 0;
+function updateSquadHud() {
+ const el = document.getElementById('mpSquadHud');
+ if (!el) return;
+ if (!mpState.connected || !mpState.players.size) { el.hidden = true; return; }
+ el.hidden = false;
+ const rows = Array.from(mpState.players.values()).slice(0, 6).map(e => {
+  const d = Math.round(Math.hypot(e.group.position.x - pos.x, e.group.position.z - pos.z));
+  const col = MP_FAC_COLORS[e.state.faculty] || '#38bdf8';
+  const icon = e.state.carId ? '🚗 ' : e.state.voice ? '🎙️ ' : '';
+  return `<button type="button" class="sq-row" data-sqid="${esc(e.state.id)}" title="GPS yo‘l chizish"><span class="sq-left"><i class="sq-dot" style="background:${col}"></i><span class="sq-name">${icon}${esc(e.state.name)}</span></span><span class="sq-dist">${d} m</span></button>`;
+ }).join('');
+ el.innerHTML = `<div class="sq-head">🟢 XONA · ${esc(mpState.room)} (${mpState.count})</div>${rows}`;
+ for (const b of el.querySelectorAll('.sq-row')) {
+  b.onclick = () => {
+   const target = mpState.players.get(b.dataset.sqid);
+   if (!target) return;
+   destination = [target.group.position.x, target.group.position.z, target.state.name, target.state.level || 0];
+   route();
+   showToast(`📍 GPS yo‘l chizildi: ${target.state.name}`);
+  };
+ }
+}
+
 function updateMultiplayer(t, dt, moving) {
+ const nowMs = performance.now();
+ const seatOffsets = [[-.38, .28, .12], [.38, .28, .12], [-.38, .28, -.68], [.38, .28, -.68]];
  for (const entry of mpState.players.values()) {
-  const k = Math.min(1, dt * 11);
-  entry.group.position.lerp(entry.target, k);
-  let diff = entry.targetYaw - entry.group.rotation.y;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  entry.group.rotation.y += diff * k;
-  if (entry.state.moving) entry.phase += dt * 9;
-  const swing = entry.state.moving ? Math.sin(entry.phase) * .5 : 0;
+  const carObj = entry.state.carId && typeof cityVehicles !== 'undefined'
+   ? cityVehicles.find(c => c.id === entry.state.carId) : null;
+  if (carObj) {
+   // Real-time seated inside the 3D GLB car (driver or passenger 1..3) with ZERO roof clipping!
+   const [ox, oy, oz] = seatOffsets[Math.max(0, Math.min(3, entry.state.seatIdx))] || seatOffsets[0];
+   const sinY = Math.sin(carObj.yaw), cosY = Math.cos(carObj.yaw);
+   entry.group.position.set(carObj.x + ox * cosY + oz * sinY, oy, carObj.z - ox * sinY + oz * cosY);
+   entry.group.rotation.y = carObj.yaw;
+  } else {
+   // Velocity-predicted smooth 60 FPS dead-reckoning interpolation
+   const age = Math.min(.18, Math.max(0, (nowMs - (entry.lastRecv || nowMs)) / 1000));
+   const predX = entry.target.x + (entry.state.vx || 0) * age;
+   const predZ = entry.target.z + (entry.state.vz || 0) * age;
+   const distSq = (predX - entry.group.position.x) ** 2 + (predZ - entry.group.position.z) ** 2;
+   if (distSq > 900) {
+    entry.group.position.set(predX, entry.target.y, predZ);
+   } else {
+    const k = Math.min(1, dt * 15);
+    entry.group.position.x += (predX - entry.group.position.x) * k;
+    entry.group.position.y += (entry.target.y - entry.group.position.y) * k;
+    entry.group.position.z += (predZ - entry.group.position.z) * k;
+   }
+   let diff = entry.targetYaw - entry.group.rotation.y;
+   while (diff > Math.PI) diff -= Math.PI * 2;
+   while (diff < -Math.PI) diff += Math.PI * 2;
+   entry.group.rotation.y += diff * Math.min(1, dt * 14);
+  }
+
+  // Natural walking, sprinting, sitting & idle animations
+  const speedMul = entry.state.sprint ? 14 : 9.5;
+  if (entry.state.moving && !carObj) entry.phase += dt * speedMul;
+  const swing = (entry.state.moving && !carObj) ? Math.sin(entry.phase) * (entry.state.sprint ? .72 : .52) : 0;
+  const isSit = entry.state.seated || !!carObj;
   entry.limbs.forEach((l, j) => {
-   l.rotation.x = entry.state.seated && j % 2 === 0 ? -1.3 : (j === 0 || j === 3 ? swing : -swing);
+   const targetRot = isSit ? (j % 2 === 0 ? -1.35 : -.45) : (j === 0 || j === 3 ? swing : -swing);
+   l.rotation.x += (targetRot - l.rotation.x) * Math.min(1, dt * 16);
   });
+
+  // Scale floating nametag gently with distance so friends stay legible across the campus plaza
+  if (entry.tag) {
+   const camDist = entry.group.position.distanceTo(cam.position);
+   const s = T.MathUtils.clamp(0.85 + camDist * 0.032, 0.9, 2.8);
+   entry.tag.scale.set(2.45 * s, 0.71 * s, 1);
+   entry.tag.visible = camDist < 140;
+  }
   if (entry.emoteUntil && t > entry.emoteUntil) {
    entry.emoteUntil = 0;
    refreshAvatarTag(entry);
   }
  }
  updateVoiceProximity();
+ if (t - lastSquadDraw > 0.6) { lastSquadDraw = t; updateSquadHud(); }
 
  if (!mpState.connected || mpState.ws?.readyState !== 1) return;
  if (t - lastPingTime > 5) {
@@ -820,18 +926,152 @@ function updateMultiplayer(t, dt, moving) {
   mpState.pingSentAt = performance.now();
   mpState.ws.send(JSON.stringify({ type: 'ping_req', t: Date.now() }));
  }
- if (t - mpState.lastSent < .062) return;
+ // High-frequency 25Hz real-time state updates (40ms)
+ if (t - mpState.lastSent < .04) return;
  const place = currentZoneLabel();
- const key = `${pos.x.toFixed(2)},${pos.y.toFixed(2)},${pos.z.toFixed(2)},${yaw.toFixed(2)},${level},${moving ? 1 : 0},${seated ? 1 : 0},${place}`;
- if (key === mpState.lastPosKey && t - mpState.lastSent < 1.2) return;
+ const inCar = typeof cityState !== 'undefined' && cityState.vehicle && cityState.vehicle.glbKey;
+ const vx = typeof moveVel !== 'undefined' ? moveVel.x : 0;
+ const vz = typeof moveVel !== 'undefined' ? moveVel.z : 0;
+ const sprint = !!(typeof keys !== 'undefined' && (keys.ShiftLeft || keys.ShiftRight) && (vx * vx + vz * vz > 1));
+ const carId = inCar ? cityState.vehicle.id : null;
+ const seatIdx = inCar ? cityState.seatIndex : -1;
+ const key = `${pos.x.toFixed(2)},${pos.y.toFixed(2)},${pos.z.toFixed(2)},${yaw.toFixed(2)},${level},${moving ? 1 : 0},${sprint ? 1 : 0},${seated ? 1 : 0},${carId || ''},${seatIdx},${place}`;
+ if (key === mpState.lastPosKey && t - mpState.lastSent < 0.9) return;
  mpState.lastSent = t;
  mpState.lastPosKey = key;
  mpState.ws.send(JSON.stringify({
   type: 'state',
   x: +pos.x.toFixed(3), y: +pos.y.toFixed(3), z: +pos.z.toFixed(3),
+  vx: +vx.toFixed(2), vz: +vz.toFixed(2),
   yaw: +yaw.toFixed(3), level, place, ping: mpState.ping,
-  moving: !!moving, seated: !!seated,
+  moving: !!moving && !inCar, sprint, seated: !!seated || !!inCar,
+  carId, seatIdx,
  }));
+}
+
+// ============================================================================
+// 6. AAA MULTIPLAYER LOBBY — LIVE 3D INTERACTIVE AVATAR STUDIO
+// ============================================================================
+const lobbyPreview = { renderer: null, scene: null, cam: null, avatar: null, raf: 0, rotY: 0.35, dragging: false, lastX: 0 };
+
+function initLobby3DPreview() {
+ const canvas = document.getElementById('mpPreviewCanvas');
+ if (!canvas || lobbyPreview.renderer) return;
+ try {
+  const ren = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+  ren.setSize(320, 400, false);
+  ren.outputColorSpace = T.SRGBColorSpace;
+  const sc = new T.Scene();
+  const c = new T.PerspectiveCamera(34, 320 / 400, 0.1, 20);
+  c.position.set(0, 1.02, 3.55);
+  c.lookAt(0, 0.90, 0);
+
+  // Studio 3-point lighting (key + cyan rim + warm fill)
+  sc.add(new T.HemisphereLight(0xdff3ff, 0x162b3d, 1.35));
+  const key = new T.DirectionalLight(0xfff4e0, 2.2); key.position.set(2.4, 3.5, 3.2); sc.add(key);
+  const rim = new T.DirectionalLight(0x38bdf8, 1.5); rim.position.set(-2.5, 2.2, -2.5); sc.add(rim);
+
+  // Glowing AAA studio pedestal
+  const ped = new T.Mesh(new T.CylinderGeometry(.68, .76, .10, 32), new T.MeshStandardMaterial({ color: 0x0c2438, roughness: .4, metalness: .35 }));
+  ped.position.y = -.05; sc.add(ped);
+  const ring = new T.Mesh(new T.TorusGeometry(.69, .016, 10, 48), new T.MeshBasicMaterial({ color: 0xcaff42 }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = .005; sc.add(ring);
+
+  canvas.onpointerdown = (e) => { lobbyPreview.dragging = true; lobbyPreview.lastX = e.clientX; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointerup = () => { lobbyPreview.dragging = false; };
+  canvas.onpointermove = (e) => {
+   if (!lobbyPreview.dragging) return;
+   lobbyPreview.rotY += (e.clientX - lobbyPreview.lastX) * 0.012;
+   lobbyPreview.lastX = e.clientX;
+  };
+  Object.assign(lobbyPreview, { renderer: ren, scene: sc, cam: c });
+ } catch {}
+}
+
+function buildLobbyPreviewMesh(cfg) {
+ const g = new T.Group();
+ const geos = getMpAvatarGeos();
+ const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture() : null;
+ const coatTex = typeof getAAACoatTexture === 'function' ? getAAACoatTexture() : null;
+ const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.14, 20, 16, -Math.PI / 2, Math.PI * 2);
+
+ const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[cfg.coat] || MP_COATS.white, map: coatTex, roughness: .62 });
+ const coatSolidMat = new T.MeshStandardMaterial({ color: MP_COATS[cfg.coat] || MP_COATS.white, roughness: .62 });
+ const skinMat = new T.MeshStandardMaterial({ color: 0xe0b291, roughness: .70 });
+ const faceMat = new T.MeshStandardMaterial({ color: 0xe0b291, map: faceTex, roughness: .68 });
+ const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[cfg.hair] || MP_HAIRS.black, roughness: .82 });
+ const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .75 });
+ const shoeMat = new T.MeshStandardMaterial({ color: 0x1e242c, roughness: .55 });
+ const soleMat = new T.MeshStandardMaterial({ color: 0xf4f7fa, roughness: .8 });
+
+ const torso = new T.Mesh(geos.torso, coatMat); torso.scale.set(1, 1, .72); g.add(torso);
+ const neck = new T.Mesh(geos.neck, skinMat); neck.position.y = 1.49; g.add(neck);
+ const head = new T.Mesh(headGeo, faceMat); head.scale.set(.96, 1.08, 1.02); head.position.set(0, 1.635, .01); g.add(head);
+ const hair = new T.Mesh(geos.hairCap, hairMat); hair.scale.set(1.02, 1.02, 1.06); hair.position.set(0, 1.662, -.008); g.add(hair);
+ const hairB = new T.Mesh(geos.hairBack, hairMat); hairB.scale.set(1, .82, .72); hairB.position.set(0, 1.63, -.072); g.add(hairB);
+ for (const sx of [-1, 1]) {
+  const ear = new T.Mesh(geos.hand, skinMat); ear.scale.set(.32, .65, .36); ear.position.set(sx * .134, 1.622, 0); g.add(ear);
+  const shCap = new T.Mesh(geos.shoulder, coatSolidMat); shCap.position.set(sx * .225, 1.365, 0); g.add(shCap);
+  const leg = new T.Mesh(geos.leg, pantsMat); leg.position.set(sx * .094, .40, 0); g.add(leg);
+  const shoe = new T.Mesh(new T.BoxGeometry(.11, .078, .235), shoeMat); shoe.position.set(sx * .094, .055, .04); g.add(shoe);
+  const sole = new T.Mesh(new T.BoxGeometry(.116, .025, .242), soleMat); sole.position.set(sx * .094, .012, .04); g.add(sole);
+  const armPiv = new T.Group(); armPiv.position.set(sx * .232, 1.36, 0); armPiv.rotation.z = sx * .09;
+  const arm = new T.Mesh(geos.arm, coatSolidMat); arm.position.y = -.28; armPiv.add(arm);
+  const hand = new T.Mesh(geos.hand, skinMat); hand.position.y = -.58; armPiv.add(hand);
+  g.add(armPiv);
+ }
+ const badge = new T.Mesh(new T.BoxGeometry(.072, .024, .014), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[cfg.faculty] || '#0ea5e9' }));
+ badge.position.set(-.095, 1.29, .152); g.add(badge);
+ if (cfg.glasses) {
+  const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .65, roughness: .2 });
+  for (const sx of [-.044, .044]) { const l = new T.Mesh(new T.BoxGeometry(.056, .034, .016), glMat); l.position.set(sx, 1.644, .142); g.add(l); }
+  const br = new T.Mesh(new T.BoxGeometry(.036, .01, .016), glMat); br.position.set(0, 1.648, .145); g.add(br);
+ }
+ if (cfg.steth) {
+  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .42 });
+  const ring = new T.Mesh(new T.TorusGeometry(.125, .015, 8, 16, Math.PI * 1.4), stMat);
+  ring.position.set(0, 1.44, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
+  const bell = new T.Mesh(new T.CylinderGeometry(.028, .028, .016, 10), new T.MeshStandardMaterial({ color: 0xdbe4ec, metalness: .82, roughness: .2 }));
+  bell.position.set(.09, 1.24, .168); bell.rotation.x = Math.PI / 2; g.add(bell);
+ }
+ return g;
+}
+
+function updateLobbyPreview() {
+ const name = (document.getElementById('mpName')?.value || 'Talaba').trim() || 'Talaba';
+ const faculty = document.getElementById('mpFaculty')?.value || 'Davolash';
+ const course = document.getElementById('mpCourse')?.value || '1-kurs';
+ const coat = document.getElementById('mpCoat')?.value || 'white';
+ const hair = document.getElementById('mpHair')?.value || 'black';
+ const glasses = !!document.getElementById('mpGlasses')?.checked;
+ const steth = !!document.getElementById('mpSteth')?.checked;
+
+ const idN = document.getElementById('mpIdName'), idC = document.getElementById('mpIdCourse'), idF = document.getElementById('mpIdFac');
+ if (idN) idN.textContent = name;
+ if (idC) idC.textContent = course;
+ if (idF) { idF.textContent = faculty; idF.style.background = MP_FAC_COLORS[faculty] || '#0ea5e9'; }
+
+ initLobby3DPreview();
+ if (!lobbyPreview.scene) return;
+ if (lobbyPreview.avatar) lobbyPreview.scene.remove(lobbyPreview.avatar);
+ lobbyPreview.avatar = buildLobbyPreviewMesh({ faculty, coat, hair, glasses, steth });
+ lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
+ lobbyPreview.scene.add(lobbyPreview.avatar);
+}
+
+function startLobbyPreviewLoop() {
+ cancelAnimationFrame(lobbyPreview.raf);
+ const tick = () => {
+  if (!mpModal.open) return;
+  if (lobbyPreview.avatar && !lobbyPreview.dragging) lobbyPreview.rotY += 0.008;
+  if (lobbyPreview.avatar) lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
+  if (lobbyPreview.renderer && lobbyPreview.scene && lobbyPreview.cam) {
+   lobbyPreview.renderer.render(lobbyPreview.scene, lobbyPreview.cam);
+  }
+  lobbyPreview.raf = requestAnimationFrame(tick);
+ };
+ lobbyPreview.raf = requestAnimationFrame(tick);
 }
 
 function setupMultiplayerUI() {
@@ -846,7 +1086,6 @@ function setupMultiplayerUI() {
  const roomIn = document.getElementById('mpRoom');
  const passIn = document.getElementById('mpPass');
 
- // Check ?room=... invite link in URL
  const urlRoom = new URLSearchParams(location.search).get('room');
  if (urlRoom) mpState.room = urlRoom.trim().slice(0, 24);
 
@@ -859,12 +1098,72 @@ function setupMultiplayerUI() {
  if (stethIn) stethIn.checked = mpState.steth;
  if (roomIn) roomIn.value = mpState.room;
 
+ // Interactive AAA Faculty Chips
+ const facWrap = document.getElementById('mpFacChips');
+ if (facWrap && facIn) {
+  facWrap.innerHTML = Object.entries(MP_FAC_COLORS).map(([f, col]) =>
+   `<button type="button" class="mp-chip ${f === facIn.value ? 'active' : ''}" data-val="${esc(f)}"><i style="background:${col}"></i>${esc(f)}</button>`
+  ).join('');
+  for (const b of facWrap.querySelectorAll('.mp-chip')) {
+   b.onclick = () => {
+    facIn.value = b.dataset.val;
+    facWrap.querySelectorAll('.mp-chip').forEach(x => x.classList.toggle('active', x === b));
+    updateLobbyPreview();
+   };
+  }
+ }
+
+ // Interactive AAA Coat & Hair Swatches
+ const coatOpts = [
+  ['white', 'Oq xalat', '#f1f4f7'],
+  ['blue', 'Ko‘k xirurg', '#2b7cb3'],
+  ['navy', 'To‘q ko‘k', '#1d344c'],
+  ['green', 'Yashil forma', '#1f855b'],
+ ];
+ const coatWrap = document.getElementById('mpCoatSwatches');
+ if (coatWrap && coatIn) {
+  coatWrap.innerHTML = coatOpts.map(([k, lbl, hex]) =>
+   `<button type="button" class="mp-swatch ${k === coatIn.value ? 'active' : ''}" data-val="${k}"><i style="background:${hex}"></i>${lbl}</button>`
+  ).join('');
+  for (const b of coatWrap.querySelectorAll('.mp-swatch')) {
+   b.onclick = () => {
+    coatIn.value = b.dataset.val;
+    coatWrap.querySelectorAll('.mp-swatch').forEach(x => x.classList.toggle('active', x === b));
+    updateLobbyPreview();
+   };
+  }
+ }
+ const hairOpts = [['black', 'Qora', '#1c1816'], ['brown', 'Jigarrang', '#5c3a21'], ['blonde', 'Sarg‘ish', '#c29b57']];
+ const hairWrap = document.getElementById('mpHairSwatches');
+ if (hairWrap && hairIn) {
+  hairWrap.innerHTML = hairOpts.map(([k, lbl, hex]) =>
+   `<button type="button" class="mp-swatch ${k === hairIn.value ? 'active' : ''}" data-val="${k}"><i style="background:${hex}"></i>${lbl}</button>`
+  ).join('');
+  for (const b of hairWrap.querySelectorAll('.mp-swatch')) {
+   b.onclick = () => {
+    hairIn.value = b.dataset.val;
+    hairWrap.querySelectorAll('.mp-swatch').forEach(x => x.classList.toggle('active', x === b));
+    updateLobbyPreview();
+   };
+  }
+ }
+
+ if (nameIn) nameIn.oninput = updateLobbyPreview;
+ if (courseIn) courseIn.onchange = updateLobbyPreview;
+ if (glassesIn) glassesIn.onchange = updateLobbyPreview;
+ if (stethIn) stethIn.onchange = updateLobbyPreview;
+
+ const refBtn = document.getElementById('mpRefreshRooms');
+ if (refBtn) refBtn.onclick = () => { refreshOnlineCount(); showToast('Xonalar ro‘yxati yangilandi'); };
+
  document.getElementById('mpBtn').onclick = () => {
   const errBox = document.getElementById('mpError');
   if (errBox) errBox.hidden = true;
   measureServerPing();
   updateMpBadge();
   mpModal.showModal();
+  updateLobbyPreview();
+  startLobbyPreviewLoop();
  };
  document.getElementById('mpCancel').onclick = () => mpModal.close();
  document.getElementById('mpLeave').onclick = () => { mpDisconnect(false); mpModal.close(); };

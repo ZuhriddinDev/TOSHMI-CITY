@@ -1,9 +1,9 @@
-// Ultra-fast AAA Car GLB Optimizer (64-bit Exact Tree Walk + Meter Normalization):
-// - Walks original glTF hierarchy in exact 64-bit float matrices (NEVER calls flatten(), preserving tiny FBX wheel scales!)
+// AAA Showroom Car GLB Optimizer (64-bit Exact Tree Walk + Smooth Geometry + Calibrated PBR Paint):
+// - Walks original glTF hierarchy in exact 64-bit float matrices (preserving tiny FBX wheel scales!)
 // - Normalizes every car to real-world meters (X=0, Z=0, bottom Y=0, length along Z) BEFORE welding/simplifying
+// - Gentle 3mm max-error Meshopt simplification -> silky smooth curves, ZERO jagged/broken panels!
+// - Calibrates PBR materials so NO car ever looks like distorted liquid chrome (realistic paint, glass, matte tires, brushed rims)
 // - Preserves all 4 wheels cleanly in Wheel_FL / Wheel_FR / Wheel_RL / Wheel_RR groups
-// - Simplifies 1M-tri CAD models to crisp ~25k-50k triangles + merges shared materials (~12-28 draw calls!)
-// - Compresses textures to 512px JPEG + KHR_mesh_quantization
 const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
@@ -57,6 +57,61 @@ function countTris(root) {
   return { tris: Math.round(t), prims: p };
 }
 
+// Calibrate raw Sketchfab PBR materials so NO car becomes a liquid-chrome mirror!
+function calibrateCarMaterials(root, fileName) {
+  for (const mat of root.listMaterials()) {
+    const nm = (mat.getName() || '').toLowerCase();
+    const hasTex = !!mat.getBaseColorTexture();
+    const bc = mat.getBaseColorFactor();
+    let m = mat.getMetallicFactor();
+    let r = mat.getRoughnessFactor();
+
+    if (/tire|tyre|rubber/.test(nm) && !/rim|disk|disc|brake|hub|caliper/.test(nm)) {
+      mat.setMetallicFactor(0.04);
+      mat.setRoughnessFactor(0.88);
+      if (!hasTex) mat.setBaseColorFactor([0.10, 0.11, 0.13, 1]);
+    } else if (/red.*glass|tail|brake_light|orangeglass|signal/.test(nm)) {
+      mat.setMetallicFactor(0.08);
+      mat.setRoughnessFactor(0.22);
+    } else if (/glass|window|windscreen/.test(nm)) {
+      mat.setMetallicFactor(0.12);
+      mat.setRoughnessFactor(0.14);
+      if (!hasTex && bc[0] < 0.15 && bc[1] < 0.15 && bc[2] < 0.15) {
+        mat.setBaseColorFactor([0.05, 0.09, 0.13, Math.max(0.75, bc[3] ?? 1)]);
+      }
+    } else if (/chrome|mirror|exhaust|aluminium|alloy|rim/.test(nm)) {
+      // Brushed alloy / realistic chrome — NEVER 1.0 metalness + 0.0 roughness mirror!
+      mat.setMetallicFactor(Math.min(m, 0.68));
+      mat.setRoughnessFactor(Math.max(r, 0.24));
+    } else if (/interior|leather|cuero|carpet|seat|plastic|grille|grid|base|black/.test(nm)) {
+      mat.setMetallicFactor(Math.min(m, 0.18));
+      mat.setRoughnessFactor(Math.max(r, 0.52));
+    } else {
+      // Automotive body paint / general trim: smooth satin-gloss showroom paint!
+      mat.setMetallicFactor(Math.min(m, 0.30));
+      mat.setRoughnessFactor(Math.max(r, 0.24));
+    }
+
+    // Special showroom paint fix for E55 AMG where body/trim mats were all M=1.0 R=0.0
+    if (fileName === 'mersedes-benz_e55_w211.glb') {
+      if (nm === 'black' || nm === 'body' || nm.includes('paint') || nm === 'material') {
+        mat.setBaseColorFactor([0.11, 0.13, 0.16, 1]); // Obsidian Metallic Black
+        mat.setMetallicFactor(0.28);
+        mat.setRoughnessFactor(0.24);
+      } else if (nm.startsWith('chrome')) {
+        mat.setBaseColorFactor([0.78, 0.81, 0.85, 1]);
+        mat.setMetallicFactor(0.62);
+        mat.setRoughnessFactor(0.26);
+      }
+    }
+    if (fileName === 'nexia_2.glb' && nm.includes('carpaint')) {
+      mat.setBaseColorFactor([0.86, 0.89, 0.92, 1]); // Clean Pearl Silver
+      mat.setMetallicFactor(0.26);
+      mat.setRoughnessFactor(0.25);
+    }
+  }
+}
+
 (async () => {
   await MeshoptSimplifier.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -75,10 +130,11 @@ function countTris(root) {
     const scene = root.listScenes()[0];
     const { tris: totalTris } = countTris(root);
 
+    calibrateCarMaterials(root, f);
+
     const wheelRegex = /wheel|tire|tyre|rim|ballon|koles|roue|rad/i;
     const badWheelRegex = /steer|door|mirror|body|caliper|brake|support|arch|well|spare|interior/i;
 
-    // Collect every mesh node by exact 64-bit matrix multiplication (NO flatten()!)
     const collected = [];
     function walk(node, parentMat, ancestorWheel, ancestorBad) {
       const nm = node.getName() || '';
@@ -92,7 +148,6 @@ function countTris(root) {
     }
     for (const top of scene.listChildren()) walk(top, IDENT, false, false);
 
-    // Exact scene bounds from original hierarchy
     const carBounds = getBounds(scene);
     const sizeX = carBounds.max[0] - carBounds.min[0];
     const sizeZ = carBounds.max[2] - carBounds.min[2];
@@ -109,7 +164,6 @@ function countTris(root) {
     const Smat = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
     const normMat = mulMat4(Smat, mulMat4(Rmat, Tmat));
 
-    // Create fresh clean root groups
     const oldTops = scene.listChildren();
     const bodyGroup = doc.createNode('CarBody');
     const wheelGroups = {
@@ -159,31 +213,19 @@ function countTris(root) {
       targetGroup.addChild(bakedNode);
     }
 
-    // Remove old hierarchy
     for (const t of oldTops) t.dispose();
     await doc.transform(prune());
 
-    const targetTris = 26000;
-    const ratio = totalTris > targetTris ? Math.max(0.03, targetTris / totalTris) : 1.0;
+    // Gentle high-fidelity simplification (3mm max error, lockBorder) -> smooth showroom bodywork, ZERO torn polygons!
+    const targetTris = 48000;
+    const ratio = totalTris > targetTris ? Math.max(0.08, targetTris / totalTris) : 1.0;
 
     await doc.transform(
       dedup(),
       join({ keepNamed: true }),
-      weld({ tolerance: 0.0005 }),
-      simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.012 })
-    );
-
-    // Second pass for ultra-dense CAD models (e.g. Traverse / E55 / Escalade) so every car stays fast & light!
-    let midStats = countTris(root);
-    if (midStats.tris > 65000) {
-      await doc.transform(
-        weld({ tolerance: 0.002 }),
-        simplify({ simplifier: MeshoptSimplifier, ratio: Math.max(0.15, 42000 / midStats.tris), error: 0.08 })
-      );
-    }
-
-    await doc.transform(
-      textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [512, 512], quality: 80 }),
+      weld({ tolerance: 0.0001 }),
+      simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.003, lockBorder: true }),
+      textureCompress({ encoder: sharp, targetFormat: 'jpeg', resize: [512, 512], quality: 84 }),
       quantize(),
       prune()
     );
