@@ -9,7 +9,7 @@ const server=http.createServer((req,res)=>{
  if(req.url==='/api/online'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"online":0,"rooms":[{"name":"TDTU-Asosiy","count":0,"max":30,"locked":false}]}')}
  const cleanUrl=req.url.split('?')[0].replace(/^\/+/,'')
  const rel=cleanUrl.startsWith('car/')?cleanUrl:path.basename(cleanUrl)
- if(!/^(?:car\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
+ if(!/^(?:car\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png|ktx2)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
  const file=rel
  if(/\.(svg|ico|png|css)$/.test(file)){
   res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':file.endsWith('.css')?'text/css; charset=utf-8':'image/png')

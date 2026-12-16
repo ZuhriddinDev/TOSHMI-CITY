@@ -364,6 +364,7 @@ function buildAAACharacterMesh(cfg, withShadow = false) {
  }
 
  if (fem) g.scale.setScalar(.95);
+ cityPlus.dress(g,limbs,cfg,hairTop,hairBack,hairMat,skinMat,torso);
  return { group: g, limbs, shadowMesh };
 }
 
@@ -376,7 +377,7 @@ function buildRemoteAvatar(p) {
   group: g,
   limbs,
   shadowMesh,
-  baseScale: p.gender === 'female' ? .95 : 1.0,
+  originalScale:g.scale.clone(),baseScale: p.gender === 'female' ? .95 : 1.0,
   tag: null,
   phase: Math.random() * 6,
   emoteUntil: 0,
@@ -757,7 +758,7 @@ function mpConnect(opts = {}) {
  try {
   localStorage.toshmi_mp = JSON.stringify({
    name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
-   coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth, room: mpState.room,
+   ...cityPlus.look(), coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth, room: mpState.room,
   });
  } catch {}
 
@@ -769,7 +770,7 @@ function mpConnect(opts = {}) {
   ws.send(JSON.stringify({
    type: 'join',
    name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
-   coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth,
+   ...cityPlus.look(), coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth,
    room: mpState.room, password: mpState.password, ping: mpState.ping,
    x: pos.x, y: pos.y, z: pos.z, yaw, level, place: currentZoneLabel(),
   }));
@@ -1019,7 +1020,7 @@ function updateMultiplayer(t, dt, moving) {
    entry.group.rotation.y = carObj.yaw;
    if (entry.shadowMesh) entry.shadowMesh.visible = false;
   } else {
-   entry.group.scale.setScalar(entry.baseScale || 1);
+   entry.group.scale.copy(entry.originalScale);
    if (entry.shadowMesh) entry.shadowMesh.visible = true;
    // Velocity-predicted smooth 60 FPS dead-reckoning interpolation
    const age = Math.min(.18, Math.max(0, (nowMs - (entry.lastRecv || nowMs)) / 1000));
@@ -1160,7 +1161,7 @@ function updateLobbyPreview() {
  initLobby3DPreview();
  if (!lobbyPreview.scene) return;
  if (lobbyPreview.avatar) lobbyPreview.scene.remove(lobbyPreview.avatar);
- lobbyPreview.avatar = buildAAACharacterMesh({ gender, faculty, coat, hair, glasses, steth }, false).group;
+ lobbyPreview.avatar = buildAAACharacterMesh({ ...cityPlus.look(), gender, faculty, coat, hair, glasses, steth }, false).group;
  lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
  lobbyPreview.scene.add(lobbyPreview.avatar);
 }
@@ -1172,6 +1173,12 @@ function startLobbyPreviewLoop() {
   if (lobbyPreview.avatar && !lobbyPreview.dragging) lobbyPreview.rotY += 0.008;
   if (lobbyPreview.avatar) lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
   if (lobbyPreview.renderer && lobbyPreview.scene && lobbyPreview.cam) {
+   const canvas=lobbyPreview.renderer.domElement
+   if(canvas.clientHeight){
+    lobbyPreview.cam.aspect=canvas.clientWidth/canvas.clientHeight
+    lobbyPreview.cam.position.z=Math.max(3.6,3.7*(lobbyPreview.avatar?.scale.y||1))
+    lobbyPreview.cam.updateProjectionMatrix()
+   }
    lobbyPreview.renderer.render(lobbyPreview.scene, lobbyPreview.cam);
   }
   lobbyPreview.raf = requestAnimationFrame(tick);

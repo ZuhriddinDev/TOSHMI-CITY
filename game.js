@@ -92,11 +92,11 @@ let texture=new T.CanvasTexture(tex)
 return new T.MeshStandardMaterial({map:texture,flatShading:k===2,roughness:.77})}
 sky.material.fragmentShader=`
 varying vec3 v;
-float hash(vec2 p){return fract(sin(dot(p,vec2(41.1,73.7)))*4563.2);}
+uniform float cloudTime; float hash(vec2 p){return fract(sin(dot(p,vec2(41.1,73.7)))*4563.2);}
 float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
 void main(){vec3 d=normalize(v);float h=max(d.y,0.);
 vec3 col=mix(vec3(.92,.95,.98),vec3(.045,.38,.85),pow(h,.44));
-vec2 p=d.xz/(h+.035)*2.6;
+vec2 p=d.xz/(h+.035)*2.6+vec2(cloudTime*.004,0.);
 float n=noise(p)*.51+noise(p*2.1)*.26+noise(p*4.3)*.13+noise(p*8.)*.07+noise(p*17.)*.03;
 gl_FragColor=vec4(mix(col,vec3(1.),smoothstep(.47,.77,n)*smoothstep(.01,.21,h)*.92),1.);}`
 // Entrance and window detail
@@ -212,6 +212,7 @@ const zones=[[fx,fz,'Favvora'],[0,-10,'Foye'],[0,-34,'Ichki hovli'],[0,gateZ,'As
 initDistrict()
 navSetup()
 if(typeof initCityPlay==='function')initCityPlay()
+cityPlus.setup()
 function drawMap(){
 navigationUI()
 let {x,z}=pos
@@ -377,13 +378,13 @@ document.body.classList.toggle('travelling',!!ride&&active&&!large)
 const isWalking=active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3
 interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,isWalking)
 if(typeof updateMultiplayer==='function')updateMultiplayer(t,dt,isWalking)
-sky.position.copy(cam.position);moveSun()
+sky.material.uniforms.cloudTime??={value:0};sky.material.uniforms.cloudTime.value=t;sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){
 let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
 dummy.position.set(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.025+.019*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
-drops.instanceMatrix.needsUpdate=true;r.render(scene,cam);requestAnimationFrame(frame)}
+drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();cabin.draw(t)}else cityPlus.menu(t);requestAnimationFrame(frame)}
 // Existing gameplay primitives provide a playable campus without any model request.
 function localCampus(){
  const root=new T.Group()
@@ -499,11 +500,12 @@ async function bootGame(){
  campusRoot=root
  urbanMaterials(root)
  cam.position.set(-3,5.6,46);cam.lookAt(-14,6.4,0)
- life=makeLife()
+ label.textContent='Sahna tayyorlanmoqda…';life=makeLife()
  r.shadowMap.needsUpdate=true
  frame()
  play.onclick=start;play.disabled=false;label.textContent='Boshlash'
  document.body.dataset.ready='yes'
+ loadStatus.textContent=online?'Kampus modeli yuklanmoqda…':'Kampus tayyor'
  if(!online)return
  document.body.dataset.model='local'
  try{
@@ -516,8 +518,10 @@ async function bootGame(){
   if(typeof applyCitySettings==='function')applyCitySettings()
   r.shadowMap.needsUpdate=true
   document.body.dataset.model='detailed'
+  loadStatus.textContent='HD teksturalar yuklanmoqda…'
   await loadSurfaceDetails(detailed)
- }catch(err){console.warn('Using available campus detail',err)}
+  loadStatus.textContent='Kampus tayyor'
+ }catch(err){loadStatus.textContent='Yengil rejim';console.warn('Using available campus detail',err)}
 }
 if(!location.search.includes("bake"))bootGame().catch(err=>{
  play.disabled=false;play.onclick=()=>location.reload()

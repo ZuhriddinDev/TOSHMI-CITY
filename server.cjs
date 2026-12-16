@@ -322,6 +322,7 @@ wss.on('connection', (ws, req) => {
         slot,
         name: cleanText(msg.name, 20, 'Talaba-' + id),
         gender,
+        style: Math.floor(clampNum(+msg.style,0,23,0)), cm:clampNum(+msg.cm,154,198,176),build:clampNum(+msg.build,80,128,100),bag:!!msg.bag,watch:!!msg.watch,fit:['suit','casual','sport'].includes(msg.fit)?msg.fit:'coat',
         course,
         faculty,
         coat,

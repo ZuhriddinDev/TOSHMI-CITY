@@ -217,3 +217,30 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 #navigatorPanel small{color:#9ab6c8;font-size:11.5px;line-height:1.45;padding:0;margin:8px 0}
 @media(max-height:640px){main h1{font-size:11vh;margin:2vh 0}main button{padding:1vh 16px}}
 @media(max-width:740px){#bindings{grid-template-columns:1fr}}
+
+#menu{background:linear-gradient(90deg,#041225f5,#061529a8 31%,transparent 76%),linear-gradient(0deg,#051222aa,transparent 45%);backdrop-filter:blur(1.4px)}
+#menu h1{animation:opening .95s ease-out both;font-size:min(9.4vw,12.5vh)}
+@keyframes opening{from{transform:translateY(17px);opacity:0;letter-spacing:.04em}}
+#menu main button{padding-block:clamp(8px,1.36vh,16px)}
+#mpModal .customLook{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.customLook label{font-size:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;margin:0}
+.customLook select{background:#172c42;color:white;border:1px solid #ffffff35;border-radius:7px;padding:6px;max-width:138px}
+.customLook input{max-width:112px}
+#mpModal.editing #mpJoin{display:none}
+#mpModal #saveStyle{padding:11px 15px}
+#mpModal{max-height:94vh;overflow:auto}
+#mpModal .customLook~div{margin-top:10px}
+#map.raised.big{box-shadow:0 0 0 100vw #061727ed,0 24px 66px #0009}
+
+#mpModal.editing .mp-rooms-col,#mpModal.editing .mp-hero-pills>span{display:none}
+#mpModal.editing .mp-studio-grid{grid-template-columns:1fr 1.2fr}
+#mpModal.editing{width:min(930px,94vw)}
+#mpModal.editing #saveStyle{display:block;width:100%;margin-top:10px}
+#mpModal .customLook input[type=checkbox]{width:18px;height:18px}
+#mpModal .mp-stage-wrap{height:clamp(290px,48vh,520px)}
+#mpPreviewCanvas{width:100%;height:100%}
+#menu .brand-sub{display:none}
+#loadStatus{position:absolute;bottom:1.8vh;right:3vw;font-size:12px;color:#e8fbff;letter-spacing:1px}
+body.cabinView #help,body.cabinView #vehicleHud{display:none}
+body.cabinView #hint{bottom:auto;top:5vh}
+@media(max-width:760px){#mpModal.editing .mp-studio-grid{grid-template-columns:1fr}}

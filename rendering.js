@@ -40,10 +40,12 @@ async function loadArchitecture(){
     if(!response.ok)throw Error('HTTP '+response.status)
     bytes=await response.blob()
    }catch{
+    let received=0
     const parts=await Promise.all(Array.from({length:16},async(_,i)=>{
      const response=await fetch('campus-start.bin?part='+i,{signal:AbortSignal.timeout(40000)})
      if(response.headers.get('X-Part')!==String(i))throw Error('No chunk support')
      const part=await response.arrayBuffer()
+     loadStatus.textContent='Model · '+Math.round(100*++received/16)+'%'
      return part
     }))
     bytes=new Blob(parts)
@@ -94,7 +96,9 @@ async function loadArchitecture(){
 }
 async function loadSurfaceDetails(root){
  if(!root.userData.quickStart)return
- const high=(await new GLTFLoader().loadAsync('campus.glb')).scene
+ const high=(await new GLTFLoader().loadAsync('campus.glb',evt=>{
+  if(evt.total)loadStatus.textContent='HD teksturalar · '+Math.round(100*evt.loaded/evt.total)+'%'
+ })).scene
  const materials=new Map()
  high.traverse(o=>{
   if(!o.isMesh)return

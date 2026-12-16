@@ -112,6 +112,14 @@ function paintDistrict(plan){
     c.fillStyle='#22282f40'
     for(const offset of [-.72,.72])c.fillRect(2,s*b*.25+offset,len-4,.35)
    }
+   c.fillStyle='#30353b55';c.strokeStyle='#343b42';c.lineWidth=.14
+   for(let j=9;j<len-5;j+=27){
+    c.fillRect(j-2.3,-1.4,4.2,1.9)
+    c.beginPath();c.arc(j,b*.31,.48,0,Math.PI*2);c.fill();c.stroke()
+    c.beginPath();c.moveTo(j-3,-1);c.lineTo(j-1,-1.65);c.lineTo(j,-1.3);c.lineTo(j+1,-2.1);c.stroke()
+    for(const s of [-1,1])c.fillRect(j,s*(b*.5+.05),1.2,.37)
+   }
+   for(const s of [-1,1]){c.fillStyle='#9b9d96';c.fillRect(4,s*(b*.5+.3),len-8,.25)}
    c.restore()
   }
  }
@@ -181,7 +189,7 @@ function cityMap(g,size){
  const dz=large?size/2+panZ-k*(D.top+D.height/2):size/2-ez*k
  g.fillStyle='#e8e4dc';g.fillRect(0,0,size,size)
  g.save();g.translate(dx,dz);g.scale(k,k)
- g.drawImage(atlas,D.left,D.top,D.width,D.height)
+ g.drawImage(atlas,D.left,D.top,D.width,D.height);cityPlus.raised(g,k)
  g.rotate(D.angle)
  if(way.length){
   // Glowing modern GPS navigation path + directional chevrons
@@ -331,7 +339,7 @@ function cityMap(g,size){
   if(zoom>6.5)for(const [x,z,n] of zones.slice(0,5))labelAt(...toCity(x,z),n,0,'#0e2a45',20)
 
   // Floating glassmorphism top header bar
-  const titleText=way.length&&destination?destination[2]+'  •  '+(way.length-1)+' m  (~'+Math.max(1,Math.round((way.length-1)/80))+' daq)':'TDTU  ·  TOSHMI CITY   /   SHIFOKORLAR'
+  const titleText=way.length&&destination?destination[2]+'  •  '+(way.length-1)+' m  (~'+Math.max(1,Math.round((way.length-1)/(cityPlus.carRoute?520:80)))+' daq)':'TDTU  ·  TOSHMI CITY   /   SHIFOKORLAR'
   g.font='800 24px Arial'
   const pillW=Math.min(size-160,Math.max(460,g.measureText(titleText).width+56))
   g.fillStyle='#081a2ce8';g.beginPath();g.roundRect(size/2-pillW/2,20,pillW,54,16);g.fill()
@@ -481,6 +489,20 @@ function buildStreets(city){
    trees.get(key).push([x,z]);box(x,2,z,.38,4,.38,0x634a31)
   }
  }
+ // Wires hang between neighbouring lamp posts along the same road.
+ const wires=[]
+ for(let j=1;j<streetPlants.length;j++){
+  const [x,z,r]=streetPlants[j];if(r>=1)continue
+  for(let i=j-1;i>=Math.max(0,j-10);i--){
+   const [a,b,h]=streetPlants[i],len=Math.hypot(a-x,b-z)
+   if(h>=1||len<32||len>42)continue
+   for(let n=0;n<8;n++)for(const f of [n/8,(n+1)/8])wires.push(x+(a-x)*f,6.61-2.2*f*(1-f),z+(b-z)*f)
+   break
+  }
+ }
+ const wireGeo=new T.BufferGeometry()
+ wireGeo.setAttribute('position',new T.Float32BufferAttribute(wires,3))
+ city.add(new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:0x252b32,transparent:true,opacity:.68})))
  const foliage=[]
  for(let j=0;j<44;j++){
   const a=j*Math.PI/22,x=-130+70*Math.cos(a),z=-120+101*Math.sin(a)
@@ -503,6 +525,40 @@ function buildStreets(city){
  }
 }
 
+let asphaltMap
+async function loadAsphalt(){
+ if(location.protocol==='file:'||!r.extensions.has('EXT_texture_compression_rgtc'))return
+ const res=await fetch('street.ktx2')
+ if(!res.ok)return
+ const bytes=await res.arrayBuffer(),view=new DataView(bytes)
+ if(view.getUint32(12,true)!==139||view.getUint32(20,true)!==1024||view.getUint32(40,true)!==11)return
+ const mipmaps=[]
+ for(let i=0;i<11;i++){
+  const w=1024>>i,at=80+i*24
+  const start=view.getUint32(at,true),len=view.getUint32(at+8,true)
+  if(len!==8*Math.ceil(w/4)**2)return
+  mipmaps.push({width:w,height:w,data:new Uint8Array(bytes,start,len)})
+ }
+ asphaltMap=new T.CompressedTexture(mipmaps,1024,1024,T.RED_RGTC1_Format)
+ asphaltMap.wrapS=asphaltMap.wrapT=T.RepeatWrapping
+ asphaltMap.minFilter=T.LinearMipmapLinearFilter;asphaltMap.needsUpdate=true
+ urbanGround.material.needsUpdate=true
+}
+function roadShader(){
+ const mat=urbanGround.material,base=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>base.toString()+Boolean(asphaltMap)
+ mat.onBeforeCompile=shader=>{
+  base(shader)
+  if(!asphaltMap)return
+  shader.uniforms.roadDetail={value:asphaltMap}
+  shader.fragmentShader='uniform sampler2D roadDetail;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  vec3 ground=texture2D(map,vMapUv).rgb;
+  float asphalt=step(ground.r,ground.b)*step(ground.g,.17);
+  float grit=texture2D(roadDetail,vMapUv*vec2(300.,230.)).r;
+  diffuseColor.rgb*=mix(1.,.58+grit*1.38,asphalt);
+  roughnessFactor=mix(.91,roughnessFactor*.72+grit*.14,asphalt);`)
+ }
+}
 function urbanMaterials(root,texturesOnly=false){
  const tiles={}
  root.traverse(o=>{if(o.material?.map)tiles[o.material.name]=o.material.map})
@@ -537,7 +593,9 @@ function urbanMaterials(root,texturesOnly=false){
     diffuseColor.rgb *= mix(clamp(.44+rock*2.7,.42,1.36),vec3(clamp(.22+grain*5.,.24,1.5)),grassMix);`)
   }
  }
+ if(!texturesOnly||tiles.Meadow&&tiles.Walk)roadShader()
  if(texturesOnly)return
+ loadAsphalt().catch(()=>{})
  const ctx=cityCanvas(1024,128)
  ctx.fillStyle='#0b3451';ctx.fillRect(0,0,1024,128)
  ctx.fillStyle='white';ctx.textAlign='center';ctx.font='bold 51px Arial'

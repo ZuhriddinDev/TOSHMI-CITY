@@ -228,10 +228,10 @@ function person(coat,index){
  }
  return p
 }
-let hero=person(white,0),people=Array.from({length:10},(_,i)=>person(i%3?white:0x396179,i))
+let people=Array.from({length:10},(_,i)=>person(i%3?white:0x396179,i))
 const contact=new T.InstancedMesh(new T.CircleGeometry(1,16),new T.MeshBasicMaterial({color:0x211911,opacity:.26,transparent:true,depthWrite:false}),people.length)
 contact.frustumCulled=false;scene.add(contact)
-const updateActors=batchActors([hero,...people])
+const updateActors=batchActors(people)
 // Yuka AI steering for autonomous campus NPCs (FollowPath + Separation)
 const yukaManager=window.YUKA?new YUKA.EntityManager():null
 const yukaAgents=[]
@@ -260,6 +260,9 @@ if(yukaManager){
  }
 }
 let rain=new Float32Array(3600)
+const ripples=new T.InstancedMesh(new T.RingGeometry(.83,1,12),new T.MeshBasicMaterial({color:0xd6efff,opacity:.42,transparent:true,depthWrite:false}),140)
+ripples.frustumCulled=false;scene.add(ripples)
+const splash=new T.Object3D();splash.rotation.x=-Math.PI/2
 for(let i=0;i<rain.length;i++)rain[i]=Math.random()*36-18
 let particles=new T.BufferGeometry();particles.setAttribute('position',new T.BufferAttribute(rain,3))
 let shower=new T.Points(particles,new T.PointsMaterial({color:white,size:.08,transparent:true,opacity:.77}));scene.add(shower)
@@ -317,6 +320,15 @@ waterGain.value=vol*(.14/(1+Math.hypot(pos.x-fx,pos.z-fz)*.45)+(mode==='rain'&&!
 breeze.value=vol*(inside?.01:.05+.02*Math.sin(t))}
 if(typeof updateCityPlay==='function')updateCityPlay(t,dt,light)
 shower.visible=!inside&&['rain','snow'].includes(mode)
+ripples.visible=shower.visible&&mode==='rain'&&active&&!level
+if(ripples.visible){
+ for(let i=0;i<ripples.count;i++){
+  const a=t*2.4+i*.327,k=Math.floor(a)
+  splash.position.set(Math.round(pos.x)+8*Math.sin(i*37+k),.047,Math.round(pos.z)+8*Math.cos(i*63-k))
+  splash.scale.setScalar(.014+.155*(a-k));splash.updateMatrix();ripples.setMatrixAt(i,splash.matrix)
+ }
+ ripples.instanceMatrix.needsUpdate=true
+}
 if(shower.visible){
 shower.position.copy(cam.position);shower.material.size=mode==='rain'?.045:.12
 for(let i=1;i<rain.length;i+=3){rain[i]-=dt*(mode==='snow'?2:18);if(rain[i]<-17)rain[i]+=35}
@@ -327,9 +339,15 @@ for(let i=0;i<fp.count;i++){let x=(cloth===flag?1:-1)*fp.getX(i)+1.7;fp.setZ(i,.
 fp.needsUpdate=true}
 doors.forEach((door,i)=>{let open=Math.abs(pos.x)<3&&Math.abs(pos.z)<3||t<doorUntil
 door.position.x=T.MathUtils.damp(door.position.x,(i?1:-1)*(open?3.05:1),7,dt)})
-hero.visible=active&&third&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide;hero.position.copy(pos);hero.position.y-=seated?1.1:1.72;hero.rotation.y=yaw+Math.PI
-hero.limbs.forEach((p,j)=>p.rotation.x=seated&&j%2===0?-1.3:moving?Math.sin(t*10)*(j===0||j===3?.55:-.55):0)
+cityPlus.player(t,dt,moving)
 if(yukaManager){
+ const hour=getTashkentTime().decimalHour
+ for(const a of yukaAgents){
+  const v=a.vehicle
+  const lesson=a.index%4===0&&hour>=8&&hour<17&&Math.floor(hour*60)%90<65
+  const waiting=cityVehicles.some(c=>Math.abs(c.speed)>.1&&Math.hypot(c.x-v.position.x,c.z-v.position.z)<5)
+  v.maxSpeed=waiting||lesson&&v.position.z<-5&&v.position.x<-9?0:1.35+(a.index%3)*.22
+ }
  yukaManager.update(dt)
  for(let i=0;i<2;i++){
   const p=people[i]
@@ -355,6 +373,7 @@ if(yukaManager){
  p.position.set(x,z>0&&z<5.76&&Math.abs(x)>1.71?(z<3.6?.282:z<4.68?.188:.094):0,z<0?z*depth:z);p.rotation.y=(Math.cos(t*.074+i)>0?0:Math.PI)+(z===-8?(i%2?-1:1)*1.57:0)
  p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+i)*(j===0||j===3?.45:-.45))}})
 }
+cityPlus.citizens(t,dt,people)
 dummy.rotation.set(-Math.PI/2,0,0)
 people.forEach((p,i)=>{
  dummy.position.set(p.position.x,.042,p.position.z)

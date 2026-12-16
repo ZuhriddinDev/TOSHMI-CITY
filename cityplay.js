@@ -118,7 +118,7 @@ function setupAAAUI() {
    title: 'Transport (13 ta 3D GLB Mashina, Avtobus, Velosiped)',
    items: [
     ['E', 'Avtomobilga chiqish/tushish (1 moshinda 4 kishigacha!)'],
-    ['L', 'Avtomobilni qulflash / ochish (🔒 / 🔓)'],
+    ['F','Transportga kirish / tushish'],['L','Faralar'],['Q / E','Burilish chiroqlari'],['X','Avariya chiroqlari'],['R','Dvigatel'],['J','Radio'],['B','Kamar'],['U / [ ]','Transmissiya / uzatma'],['Z','Yelka kamerasi'],['K', 'Avtomobilni qulflash / ochish (🔒 / 🔓)'],
     ['Sichqoncha', 'Mashina ichida / atrofida 360° qarash'],
     ['V', 'Mashina kamerasi: Tashqi 360° / Salon ichidan qarash'],
     ['W / S', 'Gaz berish / Tormoz va orqaga yurish'],
@@ -479,6 +479,7 @@ function buildShopsAndInteriors() {
  // 1-to-1 real OSM locations for Pharmacy, Cafe, Supermarket, and 3-sonli TTJ!
  const doorGlowMat = new T.MeshBasicMaterial({ color: 0xcaff42, transparent: true, opacity: .38, side: T.DoubleSide });
  const catStyle = {
+  clinic:{id:'clinic',bg:'#125064',fg:'#f3ffff',item:'Qabulxonadan ma’lumot olish',price:0},
   pharmacy: { id: 'dorixona', bg: '#0c5c3e', fg: '#baff7a', item: 'Vitaminlar to‘plami', price: 18000 },
   cafe:     { id: 'kafe',     bg: '#4e2918', fg: '#ffe0a6', item: 'Kofe va kruassan', price: 24000 },
   shop:     { id: 'market',   bg: '#113c6b', fg: '#ffdf4d', item: 'Suv va yegulik', price: 15000 },
@@ -1070,7 +1071,9 @@ function cityPlayBlocked(x, z) {
  return false;
 }
 
-function cityPlayInteract() {
+function cityPlayInteract(transportOnly=false) {
+ const parked=()=>cityVehicles.filter(c=>Math.hypot(pos.x-c.x,pos.z-c.z)<4.2)
+  .sort((a,b)=>Math.hypot(pos.x-a.x,pos.z-a.z)-Math.hypot(pos.x-b.x,pos.z-b.z))[0]
  // 0. Live Foye E'LONLAR notice board & 401 Lecture Hall blackboard
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0 && typeof openNoticeBoardModal === 'function') {
   openNoticeBoardModal();
@@ -1091,7 +1094,7 @@ function cityPlayInteract() {
     addBankTx(s.name + ' · ' + s.item, -s.price);
     showToast(s.item + ' sotib olindi (-' + s.price.toLocaleString('uz-UZ') + ' so‘m)');
    } else {
-    showToast('3-sonli TTJ xonasida dam oldingiz!');
+    showToast(s.id==='clinic'?'Qabulxona ochiq • 08:00–17:00':'3-sonli TTJ xonasida dam oldingiz!');
    }
    return true;
   }
@@ -1121,14 +1124,14 @@ function cityPlayInteract() {
 
  // 3. Enter a shop / dorm interior
  if (!level) {
-  const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
+  const door = !transportOnly&&enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
   if (door) { enterInterior(door); return true; }
  }
 
  // 4. Board nearby bus
  if (!level) {
   const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
-  if (bus) {
+  if (bus&&!(transportOnly&&parked())) {
    cityState.busRide = bus;
    seated = false;
    showToast(bus.label + ' ga chiqdingiz (tushish: E)');
@@ -1138,7 +1141,7 @@ function cityPlayInteract() {
 
  // 5. Enter nearby parked/summoned/GLB vehicle (up to 4 students in 1 car!)
  if (!level) {
-  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 4.2);
+  const v = parked();
   if (v) {
    if (v.locked && (!mpState?.connected || (v.owner && v.owner !== mpState.id))) {
     showToast(`🔒 ${v.spec.label} qulflangan!`);
@@ -1159,7 +1162,7 @@ function cityPlayInteract() {
    seated = false;
    if (v.glbKey && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(v, true);
    if (typeof unlockAch === 'function') unlockAch('driver');
-   showToast(v.spec.label + ' boshqaruvidasiz (Sichqoncha: 360° qarash · V: salon · L: qulflash · E: tushish)');
+   showToast(v.spec.label + ' boshqaruvidasiz (Sichqoncha: 360° qarash · V: salon · K: qulflash · F: tushish)');
    return true;
   }
  }
@@ -1211,7 +1214,7 @@ function cityPlayKey(e) {
   if (typeof toggleVoiceChat === 'function') toggleVoiceChat();
   return true;
  }
- if (e.code === 'KeyL' && !e.repeat && !ride && !liftMenu) {
+ if (e.code === 'KeyK' && !e.repeat && !ride && !liftMenu) {
   if (typeof toggleNearestCarLock === 'function' && toggleNearestCarLock()) return true;
  }
  if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
@@ -1228,7 +1231,7 @@ function cityPlayHint() {
   if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) return 'E · ' + cityState.interior.item + (cityState.interior.price ? ' (' + cityState.interior.price.toLocaleString('uz-UZ') + ' so‘m)' : '');
   return '';
  }
- if (cityState.busRide) return 'E · Avtobusdan tushish';
+ if (cityState.busRide) return 'F · Avtobusdan tushish';
  if (cityState.vehicle) return '';
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0) return 'E · Foye E’lonlar taxtasi (jonli)';
  if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.2) < 4.5) return 'E · 401-xona doskasiga yozish (jonli)';
@@ -1241,7 +1244,7 @@ function cityPlayHint() {
   if (v) {
    const occ = typeof getCarOccupiedCount === 'function' && v.glbKey ? ` (${occCount(v)}/4)` : '';
    const lk = v.locked ? ' 🔒' : '';
-   return `E · ${v.spec.label}${occ}${lk}` + (v.spec.twoWheel ? ' minish' : ' haydash · L qulflash');
+   return `F · ${v.spec.label}${occ}${lk}` + (v.spec.twoWheel ? ' minish' : ' haydash · K qulflash');
   }
  }
  return '';
@@ -1257,7 +1260,7 @@ function moveAlongRoad(item, dt, stopAtRed) {
  if (stopAtRed) {
   for (const sig of trafficSignals) {
    const phase = (cityState.trafficPhase + sig.offset) % 16;
-   if (phase < 7 && Math.hypot(sig.x - x, sig.z - z) < 11) { spd = 0; break; }
+   if ((phase < 9 || phase >= 14.5) && Math.hypot(sig.x - x, sig.z - z) < 11) { spd = 0; break; }
   }
  }
  item.t += (spd * dt / len) * item.dir;
@@ -1268,7 +1271,8 @@ function moveAlongRoad(item, dt, stopAtRed) {
   item.t = 1; item.seg--;
   if (item.seg < 0) { item.seg = 0; item.t = 0; item.dir = 1; }
  }
- const nx = a[0] + dx * item.t, nz = a[1] + dz * item.t;
+ const start=item.pts[item.seg],end=item.pts[item.seg+1]
+ const nx=start[0]+(end[0]-start[0])*item.t,nz=start[1]+(end[1]-start[1])*item.t;
  const heading = Math.atan2(dx * item.dir, dz * item.dir);
  // Right-hand lane offset
  const lane = 2.1;
@@ -1304,6 +1308,19 @@ function updateCityPlay(t, dt, light) {
   if (d.signMesh) d.signMesh.visible = near;
  }
 
+ // Populate long streets with instances of the streamed vehicle models.
+ if(trafficCars.length<8){
+  const source=cityVehicles.find(v=>v.bodyRig&&!v.usedInTraffic)
+  if(source){
+   source.usedInTraffic=true
+   const i=trafficCars.length,pts=D.roads.filter(([p,w])=>w>=7&&p.length>3)
+    .sort((a,b)=>b[0].length-a[0].length)[i%4][0].map(p=>fromCity(...p))
+   const mesh=new T.Group(),body=source.bodyRig.clone()
+   body.visible=true
+   mesh.add(body);scene.add(mesh)
+   trafficCars.push({mesh,pts,t:.42,dir:i<4?1:-1,seg:Math.floor((pts.length-1)*(i<4?.28:.76)),speed:7+i*.65})
+  }
+ }
  // 3. Move traffic & buses (with distance culling)
  for (const c of trafficCars) {
   moveAlongRoad(c, dt, true);
@@ -1312,7 +1329,7 @@ function updateCityPlay(t, dt, light) {
   if (near && c.mesh.userData?.headlights) for (const hl of c.mesh.userData.headlights) hl.visible = nightOn;
  }
  for (const b of cityBuses) {
-  moveAlongRoad(b, dt, false);
+  moveAlongRoad(b, dt, true);
   const near = b === cityState.busRide || (b.mesh.position.x - cx) ** 2 + (b.mesh.position.z - cz) ** 2 < cullD2;
   b.mesh.visible = near;
   if (near && b.mesh.userData?.headlights) for (const hl of b.mesh.userData.headlights) hl.visible = nightOn;
@@ -1375,21 +1392,7 @@ function updateCityPlay(t, dt, light) {
   if (isDriver) {
    const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
    const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
-   cityState.steer += (turn - cityState.steer) * Math.min(1, dt * 9);
-   const maxS = v.spec.maxSpeed || 28;
-   if (accel > 0) cityState.speed = Math.min(maxS, cityState.speed + (v.spec.twoWheel ? 9 : 15) * dt);
-   else if (accel < 0) cityState.speed = Math.max(-maxS * .35, cityState.speed - 20 * dt);
-   else cityState.speed *= Math.max(0, 1 - 2.4 * dt);
-   if (keys.Space) cityState.speed *= Math.max(0, 1 - 9 * dt);
-
-   if (Math.abs(cityState.speed) > .25) {
-    v.yaw += cityState.steer * (v.spec.twoWheel ? 2.1 : 1.65) * dt * Math.sign(cityState.speed);
-   }
-   const nx = v.x + Math.sin(v.yaw) * cityState.speed * dt;
-   const nz = v.z + Math.cos(v.yaw) * cityState.speed * dt;
-   if (!blocked(nx, nz, 0)) { v.x = nx; v.z = nz; } else { cityState.speed *= -.25; }
-   v.mesh.position.set(v.x, 0, v.z);
-   v.mesh.rotation.y = v.yaw;
+   cityPlus.drive(v,dt,accel,turn);
    v.speed = cityState.speed; v.steer = cityState.steer;
 
    if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1 && t - cityState.lastCarSync > .075) {
@@ -1427,7 +1430,7 @@ function updateCityPlay(t, dt, light) {
    const kmh = Math.round(Math.abs(v.speed || cityState.speed) * 3.6);
    const occ = v.glbKey ? Math.max(1, occCount(v)) : 1;
    const seatInfo = v.glbKey ? (isDriver ? ` · ${occ}/4 ${v.locked ? '🔒' : '🔓'}` : ` · Yo‘lovchi (${cityState.seatIndex + 1}/4)`) : '';
-   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space · L qulflash · H signal · ' : ''}Sichqoncha 360° · V kamera · E tushish</div>`;
+   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space · K qulf · ' : ''}Sichqoncha 360° · V kamera · F tushish</div><div class="vhint">${cityPlus.dashboard()}</div>`;
   }
  } else if (vHud) {
   vHud.hidden = true;

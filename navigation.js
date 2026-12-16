@@ -44,6 +44,7 @@ if(seat){if(!seated){pos.x=seat[0]-Math.sign(seat[0]-fx)*.76;pos.z=seat[1];yaw=M
 let liftMenu=false
 function actions(e){
 if(e.code==='F5'){e.preventDefault();if(typeof capturePhoto==='function')capturePhoto(true);else{r.render(scene,cam);let a=document.createElement('a');a.download='Toshmi-'+Date.now()+'.png';a.href=r.domElement.toDataURL();a.click()}return}
+if(cityPlus.key(e))return
 if(typeof cityPlayKey==='function'&&cityPlayKey(e))return
 if(e.repeat||ride)return
 if(liftMenu){
@@ -62,7 +63,7 @@ if(e.code==='Space'&&!jump&&!seated)vy=4.35
 if(e.code==='KeyE')interact()}
 function navSetup(){
 zones.push([5,-1,'Lift'],[23,-8*depth,'Zina'],...rooms)
-function filter(){places.replaceChildren();zones.forEach((p,i)=>{if(p[2].toLowerCase().includes(query.value.toLowerCase()))places.add(new Option(p[2],i))});places.selectedIndex=0}
+function filter(){places.replaceChildren();zones.forEach((p,i)=>{if(new RegExp(category.value,"i").test(p[2])&&p[2].toLowerCase().includes(query.value.toLowerCase()))places.add(new Option(p[2],i))});places.selectedIndex=0}
 filter();query.oninput=filter
 visit.onclick=()=>{
  const p=zones[+places.value]
@@ -102,6 +103,7 @@ function buildGrid(f){
 function route(){
  way=[];if(!destination)return
  let [x,z,,f=0]=destination
+ if(cityPlus.carRoute&&!level){cityPlus.drivingPath(x,z);lastRoute=clock.elapsedTime;return}
  if(level!==f){x=5;z=-1}
  if(!grids.has(level))grids.set(level,buildGrid(level))
  let grid=grids.get(level),first=indexOfPoint(Math.round(pos.x),Math.round(pos.z))

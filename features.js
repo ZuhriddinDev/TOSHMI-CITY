@@ -12,7 +12,7 @@ const I18N = {
   controlsSub: 'TOSHMI CITY o‘yinidagi barcha boshqaruv tugmalari va imkoniyatlar',
   close: 'Yopish', langLabel: 'Til / Язык / Language', qualityLabel: 'Grafika sifati',
   onlineSuffix: 'talaba onlayn', onlineShort: 'onlayn',
-  help: 'WASD · Yurish　 E · Foydalanish / Mashina　 L · Qulflash　 P · Telefon　 T · Chat　 G · Emotsiya　 N · Ovoz　 Tab · Talabalar　 M · Xarita　 F7 · Dron',
+  help: 'WASD · Yurish　 E · Foydalanish / Mashina　 K · Qulflash　 P · Telefon　 T · Chat　 G · Emotsiya　 N · Ovoz　 Tab · Talabalar　 M · Xarita　 F7 · Dron',
   achTitle: 'Yutuqlar', goalMsg: '⚽ GOOL!',
  },
  ru: {
@@ -32,7 +32,7 @@ const I18N = {
   controlsSub: 'Complete list of all TOSHMI CITY controls and features',
   close: 'Close', langLabel: 'Language / Til / Язык', qualityLabel: 'Graphics Quality',
   onlineSuffix: 'students online', onlineShort: 'online',
-  help: 'WASD · Move　 E · Interact / Car　 L · Lock　 P · Phone　 T · Chat　 G · Emotes　 N · Voice　 Tab · Students　 M · Map　 F7 · Drone',
+  help: 'WASD · Move　 E · Interact / Car　 K · Lock　 P · Phone　 T · Chat　 G · Emotes　 N · Voice　 Tab · Students　 M · Map　 F7 · Drone',
   achTitle: 'Achievements', goalMsg: '⚽ GOAL!',
  },
 };
@@ -841,7 +841,10 @@ function updateGLBCarsAndAudio(t, dt) {
  for (const c of cityVehicles) {
   if (!c.glbKey) continue;
   const dist2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
-  if (!c.glbLoaded && dist2 < 95 * 95) loadRealGLBForCar(c, dist2 < 40 * 40);
+  const lodRange=quality.value==='1.5'?76:quality.value==='1'?51:36
+  if (!c.glbLoaded && dist2 < (lodRange+10)**2) loadRealGLBForCar(c, dist2 < 28 * 28);
+  if(c.bodyRig)c.bodyRig.visible=c===cityState.vehicle||dist2<lodRange**2
+  cityPlus.vehicleLOD(c,dist2)
 
   // Smooth remote interpolation when driven by another student
   if (c.targetX != null && !(cityState.vehicle === c && cityState.seatIndex === 0)) {
