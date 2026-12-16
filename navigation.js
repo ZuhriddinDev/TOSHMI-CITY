@@ -13,7 +13,7 @@ if(ride){
 ride.elapsed+=dt
 let u=Math.min(1,ride.elapsed/ride.duration)
 pos.y=1.72+T.MathUtils.lerp(heights[level],heights[ride.to],u)
-if(u===1){level=ride.to;ride=null;route()}
+if(u===1){level=ride.to;ride=null;if(typeof playLiftDing==='function')playLiftDing();route()}
 return}
 if(seated&&v.length())seated=false
 let old=pos.x

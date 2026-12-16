@@ -2,6 +2,7 @@
 const cityState = {
  ready: false,
  vehicle: null,
+ seatIndex: -1,
  speed: 0,
  steer: 0,
  busRide: null,
@@ -14,6 +15,7 @@ const cityState = {
  drone: false,
  dronePos: null,
  droneVel: null,
+ lastCarSync: 0,
 };
 
 function getTashkentTime() {
@@ -109,11 +111,12 @@ function setupAAAUI() {
    ],
   },
   {
-   title: 'Transport (Mashina, Avtobus, Velosiped)',
+   title: 'Transport (13 ta 3D GLB Mashina, Avtobus, Velosiped)',
    items: [
-    ['E', 'Avtomobil, taksi, avtobus, velosiped yoki samokatga chiqish/tushish'],
+    ['E', 'Avtomobilga chiqish/tushish (1 moshinda 4 kishigacha!)'],
+    ['L', 'Avtomobilni qulflash / ochish (🔒 / 🔓)'],
     ['W / S', 'Gaz berish / Tormoz va orqaga yurish'],
-    ['A / D', 'Rulni chapga va o‘ngga burish'],
+    ['A / D', 'Rulni chapga va o‘ngga burish (ballonlar buriladi)'],
     ['Space', 'Qo‘l tormozi (keskin to‘xtash)'],
     ['H', 'Avtomobil signali (gudok)'],
    ],
@@ -469,13 +472,9 @@ function buildTrafficVehicles() {
 }
 
 function spawnParkedVehicles() {
- // Parked drivable vehicles right outside main gate & near 3-sonli TTJ
+ if (typeof spawnRandomGLBCars === 'function') spawnRandomGLBCars(null);
+ // Bikes & e-scooters near Main Gate and 3-sonli TTJ
  const spots = [
-  ['Cobalt', -14, 70, Math.PI / 2, 0xf2f4f7],
-  ['Gentra', -21, 70, Math.PI / 2, 0x1a1f26],
-  ['Damas', 14, 70, -Math.PI / 2, 0xf8f8f5],
-  ['Malibu', 21, 70, -Math.PI / 2, 0x13171d],
-  ['BYD', 28, 70, -Math.PI / 2, 0x3b6588],
   ['Bike', -9.2, 62.5, 0, 0xd93838],
   ['Scooter', 9.2, 62.5, 0, 0xcaff42],
   ['Scooter', 58, -622, 0, 0xcaff42],
@@ -486,7 +485,7 @@ function spawnParkedVehicles() {
   mesh.position.set(x, 0, z);
   mesh.rotation.y = yaw;
   scene.add(mesh);
-  cityVehicles.push({ kind, mesh, spec: CAR_SPECS[kind], x, z, yaw, isTaxi: false });
+  cityVehicles.push({ kind, mesh, spec: CAR_SPECS[kind], x, z, yaw, isTaxi: false, seats: [null, null, null, null] });
  }
 }
 
@@ -642,6 +641,7 @@ function capturePhoto(alsoDownload = false) {
   a.click();
  }
  showToast('Surat Galereyaga saqlandi!');
+ if (cityState.drone && typeof unlockAch === 'function') unlockAch('dronePhoto');
 }
 
 function addBankTx(text, amount) {
@@ -723,8 +723,9 @@ function renderPhoneApp(app) {
     <button class="app-tile" data-app="chat"><span class="ico">💬</span>Chat</button>
     <button class="app-tile" data-app="uni"><span class="ico">🎓</span>Universitet</button>
     <button class="app-tile" data-app="gallery"><span class="ico">🖼️</span>Galereya (${phoneData.photos.length})</button>
-    <button class="app-tile" data-app="close"><span class="ico">✖️</span>Yopish (P)</button>
-   </div>`;
+    <button class="app-tile" data-app="ach"><span class="ico">🏆</span>Yutuqlar (${Object.keys(achState?.unlocked || {}).length}/${ACH_LIST?.length || 8})</button>
+   </div>
+   <button data-app="close" style="margin-top:8px">✖️ Yopish (P)</button>`;
   for (const b of root.querySelectorAll('button[data-app]')) {
    b.onclick = () => b.dataset.app === 'close' ? closePhone() : renderPhoneApp(b.dataset.app);
   }
@@ -843,6 +844,13 @@ function renderPhoneApp(app) {
     if (target) { destination = target; route(); closePhone(); showToast('GPS: ' + target[2]); }
    };
   }
+ } else if (app === 'ach') {
+  const code = (typeof prefs !== 'undefined' && prefs.lang) || 'uz';
+  const cards = (typeof ACH_LIST !== 'undefined' ? ACH_LIST : []).map(a => {
+   const done = !!achState.unlocked[a.id];
+   return `<div class="card" style="${done ? 'border-color:#caff4288' : 'opacity:.65'}"><b>${a.icon} ${a[code] || a.uz} ${done ? '✓' : '🔒'}</b><br><span class="muted">${a.desc}</span></div>`;
+  }).join('');
+  root.innerHTML = head('🏆 Yutuqlar') + cards;
  } else if (app === 'gallery') {
   const items = phoneData.photos.length
    ? `<div class="gal-grid">${phoneData.photos.map((p, i) => `<div class="gal-item"><img src="${p.url}" data-i="${i}"><span class="muted">${p.time}</span><button data-dl="${i}">Yuklash</button></div>`).join('')}</div>`
@@ -938,9 +946,13 @@ function cityPlayInteract() {
  }
  if (cityState.vehicle) {
   const v = cityState.vehicle;
+  if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
+   mpState.ws.send(JSON.stringify({ type: 'car_exit', carId: v.id }));
+  }
   cityState.vehicle = null;
+  cityState.seatIndex = -1;
   cityState.speed = 0;
-  pos.set(v.x + Math.cos(v.yaw) * 2.2, 1.72, v.z - Math.sin(v.yaw) * 2.2);
+  pos.set(v.x + Math.cos(v.yaw) * 2.4, 1.72, v.z - Math.sin(v.yaw) * 2.4);
   showToast(v.spec.label + ' dan tushdingiz');
   return true;
  }
@@ -962,15 +974,26 @@ function cityPlayInteract() {
   }
  }
 
- // 5. Enter nearby parked/summoned vehicle
+ // 5. Enter nearby parked/summoned/GLB vehicle (up to 4 students in 1 car!)
  if (!level) {
-  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 3.6);
+  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 4.2);
   if (v) {
+   if (v.locked && (!mpState?.connected || (v.owner && v.owner !== mpState.id))) {
+    showToast(`🔒 ${v.spec.label} qulflangan!`);
+    return true;
+   }
+   if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
+    mpState.ws.send(JSON.stringify({ type: 'car_enter', carId: v.id }));
+    return true;
+   }
    cityState.vehicle = v;
+   cityState.seatIndex = 0;
    cityState.speed = 0;
    cityState.steer = 0;
    seated = false;
-   showToast(v.spec.label + ' boshqaruvidasiz (WASD · H signal · E tushish)');
+   if (v.glbKey && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(v);
+   if (typeof unlockAch === 'function') unlockAch('driver');
+   showToast(v.spec.label + ' boshqaruvidasiz (WASD · L qulflash · H signal · E tushish)');
    return true;
   }
  }
@@ -1022,6 +1045,9 @@ function cityPlayKey(e) {
   if (typeof toggleVoiceChat === 'function') toggleVoiceChat();
   return true;
  }
+ if (e.code === 'KeyL' && !e.repeat && !ride && !liftMenu) {
+  if (typeof toggleNearestCarLock === 'function' && toggleNearestCarLock()) return true;
+ }
  if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
   playClickSound(380, .22);
   playClickSound(480, .22);
@@ -1045,11 +1071,16 @@ function cityPlayHint() {
   if (door) return 'E · ' + door.name + ' ichiga kirish';
   const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
   if (bus) return 'E · ' + bus.label + ' ga chiqish';
-  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 3.6);
-  if (v) return 'E · ' + v.spec.label + (v.spec.twoWheel ? ' minish' : ' haydash');
+  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 4.2);
+  if (v) {
+   const occ = typeof getCarOccupiedCount === 'function' && v.glbKey ? ` (${occCount(v)}/4)` : '';
+   const lk = v.locked ? ' 🔒' : '';
+   return `E · ${v.spec.label}${occ}${lk}` + (v.spec.twoWheel ? ' minish' : ' haydash · L qulflash');
+  }
  }
  return '';
 }
+function occCount(v) { return v.seats ? v.seats.filter(Boolean).length : 0; }
 
 function moveAlongRoad(item, dt, stopAtRed) {
  const a = item.pts[item.seg], b = item.pts[item.seg + 1];
@@ -1134,7 +1165,9 @@ function updateCityPlay(t, dt, light) {
   urbanGround.material.metalness = cityState.wetness * .28;
  }
 
- // 5. Drone camera, vehicle driving, or bus riding
+ // 5. Drone camera, vehicle driving (driver or 2-4 passenger), or bus riding
+ if (typeof updateFootball === 'function') updateFootball(dt);
+ if (typeof updateGLBCarsAndAudio === 'function') updateGLBCarsAndAudio(t, dt);
  const vHud = document.getElementById('vehicleHud');
  if (active && !large && !mobile.open && cityState.drone && cityState.dronePos) {
   const spd = (keys.ShiftLeft || keys.ShiftRight) ? 46 : 20;
@@ -1169,36 +1202,44 @@ function updateCityPlay(t, dt, light) {
   }
  } else if (active && !large && !mobile.open && cityState.vehicle) {
   const v = cityState.vehicle;
-  const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
-  const maxS = v.spec.maxSpeed;
-  if (accel > 0) cityState.speed = Math.min(maxS, cityState.speed + (v.spec.twoWheel ? 9 : 14) * dt);
-  else if (accel < 0) cityState.speed = Math.max(-maxS * .4, cityState.speed - 18 * dt);
-  else cityState.speed *= Math.max(0, 1 - 2.6 * dt);
-  if (keys.Space) cityState.speed *= Math.max(0, 1 - 8 * dt);
+  const isDriver = cityState.seatIndex <= 0;
+  if (isDriver) {
+   const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+   const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+   cityState.steer += (turn - cityState.steer) * Math.min(1, dt * 9);
+   const maxS = v.spec.maxSpeed || 28;
+   if (accel > 0) cityState.speed = Math.min(maxS, cityState.speed + (v.spec.twoWheel ? 9 : 15) * dt);
+   else if (accel < 0) cityState.speed = Math.max(-maxS * .35, cityState.speed - 20 * dt);
+   else cityState.speed *= Math.max(0, 1 - 2.4 * dt);
+   if (keys.Space) cityState.speed *= Math.max(0, 1 - 9 * dt);
 
-  if (Math.abs(cityState.speed) > .25) {
-   v.yaw += turn * (v.spec.twoWheel ? 2.1 : 1.55) * dt * Math.sign(cityState.speed);
+   if (Math.abs(cityState.speed) > .25) {
+    v.yaw += cityState.steer * (v.spec.twoWheel ? 2.1 : 1.65) * dt * Math.sign(cityState.speed);
+   }
+   const nx = v.x + Math.sin(v.yaw) * cityState.speed * dt;
+   const nz = v.z + Math.cos(v.yaw) * cityState.speed * dt;
+   if (!blocked(nx, nz, 0)) { v.x = nx; v.z = nz; } else { cityState.speed *= -.25; }
+   v.mesh.position.set(v.x, 0, v.z);
+   v.mesh.rotation.y = v.yaw;
+   v.speed = cityState.speed; v.steer = cityState.steer;
+
+   if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1 && t - cityState.lastCarSync > .06) {
+    cityState.lastCarSync = t;
+    mpState.ws.send(JSON.stringify({ type: 'car_drive', carId: v.id, x: +v.x.toFixed(3), z: +v.z.toFixed(3), yaw: +v.yaw.toFixed(3), speed: +v.speed.toFixed(2), steer: +v.steer.toFixed(2) }));
+   }
   }
-  const nx = v.x + Math.sin(v.yaw) * cityState.speed * dt;
-  const nz = v.z + Math.cos(v.yaw) * cityState.speed * dt;
-  if (!blocked(nx, nz, 0)) {
-   v.x = nx; v.z = nz;
-  } else {
-   cityState.speed *= -.25;
-  }
-  v.mesh.position.set(v.x, 0, v.z);
-  v.mesh.rotation.y = v.yaw;
   pos.set(v.x, v.spec.twoWheel ? 1.65 : 1.55, v.z);
-  yaw = v.yaw + Math.PI;
-  const dist = v.spec.twoWheel ? 3.8 : 6.6;
-  const height = v.spec.twoWheel ? 2.2 : 2.8;
+  if (isDriver) yaw = v.yaw + Math.PI;
+  const dist = v.spec.twoWheel ? 3.8 : 6.8;
+  const height = v.spec.twoWheel ? 2.2 : 2.75;
   cam.position.set(v.x - Math.sin(v.yaw) * dist, height, v.z - Math.cos(v.yaw) * dist);
   cam.lookAt(v.x + Math.sin(v.yaw) * 4, 1.2, v.z + Math.cos(v.yaw) * 4);
   if (vHud) {
    vHud.hidden = false;
-   const kmh = Math.round(Math.abs(cityState.speed) * 3.6);
-   vHud.innerHTML = `<div class="vname">${v.spec.label}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">WASD · Space tormoz · ${v.spec.twoWheel ? '' : 'H signal · '}E tushish</div>`;
+   const kmh = Math.round(Math.abs(v.speed || cityState.speed) * 3.6);
+   const occ = v.glbKey ? Math.max(1, occCount(v)) : 1;
+   const seatInfo = v.glbKey ? (isDriver ? ` · ${occ}/4 ${v.locked ? '🔒' : '🔓'}` : ` · Yo‘lovchi (${cityState.seatIndex + 1}/4)`) : '';
+   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space tormoz · L qulflash · H signal · ' : ''}E tushish</div>`;
   }
  } else if (vHud) {
   vHud.hidden = true;
@@ -1222,6 +1263,7 @@ function initCityPlay() {
  initVehicleAssets();
  setupAAAUI();
  if (typeof setupMultiplayerUI === 'function') setupMultiplayerUI();
+ if (typeof initFeatures === 'function') initFeatures();
  buildTrafficAndCrosswalks();
  buildTrafficVehicles();
  spawnParkedVehicles();

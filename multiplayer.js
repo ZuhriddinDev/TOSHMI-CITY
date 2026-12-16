@@ -220,50 +220,75 @@ function refreshAvatarTag(entry, emote = '') {
 
 function buildRemoteAvatar(p) {
  const g = new T.Group();
- const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, roughness: .65 });
- const skinMat = new T.MeshStandardMaterial({ color: 0xd09976, roughness: .75 });
- const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[p.hair] || MP_HAIRS.black, roughness: .85 });
- const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .8 });
+ const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, roughness: .58 });
+ const shirtMat = new T.MeshStandardMaterial({ color: 0x1e3a5f, roughness: .7 });
+ const skinMat = new T.MeshStandardMaterial({ color: 0xd6a17c, roughness: .72 });
+ const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[p.hair] || MP_HAIRS.black, roughness: .82 });
+ const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .78 });
+ const shoeMat = new T.MeshStandardMaterial({ color: 0x1f242b, roughness: .6 });
+ const soleMat = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: .8 });
 
- const torso = new T.Mesh(new T.CylinderGeometry(.21, .24, .78, 12), coatMat);
- torso.position.y = 1.08; torso.castShadow = true; g.add(torso);
- const head = new T.Mesh(new T.SphereGeometry(.145, 14, 12), skinMat);
- head.position.y = 1.62; head.castShadow = true; g.add(head);
- const hair = new T.Mesh(new T.SphereGeometry(.153, 12, 8, 0, Math.PI * 2, 0, Math.PI * .58), hairMat);
- hair.position.y = 1.64; g.add(hair);
+ // Tailored upper & lower torso, collar, TDTU ID badge & coat buttons
+ const torso = new T.Mesh(new T.CylinderGeometry(.20, .235, .78, 14), coatMat);
+ torso.scale.set(1, 1, .72); torso.position.y = 1.08; torso.castShadow = true; g.add(torso);
+ const shirt = new T.Mesh(new T.BoxGeometry(.10, .18, .02), shirtMat);
+ shirt.position.set(0, 1.38, .155); g.add(shirt);
+ const neck = new T.Mesh(new T.CylinderGeometry(.058, .065, .14, 10), skinMat);
+ neck.position.y = 1.49; g.add(neck);
+ const head = new T.Mesh(new T.SphereGeometry(.142, 16, 14), skinMat);
+ head.scale.set(.95, 1.06, 1.02); head.position.y = 1.63; head.castShadow = true; g.add(head);
+ const hair = new T.Mesh(new T.SphereGeometry(.152, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), hairMat);
+ hair.position.set(0, 1.65, -.01); g.add(hair);
+ // Eyes, eyebrows, nose, ears, ID badge
+ const whiteEye = new T.MeshBasicMaterial({ color: 0xffffff });
+ for (const sx of [-1, 1]) {
+  const eye = new T.Mesh(new T.SphereGeometry(.016, 8, 8), whiteEye); eye.position.set(sx * .042, 1.64, .128); g.add(eye);
+  const iris = new T.Mesh(new T.SphereGeometry(.009, 8, 8), hairMat); iris.position.set(sx * .042, 1.64, .139); g.add(iris);
+  const ear = new T.Mesh(new T.SphereGeometry(.024, 8, 8), skinMat); ear.position.set(sx * .134, 1.62, 0); g.add(ear);
+  const lapel = new T.Mesh(new T.BoxGeometry(.055, .21, .025), coatMat);
+  lapel.position.set(sx * .055, 1.36, .162); lapel.rotation.z = -sx * .35; g.add(lapel);
+ }
+ const badge = new T.Mesh(new T.BoxGeometry(.075, .095, .016), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[p.faculty] || '#0ea5e9' }));
+ badge.position.set(.105, 1.26, .152); g.add(badge);
 
  // Optional 3D glasses
  if (p.glasses) {
   const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .6, roughness: .2 });
   for (const sx of [-.048, .048]) {
    const lens = new T.Mesh(new T.BoxGeometry(.062, .038, .02), glMat);
-   lens.position.set(sx, 1.63, .135); g.add(lens);
+   lens.position.set(sx, 1.64, .142); g.add(lens);
   }
   const bridge = new T.Mesh(new T.BoxGeometry(.04, .012, .02), glMat);
-  bridge.position.set(0, 1.635, .138); g.add(bridge);
+  bridge.position.set(0, 1.645, .145); g.add(bridge);
  }
 
  // Optional 3D stethoscope around neck
  if (p.steth) {
   const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .4 });
   const ring = new T.Mesh(new T.TorusGeometry(.13, .018, 8, 16, Math.PI * 1.4), stMat);
-  ring.position.set(0, 1.43, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
+  ring.position.set(0, 1.44, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
   const bell = new T.Mesh(new T.CylinderGeometry(.032, .032, .018, 10), new T.MeshStandardMaterial({ color: 0xcbd5e1, metalness: .8, roughness: .2 }));
-  bell.position.set(.09, 1.24, .18); bell.rotation.x = Math.PI / 2; g.add(bell);
+  bell.position.set(.09, 1.24, .175); bell.rotation.x = Math.PI / 2; g.add(bell);
  }
 
  const limbs = [];
  for (const sx of [-1, 1]) {
   const legPiv = new T.Group();
-  legPiv.position.set(sx * .1, .72, 0);
-  const leg = new T.Mesh(new T.CylinderGeometry(.072, .06, .72, 10), pantsMat);
-  leg.position.y = -.36; legPiv.add(leg);
+  legPiv.position.set(sx * .096, .74, 0);
+  const leg = new T.Mesh(new T.CylinderGeometry(.075, .058, .66, 12), pantsMat);
+  leg.position.y = -.33; leg.castShadow = true; legPiv.add(leg);
+  const shoe = new T.Mesh(new T.BoxGeometry(.11, .08, .23), shoeMat);
+  shoe.position.set(0, -.68, .04); legPiv.add(shoe);
+  const sole = new T.Mesh(new T.BoxGeometry(.114, .025, .236), soleMat);
+  sole.position.set(0, -.725, .04); legPiv.add(sole);
   g.add(legPiv); limbs.push(legPiv);
 
   const armPiv = new T.Group();
-  armPiv.position.set(sx * .26, 1.38, 0);
-  const arm = new T.Mesh(new T.CylinderGeometry(.06, .052, .62, 10), coatMat);
-  arm.position.y = -.31; armPiv.add(arm);
+  armPiv.position.set(sx * .255, 1.38, 0);
+  const arm = new T.Mesh(new T.CylinderGeometry(.062, .048, .56, 12), coatMat);
+  arm.position.y = -.28; arm.castShadow = true; armPiv.add(arm);
+  const hand = new T.Mesh(new T.SphereGeometry(.046, 10, 8), skinMat);
+  hand.position.y = -.59; armPiv.add(hand);
   g.add(armPiv); limbs.push(armPiv);
  }
 
@@ -390,16 +415,16 @@ function renderTabBoard() {
   rows.innerHTML = `<div class="tab-row"><div><b>${esc(mpState.name)} (Siz)</b><span class="fac-badge" style="background:${MP_FAC_COLORS[mpState.faculty] || '#0ea5e9'}">${esc(mpState.faculty)}</span><br><small style="color:#9ab6c9">${esc(mpState.course)} · ${esc(currentZoneLabel())}</small></div><span>Oflayn</span></div>`;
   return;
  }
- if (meta) meta.textContent = `Xona: ${mpState.room} · ${mpState.count} ta talaba onlayn · Ping: ${mpState.ping} ms`;
+ if (meta) meta.textContent = `Xona: ${mpState.room} · ${mpState.count} ta talaba onlayn`;
  const all = [
-  { me: true, id: mpState.id, name: mpState.name, faculty: mpState.faculty, course: mpState.course, place: currentZoneLabel(), ping: mpState.ping, voice: mpState.voiceOn },
+  { me: true, id: mpState.id, name: mpState.name, faculty: mpState.faculty, course: mpState.course, place: currentZoneLabel(), voice: mpState.voiceOn },
   ...Array.from(mpState.players.values()).map(e => ({ me: false, ...e.state })),
  ];
  rows.innerHTML = all.map(p => {
   const col = MP_FAC_COLORS[p.faculty] || '#0ea5e9';
   const acts = p.me ? '<span style="color:#caff42;font-weight:800">Siz</span>'
    : `<div class="tab-acts"><button data-gps="${esc(p.id)}">📍 GPS</button><button data-inv="${esc(p.id)}">📩 Chaqirish</button></div>`;
-  return `<div class="tab-row"><div><b>${p.voice ? '🎙️ ' : ''}${esc(p.name)}</b><span class="fac-badge" style="background:${col}">${esc(p.faculty)}</span><br><small style="color:#9ab6c9">${esc(p.course)} · ${esc(p.place || 'Kampus')} · ${p.ping || 0} ms</small></div>${acts}</div>`;
+  return `<div class="tab-row"><div><b>${p.voice ? '🎙️ ' : ''}${esc(p.name)}</b><span class="fac-badge" style="background:${col}">${esc(p.faculty)}</span><br><small style="color:#9ab6c9">${esc(p.course)} · ${esc(p.place || 'Kampus')}</small></div>${acts}</div>`;
  }).join('');
 
  for (const b of rows.querySelectorAll('button[data-gps]')) {
@@ -490,32 +515,31 @@ function updateMpBadge() {
 }
 
 function measureServerPing() {
+ // Keep server region & ping completely private — display only live online count!
+ const m = document.getElementById('serverMeta');
+ const suffix = typeof tStr === 'function' ? tStr('onlineSuffix') : 'talaba onlayn';
  if (location.protocol === 'file:') {
-  const m = document.getElementById('serverMeta'), p = document.getElementById('mpPing');
-  if (m) m.textContent = 'Mahalliy rejim · Render WSS tayyor';
-  if (p) p.textContent = 'Server: Render WSS';
+  if (m) m.textContent = '0 ' + suffix;
   return;
  }
- const t0 = performance.now();
- fetch('/health', { cache: 'no-store' }).then(() => {
-  const ms = Math.max(1, Math.round(performance.now() - t0));
-  mpState.ping = ms;
-  const p = document.getElementById('mpPing');
-  if (p) p.textContent = `Frankfurt · ${ms} ms 🟢`;
-  refreshOnlineCount(ms);
- }).catch(() => {});
+ refreshOnlineCount();
 }
 
-function refreshOnlineCount(measuredMs = null) {
- if (location.protocol === 'file:') return;
+function refreshOnlineCount() {
+ const suffix = typeof tStr === 'function' ? tStr('onlineSuffix') : 'talaba onlayn';
+ const shortOn = typeof tStr === 'function' ? tStr('onlineShort') : 'onlayn';
+ if (location.protocol === 'file:') {
+  const meta = document.getElementById('serverMeta');
+  if (meta) meta.textContent = (mpState.connected ? mpState.count : 0) + ' ' + suffix;
+  return;
+ }
  fetch('/api/online', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(data => {
   if (!data) return;
   const badge = document.getElementById('mpBadge');
   const meta = document.getElementById('serverMeta');
-  const msTxt = measuredMs || mpState.ping ? `${measuredMs || mpState.ping} ms · ` : '';
-  if (meta) meta.textContent = `Frankfurt · ${msTxt}${data.online} talaba onlayn`;
+  if (meta) meta.textContent = `${data.online} ${suffix}`;
   if (!mpState.connected && badge) {
-   badge.textContent = data.online > 0 ? `🟢 ${data.online} onlayn` : 'Onlayn';
+   badge.textContent = `${data.online} ${shortOn}`;
   }
   const listEl = document.getElementById('mpRoomList');
   if (listEl && Array.isArray(data.rooms)) {
@@ -597,6 +621,9 @@ function mpConnect(opts = {}) {
    mpState.count = msg.count || 1;
    if (Array.isArray(msg.notices)) { mpState.notices = msg.notices; redrawLiveNoticeBoard(); }
    if (msg.blackboard) { mpState.blackboard = msg.blackboard; redrawLiveBlackboard(); }
+   if (Array.isArray(msg.cars) && typeof spawnRandomGLBCars === 'function') spawnRandomGLBCars(msg.cars);
+   if (msg.football && typeof applyRemoteBall === 'function') applyRemoteBall(msg.football);
+   if (typeof unlockAch === 'function') unlockAch('online');
    clearRemotePlayers();
    for (const p of (msg.players || [])) {
     if (p.id !== mpState.id) mpState.players.set(p.id, buildRemoteAvatar(p));
@@ -654,6 +681,16 @@ function mpConnect(opts = {}) {
    mpState.blackboard = msg.blackboard;
    redrawLiveBlackboard();
    showToast('401-xona doskasi yangilandi!');
+  } else if (msg.type === 'car_update' && msg.car && typeof applyServerCarUpdate === 'function') {
+   applyServerCarUpdate(msg.car);
+  } else if (msg.type === 'car_state' && typeof applyServerCarState === 'function') {
+   applyServerCarState(msg);
+  } else if (msg.type === 'car_denied') {
+   showToast(msg.reason || 'Mashinaga kirib bo‘lmadi');
+  } else if (msg.type === 'ball_state' && msg.football && typeof applyRemoteBall === 'function') {
+   applyRemoteBall(msg.football);
+  } else if (msg.type === 'ball_goal' && typeof applyRemoteGoal === 'function') {
+   applyRemoteGoal(msg);
   } else if (msg.type === 'voice_state') {
    const entry = mpState.players.get(msg.id);
    if (entry) { entry.state.voice = !!msg.on; refreshAvatarTag(entry); }
@@ -839,10 +876,12 @@ function setupMultiplayerUI() {
    mpState.blackboard = { title, body, author: `${mpState.name} (${mpState.faculty})`, time: getTashkentTime().label };
    redrawLiveBlackboard();
   }
+  if (typeof unlockAch === 'function') unlockAch('board401');
   blackboardModal.close();
   if (active && !large) r.domElement.requestPointerLock?.()?.catch?.(() => {});
   showToast('401-xona doskasi yangilandi!');
  };
 
  measureServerPing();
+ if (location.protocol !== 'file:') setInterval(() => { if (!active) refreshOnlineCount(); }, 15000);
 }

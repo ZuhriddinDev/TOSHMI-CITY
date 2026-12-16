@@ -55,34 +55,53 @@ const sleeve=profile([[-.58,.042],[-.55,.055],[-.31,.065],[-.22,.062],[-.05,.078
 const trouser=profile([[-.755,.068],[-.67,.059],[-.45,.074],[-.37,.068],[-.1,.091],[0,.09]])
 const face=profile([[-.125,.029],[-.096,.069],[-.045,.088],[.041,.096],[.087,.086],[.117,.053],[.131,.001]])
 function person(coat,index){
- const p=new T.Group(),skin=[0xc18c6d,0xc98f64,0x9c6444,0xdca27c][index%4],hair=[0x291b16,0x352722,0x1e1a1a][index%3]
- const scale=.96+.026*(index%5);p.scale.setScalar(scale)
- part(p,0,0,0,1,1,.675,coat,jacket)
- part(p,0,1.48,0,.121,.155,.12,skin,1)
- part(p,0,1.626,.011,1,1,1.12,skin,face)
- part(p,0,1.706,-.006,.207,.131,.234,hair,3)
- part(p,0,1.642,-.063,.196,.166,.135,hair,3)
- if(index%3===1)part(p,0,1.61,-.149,.13,.147,.131,hair,3)
- part(p,0,1.608,.113,.027,.041,.03,skin,3)
- part(p,0,1.566,.103,.046,.005,.006,0x974c3e)
- part(p,.10,1.26,.119,.069,.092,.014,0x1876a1)
- part(p,.10,1.242,.129,.059,.044,.007,0xf4eeee)
- part(p,0,1.134,.126,.009,.45,.007,coat===white?0xb0babe:0x253b51)
- part(p,0,1.37,.127,.074,.14,.013,0x263d59)
+ const p=new T.Group(),skin=[0xc99676,0xd6a17c,0xb47b59,0xe1ae89][index%4],hair=[0x1d1613,0x38271e,0x141214][index%3]
+ const scale=.96+.024*(index%5);p.scale.setScalar(scale)
+ // Tailored medical coat + inner shirt collar + buttons + TDTU ID badge + stethoscope
+ part(p,0,0,0,1,1,.69,coat,jacket)
+ part(p,0,1.48,0,.118,.15,.118,skin,1)
+ part(p,0,1.415,.01,.165,.06,.15,0xf8fafc,1)
+ part(p,0,1.628,.012,1,1,1.12,skin,face)
+ // Layered AAA hair + ears + nose + eyes with irises + mouth
+ part(p,0,1.712,-.005,.21,.132,.236,hair,3)
+ part(p,0,1.646,-.066,.198,.165,.138,hair,3)
+ if(index%3===1)part(p,0,1.605,-.152,.135,.152,.135,hair,3)
+ if(index%4===2)part(p,0,1.635,.124,.095,.034,.025,0x18222c) // stylish glasses on some NPCs
+ part(p,0,1.606,.115,.025,.042,.032,skin,3)
+ part(p,0,1.564,.106,.044,.006,.007,0x9b5245)
+ // TDTU Student ID badge + lanyard + pocket pen
+ part(p,.105,1.255,.124,.074,.098,.015,0x0c4a75)
+ part(p,.105,1.238,.134,.062,.048,.008,0xf8fafc)
+ part(p,-.11,1.27,.122,.014,.09,.014,0x0ea5e9)
+ // Center coat placket & buttons
+ part(p,0,1.13,.13,.014,.48,.008,coat===white?0xc6d0d6:0x1f3548)
+ for(let b=0;b<3;b++)part(p,.014,1.02+b*.12,.136,.016,.016,.01,0x475569,3)
+ // Collar V-neck + draped stethoscope around neck
+ part(p,0,1.375,.129,.076,.145,.014,0x1e3a5f)
+ part(p,0,1.43,.05,.24,.028,.22,0x1e293b,1)
+ part(p,-.105,1.22,.134,.032,.032,.02,0xcbd5e1,3)
  p.limbs=[]
  for(let s of [-1,1]){
-  part(p,.034*s,1.641,.109,.023,.01,.012,hair,3)
-  part(p,.035*s,1.655,.109,.036,.006,.008,hair)
-  part(p,.094*s,1.606,.001,.029,.056,.032,skin,3)
-  part(p,.045*s,1.358,.135,.044,.192,.022,coat).rotation.z=-s*.38
-  part(p,.12*s,.91,.116,.095,.115,.008,coat)
+  // Sclera + iris + brow + ear
+  part(p,.035*s,1.64,.109,.028,.014,.012,0xf8fafc,3)
+  part(p,.035*s,1.64,.114,.014,.011,.012,hair,3)
+  part(p,.036*s,1.658,.11,.038,.007,.008,hair)
+  part(p,.095*s,1.606,.001,.028,.058,.032,skin,3)
+  // Tailored lapels & side coat pockets
+  part(p,.048*s,1.36,.138,.048,.198,.024,coat).rotation.z=-s*.38
+  part(p,.125*s,.90,.12,.098,.118,.01,coat)
   for(let arm of [false,true]){
    let pivot=new T.Group()
-   pivot.position.set(s*(arm?.212:.092),arm?1.361:.838,0)
+   pivot.position.set(s*(arm?.215:.092),arm?1.361:.838,0)
    pivot.rotation.z=s*(arm?.089:.018)
-   part(pivot,0,0,0,1,1,1.03,arm?coat:0x202c37,arm?sleeve:trouser)
-   if(arm)part(pivot,0,-.627,.018,.079,.148,.091,skin,3)
-   else part(pivot,0,-.777,.051,.147,.119,.254,0x221f21,3)
+   part(pivot,0,0,0,1,1,1.03,arm?coat:0x1e293b,arm?sleeve:trouser)
+   if(arm){
+    part(pivot,0,-.627,.018,.076,.146,.088,skin,3)
+    if(s<0)part(pivot,0,-.53,.01,.072,.025,.072,0x334155,1) // wristwatch
+   }else{
+    part(pivot,0,-.777,.051,.148,.116,.26,0x1f242b,3)
+    part(pivot,0,-.825,.052,.152,.032,.265,0xf1f5f9) // sneaker sole
+   }
    p.add(pivot);p.limbs.push(pivot)
   }
  }

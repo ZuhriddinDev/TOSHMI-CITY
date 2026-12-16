@@ -60,6 +60,37 @@ function verifyPass(pass, salt, expectedBuf) {
   return actual.length === expectedBuf.length && crypto.timingSafeEqual(actual, expectedBuf);
 }
 
+const CAR_KEYS = [
+  'malibu', 'bmw_m8', 'lc300', 'byd_han', 'traverse', 'g63',
+  'escalade', 'spark', 'gentra', 'k5', 'e55', 'nexia2', 'porsche911',
+];
+
+function createRoomCars() {
+  // Deterministic pool of safe exterior coordinates (shuffled randomly per room)
+  const spots = [
+    [-16, 70, 1.57], [-25, 70, 1.57], [16, 70, -1.57], [26, 70, -1.57], [36, 70, -1.57],
+    [-38, 70, 1.57], [46, 70, -1.57], [-50, 72, 1.57], [56, -618, 0], [68, -618, 3.14],
+    [-110, 42, 0.87], [-145, 55, 0.87], [90, 82, -0.7], [-82, 85, 0.7], [115, 22, 0],
+    [15, 92, 1.57], [-22, 92, -1.57], [84, -40, 0.5],
+  ];
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [spots[i], spots[j]] = [spots[j], spots[i]];
+  }
+  return CAR_KEYS.map((key, i) => ({
+    id: 'car_' + (i + 1),
+    key,
+    x: spots[i][0],
+    z: spots[i][1],
+    yaw: spots[i][2],
+    speed: 0,
+    steer: 0,
+    locked: false,
+    owner: null,
+    seats: [null, null, null, null],
+  }));
+}
+
 function getOrCreateRoom(roomId, password) {
   if (rooms.has(roomId)) return { room: rooms.get(roomId), created: false };
   const cleanPass = String(password || '').trim().slice(0, 32);
@@ -68,6 +99,8 @@ function getOrCreateRoom(roomId, password) {
     passSalt: salt,
     passHash: cleanPass ? hashPass(cleanPass, salt) : null,
     players: new Map(),
+    cars: createRoomCars(),
+    football: { x: 0, y: .25, z: 0, vx: 0, vy: 0, vz: 0, scoreA: 0, scoreB: 0, lastGoal: 0 },
     notices: [
       { author: 'TDTU Talabalar kengashi', text: 'Xush kelibsiz! 401-xonada ochiq muhokama va 201-xonada kutubxona ishlamoqda.', time: '09:00' },
     ],
@@ -186,7 +219,7 @@ const server = http.createServer((req, res) => {
     const headers = {
       'Content-Type': contentType,
       'Content-Length': stat.size,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'Cache-Control': ext === '.html' ? 'no-cache' : ext === '.glb' ? 'public, max-age=86400' : 'public, max-age=3600',
     };
 
     res.writeHead(200, headers);
@@ -296,6 +329,8 @@ wss.on('connection', (ws, req) => {
         count: room.players.size,
         notices: room.notices,
         blackboard: room.blackboard,
+        cars: room.cars,
+        football: room.football,
       }));
       broadcast(roomId, { type: 'join', player: state, count: room.players.size }, id);
       return;
@@ -380,6 +415,78 @@ wss.on('connection', (ws, req) => {
       if (!body) return;
       room.blackboard = { title, body, author: `${client.state.name} (${client.state.faculty})`, time: tashkentClock() };
       broadcast(roomId, { type: 'blackboard', blackboard: room.blackboard });
+    } else if (msg.type === 'car_enter') {
+      const car = room.cars.find(c => c.id === String(msg.carId || ''));
+      if (!car) return;
+      if (car.locked && car.owner && car.owner !== id) {
+        ws.send(JSON.stringify({ type: 'car_denied', carId: car.id, reason: 'Mashina qulflangan 🔒' }));
+        return;
+      }
+      // Vacate any previous car seat
+      for (const other of room.cars) {
+        const idx = other.seats.indexOf(id);
+        if (idx >= 0) { other.seats[idx] = null; broadcast(roomId, { type: 'car_update', car: other }); }
+      }
+      const seatIdx = car.seats.indexOf(null);
+      if (seatIdx < 0) {
+        ws.send(JSON.stringify({ type: 'car_denied', carId: car.id, reason: 'Mashinada bo‘sh joy yo‘q (4/4)' }));
+        return;
+      }
+      car.seats[seatIdx] = id;
+      if (seatIdx === 0) car.owner = id;
+      broadcast(roomId, { type: 'car_update', car });
+    } else if (msg.type === 'car_exit') {
+      for (const car of room.cars) {
+        const idx = car.seats.indexOf(id);
+        if (idx >= 0) {
+          car.seats[idx] = null;
+          if (idx === 0) car.speed = 0;
+          broadcast(roomId, { type: 'car_update', car });
+        }
+      }
+    } else if (msg.type === 'car_lock') {
+      const car = room.cars.find(c => c.id === String(msg.carId || ''));
+      if (!car) return;
+      if (car.seats[0] === id || car.owner === id || !car.owner) {
+        car.owner = id;
+        car.locked = !car.locked;
+        broadcast(roomId, { type: 'car_update', car });
+      }
+    } else if (msg.type === 'car_drive') {
+      if (now - limits.state < 30) return;
+      limits.state = now;
+      const car = room.cars.find(c => c.id === String(msg.carId || ''));
+      if (!car || car.seats[0] !== id) return;
+      car.x = clampNum(Number(msg.x), -900, 1700, car.x);
+      car.z = clampNum(Number(msg.z), -1450, 900, car.z);
+      car.yaw = clampNum(Number(msg.yaw), -100, 100, car.yaw);
+      car.speed = clampNum(Number(msg.speed), -20, 60, 0);
+      car.steer = clampNum(Number(msg.steer), -1, 1, 0);
+      broadcast(roomId, { type: 'car_state', id: car.id, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed, steer: car.steer }, id);
+    } else if (msg.type === 'ball_kick') {
+      if (now - limits.emote < 60) return;
+      limits.emote = now;
+      const fb = room.football;
+      fb.x = clampNum(Number(msg.x), -60, 60, fb.x);
+      fb.y = clampNum(Number(msg.y), .2, 18, .25);
+      fb.z = clampNum(Number(msg.z), -60, 60, fb.z);
+      fb.vx = clampNum(Number(msg.vx), -32, 32, 0);
+      fb.vy = clampNum(Number(msg.vy), -20, 18, 0);
+      fb.vz = clampNum(Number(msg.vz), -32, 32, 0);
+      broadcast(roomId, { type: 'ball_state', football: fb }, id);
+    } else if (msg.type === 'ball_goal') {
+      const fb = room.football;
+      if (now - fb.lastGoal < 2500) return;
+      fb.lastGoal = now;
+      if (msg.team === 'A') fb.scoreA++;
+      else if (msg.team === 'B') fb.scoreB++;
+      fb.x = 0; fb.y = .3; fb.z = 0; fb.vx = 0; fb.vy = 0; fb.vz = 0;
+      broadcast(roomId, { type: 'ball_goal', team: msg.team === 'A' ? 'A' : 'B', scorer: client.state.name, football: fb });
+    } else if (msg.type === 'ball_reset') {
+      const fb = room.football;
+      fb.x = 0; fb.y = .3; fb.z = 0; fb.vx = 0; fb.vy = 0; fb.vz = 0;
+      fb.scoreA = 0; fb.scoreB = 0;
+      broadcast(roomId, { type: 'ball_state', football: fb });
     } else if (msg.type === 'voice_state') {
       client.state.voice = !!msg.on;
       broadcast(roomId, { type: 'voice_state', id, on: client.state.voice }, id);
@@ -400,6 +507,14 @@ wss.on('connection', (ws, req) => {
     if (leftIp <= 0) ipCounts.delete(ip); else ipCounts.set(ip, leftIp);
     if (roomId && rooms.has(roomId)) {
       const room = rooms.get(roomId);
+      for (const car of room.cars) {
+        const idx = car.seats.indexOf(id);
+        if (idx >= 0) {
+          car.seats[idx] = null;
+          if (idx === 0) car.speed = 0;
+          broadcast(roomId, { type: 'car_update', car });
+        }
+      }
       room.players.delete(id);
       if (room.players.size === 0) rooms.delete(roomId);
       else broadcast(roomId, { type: 'leave', id, count: room.players.size });

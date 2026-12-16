@@ -151,19 +151,20 @@ const drops=new T.InstancedMesh(shapes[2],new T.MeshBasicMaterial({color:0xc4e8e
 let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5),campusRoot=null,lastMap=-1
 const moveVel=new T.Vector3()
 let walkBob=0
-let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80}
+let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80,lang:"uz"}
 try{Object.assign(prefs,JSON.parse(localStorage.toshmi))}catch{}
 function apply(){
-weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;renderScale=1;renderMs=16.7
+weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;if(typeof lang!=='undefined')lang.value=prefs.lang||'uz';renderScale=1;renderMs=16.7
 sun.shadow.mapSize.setScalar(+quality.value>=1.5?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
 lawn.visible=quality.value!=='0.75'
 lawn.count=Math.floor(blades*(quality.value==='1.5'?1:.36))
 r.shadowMap.enabled=quality.value!=='0.75';r.shadowMap.needsUpdate=true
 if(typeof applyCitySettings==='function')applyCitySettings()
+if(typeof applyLanguage==='function')applyLanguage()
 resize()}
 apply()
 settings.onclick=()=>{apply();options.showModal()}
-done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value}
+done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz'}
 try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){
@@ -179,10 +180,10 @@ startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){
-active=false;liftMenu=false;if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();if(tabBoard.open)tabBoard.close();if(boardModal.open)boardModal.close();if(blackboardModal.open)blackboardModal.close();if(typeof emoteMenu!=='undefined')emoteMenu.hidden=true;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
-label.textContent='Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
+active=false;liftMenu=false;if(typeof stopCampusTour==='function')stopCampusTour();if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();if(tabBoard.open)tabBoard.close();if(boardModal.open)boardModal.close();if(blackboardModal.open)blackboardModal.close();if(typeof emoteMenu!=='undefined')emoteMenu.hidden=true;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
+label.textContent=typeof tStr==='function'?tStr('resume'):'Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)
+const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||(typeof tourState!=='undefined'&&tourState.active)
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen())pause()}
 onblur=()=>{if(active)pause()}
 onkeydown=e=>{if(options.open||guide.open||mpModal.open)return
@@ -194,7 +195,7 @@ if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!
 if(active)actions(e)
 keys[e.code]=true
 if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON')start();return}
-if(e.code==='Escape'){if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
+if(e.code==='Escape'){if(typeof tourState!=='undefined'&&tourState.active){stopCampusTour();return}if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
 if(e.code==='KeyM'&&!e.repeat&&!ride&&!liftMenu)toggleMap(!large)}
 onkeyup=e=>keys[e.code]=false
 onmousemove=e=>{if(active&&!anyModalOpen()&&(document.pointerLockElement||e.buttons)){yaw-=e.movementX*.00048*prefs.sense;pitch=T.MathUtils.clamp(pitch-e.movementY*.00048*prefs.sense,-1.38,1.38)}}
@@ -330,7 +331,7 @@ if(large&&indoor){
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
 if(active){
-if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
+if(typeof updateCampusTour==='function'&&updateCampusTour(dt)){}else if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
 const input=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0))
 const sprinting=!!(keys.ShiftLeft||keys.ShiftRight)&&input.lengthSq()>0
