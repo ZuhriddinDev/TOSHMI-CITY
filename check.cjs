@@ -9,10 +9,10 @@ const server=http.createServer((req,res)=>{
  if(req.url==='/api/online'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"online":0,"rooms":[{"name":"TDTU-Asosiy","count":0,"max":30,"locked":false}]}')}
  const cleanUrl=req.url.split('?')[0].replace(/^\/+/,'')
  const rel=/^(car|bus)\//.test(cleanUrl)?cleanUrl:path.basename(cleanUrl)
- if(!/^(?:(?:car|bus)\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png|ktx2)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
+ if(!/^(?:(?:car|bus)\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png|jpg|jpeg|ktx2)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
  const file=rel
- if(/\.(svg|ico|png|css)$/.test(file)){
-  res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':file.endsWith('.css')?'text/css; charset=utf-8':'image/png')
+ if(/\.(svg|ico|png|jpg|jpeg|css)$/.test(file)){
+  res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':file.endsWith('.css')?'text/css; charset=utf-8':/\.jpe?g$/.test(file)?'image/jpeg':'image/png')
   return fs.createReadStream(path.join(root,file)).pipe(res)
  }
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.glb')?'model/gltf-binary':'text/html; charset=utf-8')

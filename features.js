@@ -22,7 +22,7 @@ const I18N = {
   controlsSub: 'Все клавиши управления и возможности игры TOSHMI CITY',
   close: 'Закрыть', langLabel: 'Язык / Til / Language', qualityLabel: 'Качество графики',
   onlineSuffix: 'студентов онлайн', onlineShort: 'онлайн',
-  help: 'WASD · Ходьба　 E · Взаимодействие / Авто　 L · Замок　 P · Телефон　 T · Чат　 G · Эмоции　 N · Голос　 Tab · Студенты　 M · Карта　 F7 · Дрон',
+  help: 'WASD · Ходьба　 E · Взаимодействие / Авто　 K · Замок　 P · Телефон　 T · Чат　 G · Эмоции　 N · Голос　 Tab · Студенты　 M · Карта　 F7 · Дрон',
   achTitle: 'Достижения', goalMsg: '⚽ ГООЛ!',
  },
  en: {
@@ -436,20 +436,429 @@ function getUzPlateTexture() {
  return uzPlateTex;
 }
 
-function loadRealGLBForCar(car) {
+const glbCarCache = new Map();
+const glbCarPromises = new Map();
+const glbLoadQueue = [];
+let glbQueueBusy = false;
+
+function fixOutwardCarShell(mesh, rootInv) {
+ const src = mesh.geometry;
+ if (!src || !src.attributes.position) return;
+ const posAttr = src.attributes.position;
+ const uvAttr = src.attributes.uv;
+ const nVerts = posAttr.count;
+ const posArr = new Float32Array(nVerts * 3);
+ const matToRoot = new T.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld);
+ const invToMesh = matToRoot.clone().invert();
+ const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3();
+ const e1 = new T.Vector3(), e2 = new T.Vector3(), fn = new T.Vector3(), mid = new T.Vector3();
+
+ for (let i = 0; i < nVerts; i++) {
+  posArr[i * 3] = posAttr.getX(i);
+  posArr[i * 3 + 1] = posAttr.getY(i);
+  posArr[i * 3 + 2] = posAttr.getZ(i);
+ }
+ let idxArr;
+ if (src.index) {
+  idxArr = new Uint32Array(src.index.count);
+  for (let i = 0; i < src.index.count; i++) idxArr[i] = src.index.getX(i);
+ } else {
+  idxArr = new Uint32Array(nVerts);
+  for (let i = 0; i < nVerts; i++) idxArr[i] = i;
+ }
+ const det = matToRoot.determinant();
+ for (let t = 0; t + 2 < idxArr.length; t += 3) {
+  const ia = idxArr[t], ib = idxArr[t + 1], ic = idxArr[t + 2];
+  vA.set(posArr[ia * 3], posArr[ia * 3 + 1], posArr[ia * 3 + 2]).applyMatrix4(matToRoot);
+  vB.set(posArr[ib * 3], posArr[ib * 3 + 1], posArr[ib * 3 + 2]).applyMatrix4(matToRoot);
+  vC.set(posArr[ic * 3], posArr[ic * 3 + 1], posArr[ic * 3 + 2]).applyMatrix4(matToRoot);
+  e1.subVectors(vB, vA);
+  e2.subVectors(vC, vA);
+  fn.crossVectors(e1, e2);
+  mid.copy(vA).add(vB).add(vC).multiplyScalar(1 / 3);
+  const spineZ = Math.max(-1.55, Math.min(1.55, mid.z));
+  const outX = mid.x, outY = mid.y - 0.62, outZ = mid.z - spineZ;
+  if (fn.x * outX + fn.y * outY + fn.z * outZ < 0) {
+   idxArr[t + 1] = ic;
+   idxArr[t + 2] = ib;
+  }
+ }
+ if (det < 0) {
+  for (let t = 0; t + 2 < idxArr.length; t += 3) {
+   const tmp = idxArr[t + 1]; idxArr[t + 1] = idxArr[t + 2]; idxArr[t + 2] = tmp;
+  }
+ }
+ const geo = new T.BufferGeometry();
+ geo.setAttribute('position', new T.BufferAttribute(posArr, 3));
+ if (uvAttr) {
+  const uvArr = new Float32Array(nVerts * 2);
+  for (let i = 0; i < nVerts; i++) { uvArr[i * 2] = uvAttr.getX(i); uvArr[i * 2 + 1] = uvAttr.getY(i); }
+  geo.setAttribute('uv', new T.BufferAttribute(uvArr, 2));
+ }
+ geo.setIndex(new T.BufferAttribute(idxArr, 1));
+ geo.computeVertexNormals();
+ mesh.geometry = geo;
+}
+
+function splitMergedWheelMeshes(bodyGroup, rootInv) {
+ const candidates = [];
+ bodyGroup.updateMatrixWorld(true);
+ const box = new T.Box3();
+ bodyGroup.traverse(o => {
+  if (!o.isMesh || !o.geometry?.attributes?.position) return;
+  const matName = Array.isArray(o.material) ? o.material.map(m => m?.name || '').join(' ') : (o.material?.name || '');
+  box.setFromObject(o);
+  if (box.isEmpty()) return;
+  const spanX = box.max.x - box.min.x;
+  const spanZ = box.max.z - box.min.z;
+  const isWheelBounds = box.min.y < 0.20 && box.max.y < 0.74 && spanZ > 2.0 && spanX > 1.25;
+  const isWheelMat = /tire|tyre|wheel|brakedisk|^disk$|_430|_402/i.test(matName) && box.max.y < 0.85 && spanZ > 1.8;
+  if (isWheelBounds || isWheelMat) candidates.push(o);
+ });
+ if (!candidates.length) return null;
+
+ const quads = { FL: [], FR: [], RL: [], RR: [] };
+ const matToRoot = new T.Matrix4(), normMat = new T.Matrix3();
+ const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+ const n = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+ const uv = [new T.Vector2(), new T.Vector2(), new T.Vector2()];
+
+ for (const mesh of candidates) {
+  const geo = mesh.geometry;
+  const posA = geo.attributes.position, normA = geo.attributes.normal, uvA = geo.attributes.uv;
+  const idx = geo.index;
+  const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(posA.count / 3);
+  matToRoot.multiplyMatrices(rootInv, mesh.matrixWorld);
+  normMat.getNormalMatrix(matToRoot);
+
+  const buckets = {
+   FL: { p: [], n: [], u: [] },
+   FR: { p: [], n: [], u: [] },
+   RL: { p: [], n: [], u: [] },
+   RR: { p: [], n: [], u: [] },
+  };
+  for (let t = 0; t < triCount; t++) {
+   const i0 = idx ? idx.getX(t * 3) : t * 3;
+   const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+   const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+   const ids = [i0, i1, i2];
+   for (let k = 0; k < 3; k++) {
+    v[k].set(posA.getX(ids[k]), posA.getY(ids[k]), posA.getZ(ids[k])).applyMatrix4(matToRoot);
+    if (normA) n[k].set(normA.getX(ids[k]), normA.getY(ids[k]), normA.getZ(ids[k])).applyMatrix3(normMat).normalize();
+    if (uvA) uv[k].set(uvA.getX(ids[k]), uvA.getY(ids[k]));
+   }
+   const mx = (v[0].x + v[1].x + v[2].x) / 3;
+   const mz = (v[0].z + v[1].z + v[2].z) / 3;
+   const q = (mz >= 0 ? 'F' : 'R') + (mx >= 0 ? 'L' : 'R');
+   const b = buckets[q];
+   for (let k = 0; k < 3; k++) {
+    b.p.push(v[k].x, v[k].y, v[k].z);
+    if (normA) b.n.push(n[k].x, n[k].y, n[k].z);
+    if (uvA) b.u.push(uv[k].x, uv[k].y);
+   }
+  }
+  for (const q of ['FL', 'FR', 'RL', 'RR']) {
+   const b = buckets[q];
+   if (!b.p.length) continue;
+   const sg = new T.BufferGeometry();
+   sg.setAttribute('position', new T.Float32BufferAttribute(b.p, 3));
+   if (b.n.length) sg.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3));
+   else sg.computeVertexNormals();
+   if (b.u.length) sg.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2));
+   const sm = new T.Mesh(sg, mesh.material);
+   sm.receiveShadow = true;
+   quads[q].push(sm);
+  }
+  if (mesh.parent) mesh.parent.remove(mesh);
+ }
+ return quads;
+}
+
+function prepareGLBCarTemplate(rawScene, meta, key) {
+ const root = rawScene;
+ root.updateMatrixWorld(true);
+
+ // 1) Remove stray floating outlier meshes (e.g., kia_optima_k5 stray interior part at X=-2.18)
+ const stray = [];
+ const tmpBox = new T.Box3(), tmpSz = new T.Vector3(), tmpCt = new T.Vector3();
+ root.traverse(o => {
+  if (!o.isMesh) return;
+  tmpBox.setFromObject(o);
+  if (tmpBox.isEmpty()) return;
+  tmpBox.getSize(tmpSz); tmpBox.getCenter(tmpCt);
+  if (key === 'k5' && tmpCt.x < -1.0 && tmpSz.x < 0.7 && tmpSz.z < 0.7) stray.push(o);
+ });
+ for (const o of stray) if (o.parent) o.parent.remove(o);
+
+ // 2) Normalize orientation, length, centering & ground contact
+ root.updateMatrixWorld(true);
+ let box = new T.Box3().setFromObject(root);
+ const size = new T.Vector3(); box.getSize(size);
+ if (size.x > size.z * 1.08) {
+  root.rotation.y = Math.PI / 2;
+  root.updateMatrixWorld(true);
+  box = new T.Box3().setFromObject(root);
+  box.getSize(size);
+ }
+ const maxLen = Math.max(size.z, 0.01);
+ const scale = meta.len / maxLen;
+ root.scale.multiplyScalar(scale);
+ root.updateMatrixWorld(true);
+ box = new T.Box3().setFromObject(root);
+ const center = new T.Vector3(); box.getCenter(center);
+ root.position.x -= center.x;
+ root.position.z -= center.z;
+ root.position.y -= box.min.y;
+ root.updateMatrixWorld(true);
+
+ const finalBox = new T.Box3().setFromObject(root);
+ const finalSize = new T.Vector3(); finalBox.getSize(finalSize);
+ const rootInv = root.matrixWorld.clone().invert();
+
+ // 3) Clean AAA showroom PBR calibration + fix inverted outer shell normals on Escalade & BYD Han
+ const toHide = [];
+ root.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = false;
+  o.receiveShadow = true;
+  const mats = Array.isArray(o.material) ? o.material : [o.material];
+  const primaryName = (mats[0]?.name || '').toLowerCase();
+
+  // Fix Escalade z-fighting duplicate clear-plastic shell & inverted outer paint normals
+  if (key === 'escalade' && primaryName === 'eplastic_clear_004') {
+   toHide.push(o);
+   return;
+  }
+  if ((key === 'escalade' && primaryName === 'epaint_body_swb1') || (key === 'byd_han' && primaryName === 'byd_carp')) {
+   fixOutwardCarShell(o, rootInv);
+  } else if (o.geometry && !o.geometry.attributes.normal) {
+   o.geometry.computeVertexNormals();
+  }
+
+  const fixedMats = mats.map(m => {
+   if (!m || !m.isMeshStandardMaterial) return m;
+   const nm = (m.name || '').toLowerCase();
+   const isWheelPart = /wheel_/i.test(o.parent?.name || '');
+
+   if (/tire|tyre|rubber/.test(nm) && !/rim|disk|disc|brake|hub|caliper/.test(nm)) {
+    m.metalness = 0.04;
+    m.roughness = 0.88;
+    m.envMapIntensity = 0.14;
+    return m;
+   }
+   if (/glass|window|windscreen/.test(nm) && !/red|orange|amber|tail|signal/.test(nm)) {
+    m.metalness = 0.14;
+    m.roughness = 0.10;
+    m.envMapIntensity = 0.58;
+    if (m.transmission > 0) m.transmission = 0;
+    if (m.transparent) m.depthWrite = false;
+    return m;
+   }
+   if (/chrome|rim|alloy|exhaust|mirror|aluminium/.test(nm) || (isWheelPart && !/tire|tyre|rubber/.test(nm))) {
+    if (!m.map && m.color && m.color.r > 0.88 && m.color.g > 0.88 && m.color.b > 0.88) m.color.setHex(0xc8d2dc);
+    m.metalness = Math.min(Math.max(m.metalness ?? 0.55, 0.45), 0.72);
+    m.roughness = Math.max(m.roughness ?? 0.24, 0.22);
+    m.envMapIntensity = 0.52;
+    return m;
+   }
+   if (/interior|leather|cuero|carpet|seat|plastic|grille|grid|base|chassis|engine|tablero|black_gll/.test(nm)) {
+    m.metalness = Math.min(m.metalness ?? 0.12, 0.16);
+    m.roughness = Math.max(m.roughness ?? 0.55, 0.50);
+    m.envMapIntensity = 0.22;
+    return m;
+   }
+   // Smooth glossy showroom automotive clearcoat paint
+   if (m.transmission > 0) m.transmission = 0;
+   m.metalness = Math.min(m.metalness ?? 0.26, 0.34);
+   m.roughness = Math.max(m.roughness ?? 0.24, 0.20);
+   m.envMapIntensity = 0.44;
+   if (m.isMeshPhysicalMaterial) {
+    m.clearcoat = Math.min(m.clearcoat || 0.72, 0.82);
+    m.clearcoatRoughness = Math.max(m.clearcoatRoughness || 0.14, 0.12);
+   }
+   if ((key === 'escalade' && nm === 'epaint_body_swb1') || (key === 'byd_han' && nm === 'byd_carp')) {
+    m.side = T.FrontSide;
+   }
+   return m;
+  });
+  o.material = Array.isArray(o.material) ? fixedMats : fixedMats[0];
+ });
+ for (const o of toHide) if (o.parent) o.parent.remove(o);
+
+ // 4) Build wrapper with wrapper.children[0] = bodyGroup, wrapper.children[1..4] = wheel steer pivots
+ const wrapper = new T.Group();
+ const bodyGroup = new T.Group();
+ bodyGroup.name = 'CarBodyGroup';
+ bodyGroup.add(root);
+ wrapper.add(bodyGroup);
+ wrapper.updateMatrixWorld(true);
+
+ // Extract named Wheel_FL/FR/RL/RR nodes OR split merged 4-wheel meshes (BYD Han, Gentra, K5)
+ const namedGroups = { FL: null, FR: null, RL: null, RR: null };
+ root.traverse(o => {
+  const m = /^Wheel_(FL|FR|RL|RR)$/i.exec(o.name || '');
+  if (m) namedGroups[m[1].toUpperCase()] = o;
+ });
+ const hasNamed = Object.values(namedGroups).some(Boolean);
+ const wb = new T.Box3(), wc = new T.Vector3();
+
+ if (hasNamed) {
+  for (const q of ['FL', 'FR', 'RL', 'RR']) {
+   const node = namedGroups[q];
+   if (!node) continue;
+   wb.setFromObject(node);
+   if (wb.isEmpty()) continue;
+   wb.getCenter(wc);
+   const radius = Math.max(0.24, (wb.max.y - wb.min.y) * 0.5);
+   const steerGrp = new T.Group();
+   steerGrp.position.copy(wc);
+   steerGrp.userData = { isWheelPivot: true, front: q.startsWith('F'), radius };
+   const spinGrp = new T.Group();
+   steerGrp.add(spinGrp);
+   wrapper.add(steerGrp);
+   wrapper.updateMatrixWorld(true);
+   spinGrp.attach(node);
+  }
+ } else {
+  const quads = splitMergedWheelMeshes(bodyGroup, new T.Matrix4().copy(wrapper.matrixWorld).invert());
+  if (quads) {
+   for (const q of ['FL', 'FR', 'RL', 'RR']) {
+    const meshes = quads[q];
+    if (!meshes || !meshes.length) continue;
+    const holder = new T.Group();
+    for (const sm of meshes) holder.add(sm);
+    wb.setFromObject(holder);
+    if (wb.isEmpty()) continue;
+    wb.getCenter(wc);
+    const radius = Math.max(0.24, (wb.max.y - wb.min.y) * 0.5);
+    holder.position.set(-wc.x, -wc.y, -wc.z);
+    const steerGrp = new T.Group();
+    steerGrp.position.copy(wc);
+    steerGrp.userData = { isWheelPivot: true, front: q.startsWith('F'), radius };
+    const spinGrp = new T.Group();
+    spinGrp.add(holder);
+    steerGrp.add(spinGrp);
+    wrapper.add(steerGrp);
+   }
+  }
+ }
+
+ // 5) Recessed subtle headlight & brake-light glows (NO floating plates outside bumper!)
+ const halfL = finalSize.z / 2;
+ const halfW = Math.min(finalSize.x / 2, 1.08);
+ const headMat = new T.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: .82 });
+ const brakeMat = new T.MeshBasicMaterial({ color: 0xff2222, transparent: true, opacity: .88 });
+ for (const sx of [-halfW * 0.58, halfW * 0.58]) {
+  const hl = new T.Mesh(new T.SphereGeometry(.075, 8, 6), headMat);
+  hl.scale.set(1.5, .55, .35);
+  hl.position.set(sx, Math.min(0.76, finalSize.y * 0.44), halfL - 0.14);
+  hl.userData.isHeadLight = true;
+  hl.visible = false;
+  bodyGroup.add(hl);
+
+  const bl = new T.Mesh(new T.SphereGeometry(.075, 8, 6), brakeMat);
+  bl.scale.set(1.6, .55, .35);
+  bl.position.set(sx, Math.min(0.84, finalSize.y * 0.50), -halfL + 0.14);
+  bl.userData.isBrakeLight = true;
+  bl.visible = false;
+  bodyGroup.add(bl);
+ }
+
+ wrapper.userData.cabinHeight = finalBox.max.y;
+ return wrapper;
+}
+
+function instantiateGLBCarRig(preparedWrapper) {
+ const wrapper = preparedWrapper.clone(true);
+ const wheels = [];
+ const headLights = [];
+ const brakeLights = [];
+ for (const child of wrapper.children) {
+  if (child.userData?.isWheelPivot && child.children[0]) {
+   wheels.push({
+    steerGrp: child,
+    spinGrp: child.children[0],
+    front: !!child.userData.front,
+    radius: child.userData.radius || 0.34,
+   });
+  }
+ }
+ wrapper.children[0]?.traverse(o => {
+  if (o.userData?.isHeadLight) headLights.push(o);
+  if (o.userData?.isBrakeLight) brakeLights.push(o);
+ });
+ return { wrapper, wheels, cabinHeight: preparedWrapper.userData.cabinHeight || 1.44, headLights, brakeLights };
+}
+
+function mountCarRig(car, rig, isRealGLB) {
+ if (!car || !car.mesh) return;
+ if (car.bodyRig && car.bodyRig.parent) car.bodyRig.parent.remove(car.bodyRig);
+ car.mesh.add(rig.wrapper);
+ car.bodyRig = rig.wrapper;
+ car.wheels = rig.wheels || [];
+ car.cabinHeight = rig.cabinHeight || 1.44;
+ car.headLights = rig.headLights || [];
+ car.brakeLights = rig.brakeLights || [];
+ car.isRealGLB = !!isRealGLB;
+ if (car.proxy) car.proxy.visible = !rig.wrapper.visible;
+}
+
+function fetchGLBCarTemplate(key, meta) {
+ if (glbCarCache.has(key)) return Promise.resolve(glbCarCache.get(key));
+ if (glbCarPromises.has(key)) return glbCarPromises.get(key);
+ const p = new GLTFLoader().loadAsync('car/' + meta.file).then(gltf => {
+  const prepared = prepareGLBCarTemplate(gltf.scene, meta, key);
+  glbCarCache.set(key, prepared);
+  glbCarPromises.delete(key);
+  return prepared;
+ }).catch(err => {
+  glbCarPromises.delete(key);
+  throw err;
+ });
+ glbCarPromises.set(key, p);
+ return p;
+}
+
+function pumpGLBQueue() {
+ if (glbQueueBusy || !glbLoadQueue.length) return;
+ const next = glbLoadQueue.shift();
+ if (!next || !next.car || next.car.isRealGLB) { pumpGLBQueue(); return; }
+ const { car, meta } = next;
+ glbQueueBusy = true;
+ fetchGLBCarTemplate(car.glbKey, meta).then(prepared => {
+  mountCarRig(car, instantiateGLBCarRig(prepared), true);
+ }).catch(() => {
+  if (!car.bodyRig && typeof coachwork === 'function') {
+   mountCarRig(car, coachwork(meta, car.glbKey), false);
+  }
+ }).finally(() => {
+  glbQueueBusy = false;
+  if (glbLoadQueue.length) setTimeout(pumpGLBQueue, 24);
+ });
+}
+
+function loadRealGLBForCar(car, priority = false) {
  if (!car || car.glbLoaded) return;
  const meta = GLB_CAR_CATALOG[car.glbKey] || GLB_CAR_CATALOG.malibu;
  car.glbLoaded = true;
 
- const { wrapper, wheels, cabinHeight, headLights, brakeLights } = coachwork(meta,car.glbKey);
- // Keep contact shadow child (index 0), replace any previous car model
- while (car.mesh.children.length > 1) car.mesh.remove(car.mesh.children[1]);
- car.mesh.add(wrapper);
- car.bodyRig = wrapper;
- car.wheels = wheels;
- car.cabinHeight = cabinHeight || 1.44;
- car.headLights = headLights || [];
- car.brakeLights = brakeLights || [];
+ // Offline file:// cannot fetch external GLB files due to browser CORS — use procedural coachwork cleanly
+ if (location.protocol === 'file:') {
+  mountCarRig(car, coachwork(meta, car.glbKey), false);
+  return;
+ }
+
+ // Fast path if already cached in memory
+ if (glbCarCache.has(car.glbKey)) {
+  mountCarRig(car, instantiateGLBCarRig(glbCarCache.get(car.glbKey)), true);
+  return;
+ }
+
+ // Queue streaming (priority cars jump to front so entered/nearby cars appear immediately)
+ const job = { car, meta };
+ if (priority) glbLoadQueue.unshift(job);
+ else glbLoadQueue.push(job);
+ pumpGLBQueue();
 }
 
 function createGLBCarObject(item) {
@@ -562,8 +971,8 @@ function updateGLBCarsAndAudio(t, dt) {
  for (const c of cityVehicles) {
   if (!c.glbKey) continue;
   const dist2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
-  const lodRange=quality.value==='1.5'?76:quality.value==='1'?51:36
-  if (!c.glbLoaded && dist2 < (lodRange+10)**2) loadRealGLBForCar(c, dist2 < 28 * 28);
+  const lodRange=quality.value==='1.5'?95:quality.value==='1'?72:52
+  if (!c.glbLoaded && dist2 < (lodRange+18)**2) loadRealGLBForCar(c, dist2 < 32 * 32);
   if(c.bodyRig)c.bodyRig.visible=c===cityState.vehicle||dist2<lodRange**2
   cityPlus.vehicleLOD(c,dist2)
 
@@ -587,7 +996,7 @@ function updateGLBCarsAndAudio(t, dt) {
   if (c.wheels && c.wheels.length) {
    for (const w of c.wheels) {
     w.spinGrp.rotation.x += spd*dt/w.radius;
-    if (w.front) w.steerGrp.rotation.y = T.MathUtils.damp(w.steerGrp.rotation.y,T.MathUtils.clamp(st,-1,1)*Math.PI/6,10,dt);
+    if (w.front) w.steerGrp.rotation.y = T.MathUtils.damp(w.steerGrp.rotation.y,T.MathUtils.clamp(st,-1,1)*0.36,10,dt);
    }
   }
   if (c.bodyRig) {

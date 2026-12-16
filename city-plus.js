@@ -367,7 +367,7 @@ const cityPlus=(()=>{
    if(!v){cam.fov=prefs.fov;cam.updateProjectionMatrix()}
    lastCar=v;openedAt=clock.elapsedTime
   }
-  if(v&&!v.spec.twoWheel){
+  if(v&&!v.spec.twoWheel&&!v.isRealGLB){
    if(!v.door?.parent){
     v.door=new T.Group();v.mesh.add(v.door)
     v.door.position.set(.92,.68,.95)
@@ -377,7 +377,7 @@ const cityPlus=(()=>{
    const u=(clock.elapsedTime-openedAt)/.94
    v.door.visible=u<1&&Math.abs(cityState.speed)<.4
    v.door.rotation.y=-1.14*Math.sin(Math.PI*Math.min(1,u))
-  }
+  }else if(v?.door){v.door.visible=false}
   if(v||(!v&&third&&!cityState.drone&&!ride&&!cityState.busRide)){
    if(!v&&car.shoulder)cam.translateX(.59)
    const start=new T.Vector3(pos.x,v?1.38:pos.y,pos.z),dir=cam.position.clone().sub(start)

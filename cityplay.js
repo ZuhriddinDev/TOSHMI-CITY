@@ -1120,7 +1120,7 @@ function cityPlayInteract(transportOnly=false) {
   if (bus&&!(transportOnly&&parked())) {
    cityState.busRide = bus;
    seated = false;
-   showToast(bus.label + ' ga chiqdingiz (tushish: E)');
+   showToast(bus.label + ' ga chiqdingiz (tushish: F yoki E)');
    return true;
   }
  }
@@ -1296,9 +1296,9 @@ function updateCityPlay(t, dt, light) {
   if (d.signMesh) d.signMesh.visible = near;
  }
 
- // Populate long streets with instances of the streamed vehicle models.
+ // Populate long streets with instances of the streamed vehicle models (skip ultra-heavy 336k-tri Traverse for 60 FPS traffic).
  if(trafficCars.length<8){
-  const source=cityVehicles.find(v=>v.bodyRig&&!v.usedInTraffic)
+  const source=cityVehicles.find(v=>v.bodyRig&&!v.usedInTraffic&&v.glbKey!=='traverse')
   if(source){
    source.usedInTraffic=true
    const i=trafficCars.length,pts=D.roads.filter(([p,w])=>w>=7&&p.length>3)
