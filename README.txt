@@ -1,16 +1,19 @@
 TOSHMI CITY
-ZIP faylni alohida papkaga oching. index.html faylini Edge yoki Chrome brauzerida ishga tushiring.
+Node.js bilan npm ci va npm start buyruqlarini bajaring. Edge yoki Chrome brauzerida http://localhost:3000 manzilini oching. GLB avtobus va bekatlar uchun HTTP server kerak.
 
 WASD — yurish, Shift — yugurish, Space — sakrash
 Sichqoncha — atrofga qarash. Kursor qulflanmasa chap tugmani bosib harakatlantiring.
 C — o‘tirish yoki turish, V — kamera
-E — o‘rindiq, lift yoki kirish eshigi. Lift oldida E ni bosing va 1 dan 6 gacha qavatni tanlang.
+E — o‘rindiq, lift yoki kirish eshigi. Lift oldida E ni bosing va 1 dan 8 gacha qavatni tanlang.
+F — transportga kirish va tushish. Mashinada V tashqi kamerani markazlaydi.
+N — multiplayerda 18 metr ichida gapirish uchun bosib turing. Mikrofon uchun HTTPS yoki localhost kerak.
+F8 — video formatini tanlash va yozishni tugatish. Video ovozsiz saqlanadi.
 M — xarita. Manzilni qidiring va yo‘lni ko‘rsatish tugmasini bosing.
 F5 — surat, Esc — pauza
 Grafika sekinlashsa Sozlamalar menyusida Low yoki Medium tanlang.
 
 1-korpus va xiyobon
-Olti qavatli bino, ochiq ichki hovli, xiyobon, favvora va darvoza foydalanuvchining suratlari hamda tavsifi asosida qurilgan. O‘yin birligi bir metr. Tashqi o‘lcham 72 × 58 m, ichki hovli 48 × 28 m. Favvora kirishdan ham, darvozadan ham 32 m masofada. Bular loyihaviy o‘lchamlar. Xonalar va qavat rejalari taxminiy.
+Sakkiz qavatli bino, ochiq ichki hovli, xiyobon, favvora va darvoza foydalanuvchining suratlari hamda tavsifi asosida qurilgan. O‘yin birligi bir metr. Tashqi o‘lcham 72 × 58 m, ichki hovli 48 × 28 m. Favvora kirishdan ham, darvozadan ham 32 m masofada. Bular loyihaviy o‘lchamlar. Xonalar va qavat rejalari taxminiy.
 Gerb manbasi https://en.wikipedia.org/wiki/File:Tashkent_Medical_Academy_logo.png
 Universitet bayrog‘i uchun oq mato ustiga gerb tushirilgan badiiy variant ishlatildi.
 Three.js litsenziyasi THREE-LICENSE.txt faylida.

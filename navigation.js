@@ -2,6 +2,7 @@ let level=0,third=false,seated=false,jump=0,vy=0,doorUntil=0,zoom=1,panX=0,panZ=
 const nearLift=()=>Math.hypot(pos.x-5,pos.z+1.45)<2.1
 function blocked(x,z,f=level){
 if(typeof cityPlayBlocked==='function'&&cityState.interior)return cityPlayBlocked(x,z)
+if(!f&&transit.hit(x,z,.4))return true
 if(f===3&&Math.abs(x+15)<2.92&&Math.abs(z+18.9*depth)<.77)return true
 if(f&&(Math.abs(x)>35.5||z>-.48||z< -19.32*depth))return true
 if(cityBlocked(x,z)||inBuilding(x,z)||Math.hypot(x-fx,z-fz)<4.32)return true
@@ -20,9 +21,9 @@ let old=pos.x
 if(!blocked(old+v.x,pos.z))pos.x+=v.x
 if(!blocked(pos.x,pos.z+v.z))pos.z+=v.z
 let stair=pos.z>-10*depth&&pos.z< -6*depth
-if(stair&&level===5&&old<=24&&pos.x>24)pos.x=24
+if(stair&&level===7&&old<=24&&pos.x>24)pos.x=24
 if(stair&&level===0&&old>=32&&pos.x<32)pos.x=32
-if(stair&&old<=24&&pos.x>24&&level<5)stairBase=level
+if(stair&&old<=24&&pos.x>24&&level<7)stairBase=level
 if(stair&&old>=32&&pos.x<32&&level>0)stairBase=level-1
 let ground=heights[level]
 if(!level&&pos.z>0&&pos.z<5.76&&Math.abs(pos.x)>1.71&&Math.abs(pos.x)<6.17){
@@ -49,13 +50,11 @@ if(typeof cityPlayKey==='function'&&cityPlayKey(e))return
 if(e.repeat||ride)return
 if(liftMenu){
 let to=Number(e.key)-1
-if(to>=0&&to<6){seated=false;stairBase=null;jump=vy=0;liftMenu=false;ride={to,elapsed:0,duration:.6+Math.abs(to-level)*.45};pos.x=5;pos.z=-1.5;yaw=0;pitch=0}
+if(to>=0&&to<8){seated=false;stairBase=null;jump=vy=0;liftMenu=false;ride={to,elapsed:0,duration:.6+Math.abs(to-level)*.45};pos.x=5;pos.z=-1.5;yaw=0;pitch=0}
 if(e.code==='KeyE')liftMenu=false;return}
 if(e.code==='KeyV'){
  if(typeof cityState!=='undefined'&&cityState.vehicle){
-  cityState.carCockpit=!cityState.carCockpit
-  cityState.carCamYaw=0;cityState.carCamPitch=cityState.carCockpit?.04:.22
-  if(typeof showToast==='function')showToast(cityState.carCockpit?'Salon ichidan qarash (sichqoncha bilan atrofga qarang)':'Tashqi kamera (sichqoncha bilan 360° aylantiring)')
+  cityState.carCamYaw=0;cityState.carCamPitch=.22
  }else third=!third
 }
 if(e.code==='KeyC')seated=!seated
@@ -127,5 +126,5 @@ function navigationUI(){
 if(large){hint.hidden=true;return}
 if(destination&&clock.elapsedTime-lastRoute>1.5&&(keys.KeyW||keys.KeyD||keys.KeyS||keys.KeyA))route()
 const cityMsg=typeof cityPlayHint==='function'?cityPlayHint():''
-let msg=cityMsg?cityMsg:!level&&Math.hypot(pos.x+4.5,pos.z-18)<4?['— Keyingi dars qayerda?','— Anatomiya xonasida.','— Birga boramizmi?'][Math.floor(clock.elapsedTime/3)%3]:ride?'Lift · '+(ride.to+1)+'-qavat':liftMenu?'Lift · 1 – 6 tugmalari bilan qavatni tanlang · E yopish':nearLift()?'E · Lift':seats.some(([x,z])=>Math.abs(pos.x-x)<2&&Math.abs(pos.z-z)<2.4)?'E · O‘rindiq':destination?destination[2]+' · '+(way.length?way.length-1+' m':'Yo‘l topilmadi')+((destination[3]||0)!==level?' · Liftga boring':''):''
+let msg=cityMsg?cityMsg:!level&&Math.hypot(pos.x+4.5,pos.z-18)<4?['— Keyingi dars qayerda?','— Anatomiya xonasida.','— Birga boramizmi?'][Math.floor(clock.elapsedTime/3)%3]:ride?'Lift · '+(ride.to+1)+'-qavat':liftMenu?'Lift · 1 – 8 tugmalari bilan qavatni tanlang · E yopish':nearLift()?'E · Lift':seats.some(([x,z])=>Math.abs(pos.x-x)<2&&Math.abs(pos.z-z)<2.4)?'E · O‘rindiq':destination?destination[2]+' · '+(way.length?way.length-1+' m':'Yo‘l topilmadi')+((destination[3]||0)!==level?' · Liftga boring':''):''
 hint.textContent=msg;hint.hidden=!msg}

@@ -1,0 +1,75 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const port=38763,server=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:String(port)}})
+;(async()=>{
+ const browser=await chromium.launch({channel:'msedge',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
+ const errors=[]
+ async function open(){
+  const p=await browser.newPage({viewport:{width:850,height:510}})
+  p.setDefaultTimeout(60000)
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+  p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/webgl/i.test(m.text())){errors.push(m.text());console.error(m.text().slice(0,190))}})
+  await p.goto('http://localhost:'+port)
+  await p.waitForSelector('body[data-ready=yes]')
+  await p.click('#play')
+  return p
+ }
+ try{
+ const a=await open()
+ await a.evaluate(()=>{pos.set(5,1.72,-1.45);keys={}})
+ await a.keyboard.press('e')
+ await a.keyboard.press('8')
+ await a.waitForFunction(()=>level===7&&!ride)
+ assert.ok(await a.evaluate(()=>Math.abs(pos.y-25.52)<.01&&layer.options.length===9))
+ await a.keyboard.press('e')
+ await a.keyboard.press('1')
+ await a.waitForFunction(()=>level===0&&!ride)
+ console.log('Lift 1 → 8 → 1 OK')
+ await a.waitForFunction(()=>cityBuses[0].mesh.userData.ready&&transit.stops.every(s=>s.stop.children.length>=3))
+ console.log('bus',await a.evaluate(()=>[cityBuses[0].s,transit.stops.map(s=>s.s),transit.students.length]))
+ await a.evaluate(()=>{const b=cityBuses[0];b.next=0;b.s=transit.stops[0].s-.01;b.speed=1;b.until=0;transit.update(b,.05)})
+ await a.waitForFunction(()=>cityBuses[0].until>performance.now())
+ const stop=await a.evaluate(()=>[cityBuses[0].s,cityBuses[0].until])
+ await a.waitForTimeout(6100)
+ assert.equal(await a.evaluate(()=>cityBuses[0].s),stop[0])
+ await a.waitForFunction(s=>cityBuses[0].s>s,stop[0])
+ console.log('bus dwell',7000+await a.evaluate(until=>performance.now()-until,stop[1]))
+ const shot=await a.evaluate(()=>{
+  const b=cityBuses[0],o=b.mesh
+  pos.copy(o.position);pos.x+=10;pos.y=1.72
+  cam.position.copy(o.localToWorld(new T.Vector3(-10,3.1,10)))
+  cam.lookAt(o.position.clone().setY(1.45))
+  o.visible=true;r.render(scene,cam);pauseGame()
+  return r.domElement.toDataURL('image/jpeg',.95)
+ })
+ require('fs').writeFileSync('bus-preview.jpg',Buffer.from(shot.split(',')[1],'base64'))
+ await a.click('.cityPanel[open] button')
+ for(const i of [0,1]){
+  await a.keyboard.press('F8');await a.locator('.cityPanel[open] button').nth(i).click()
+  await a.waitForTimeout(1600)
+  const got=a.waitForEvent('download');await a.keyboard.press('F8')
+  const d=await got,buf=require('fs').readFileSync(await d.path())
+  const dims=await a.evaluate(src=>new Promise((resolve,reject)=>{
+   const v=document.createElement('video')
+   v.onloadedmetadata=()=>resolve([v.videoWidth,v.videoHeight]);v.onerror=()=>reject(Error('bad file'));v.src=src
+  }),'data:video/'+(d.suggestedFilename().endsWith('mp4')?'mp4':'webm')+';base64,'+buf.toString('base64'))
+  console.log(d.suggestedFilename(),dims,buf.length);assert.deepEqual(dims,i?[1080,1920]:[1920,1080])
+ }
+ await a.evaluate(()=>{pos.set(fx,1.72,fz+5.5);mpConnect({name:'Ali',room:'Test13'})})
+ await a.waitForFunction(()=>mpState.connected)
+ const b=await open()
+ await b.evaluate(()=>mpConnect({name:'Lola',room:'Test13'}))
+ await b.waitForFunction(()=>mpState.connected&&mpState.players.size===1)
+ await a.bringToFront()
+ await a.evaluate(()=>{if(!active)resumeBtn.click()})
+ await a.keyboard.down('n')
+ await a.waitForFunction(()=>mpState.voiceOn)
+ await b.waitForFunction(()=>[...radioPTT.peers.values()].some(v=>v.pc.connectionState==='connected'&&v.gain?.gain.value>0))
+ await b.waitForFunction(async()=>{for(const v of radioPTT.peers.values())for(const s of (await v.pc.getStats()).values())if(s.type==='inbound-rtp'&&s.totalAudioEnergy>0)return true})
+ await a.keyboard.up('n')
+ assert.ok(await a.evaluate(()=>!mpState.voiceOn&&!mpState.localStream))
+ await b.evaluate(()=>mpDisconnect(true))
+ await a.waitForFunction(()=>!radioPTT.peers.size)
+ console.log('RTC audio energy, release, cleanup OK')
+ assert.deepEqual(errors,[])
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.kill())

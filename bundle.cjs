@@ -1,5 +1,11 @@
 const esbuild=require('esbuild')
-esbuild.buildSync({
+esbuild.build({
+ // Three r162 compares BC4 with the unrelated BPTC enum.
+ plugins:[{name:'bc4',setup(build){
+  build.onLoad({filter:/three\.module\.js$/},({path})=>({
+   contents:require('fs').readFileSync(path,'utf8').replace('RGBA_BPTC_Format ) return extension.COMPRESSED_RED_RGTC1_EXT','RED_RGTC1_Format ) return extension.COMPRESSED_RED_RGTC1_EXT')
+  }))
+ }}],
  stdin:{contents:`import * as T from 'three';
  import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
  window.THREE=T;window.GLTFLoader=GLTFLoader;`,resolveDir:process.cwd()},

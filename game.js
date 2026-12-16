@@ -40,9 +40,9 @@ put(0,-.25,3,180,.4,205,0x629539)
 // Academic block
 
 for(let s of [-1,1]){
-walls.push([19*s,0,17,.2]);wall(36*s,-10,.4,20,22)
-put(33.72*s,11,.33,2.38,20.85,.25,0x423f40)
-for(let j=0;j<5;j++){
+walls.push([19*s,0,17,.2]);wall(36*s,-10,.4,20,28.6)
+put(33.72*s,14.3,.33,2.38,27.45,.25,0x423f40)
+for(let j=0;j<7;j++){
 let y=5.8+j*3.3
 
 put(19*s,y-1.1,.32,25.5,.15,.7,white)
@@ -50,16 +50,16 @@ for(let i=0;i<20;i++){
 let x=s*(7.15+i*1.24)
 put(x,y+.44,.3,1.24,.07,.12,white);put(x+.59,y,.3,.08,2,.16,white)
 }}
-put(s*3,11,.3,2.8,21.8,.55,blue)
-for(let j=0;j<16;j++)put(s*3,.55+j*1.35,.6,2.8,.045,.1,ink)
-for(let i=0;i<3;i++)put(s*(4.9+i*.32),11,.38,.14,21.7,.7,white)
+put(s*3,14.3,.3,2.8,28.4,.55,blue)
+for(let j=0;j<21;j++)put(s*3,.55+j*1.35,.6,2.8,.045,.1,ink)
+for(let i=0;i<3;i++)put(s*(4.9+i*.32),14.3,.38,.14,28.3,.7,white)
 put(s*5.7,2,2,.35,4,.35,ink)
 }
-put(0,21.6,0,73,.45,1.4,white)
-put(0,22.57,0,18.25,1.92,1.13,white)
-put(0,22.57,.62,17.96,1.64,.16,0x073580)
-put(0,12.84,.41,2.95,17.88,.65,white)
-sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,22.57,.716,17.4,1.35)
+put(0,28.2,0,73,.45,1.4,white)
+put(0,29.17,0,18.25,1.92,1.13,white)
+put(0,29.17,.62,17.96,1.64,.16,0x073580)
+put(0,16.14,.41,2.95,24.48,.65,white)
+sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,29.17,.716,17.4,1.35)
 function cross(x,y,z,size){put(x,y,z,size,size,.2,blue);put(x,y,z+.13,.18*size,.68*size,.08,white);put(x,y,z+.14,.68*size,.18*size,.08,white)}
 put(0,4.23,1.55,14,1.24,3.6,0x24292e)
 for(let side of [-1,1]){
@@ -101,8 +101,8 @@ float n=noise(p)*.51+noise(p*2.1)*.26+noise(p*4.3)*.13+noise(p*8.)*.07+noise(p*1
 gl_FragColor=vec4(mix(col,vec3(1.),smoothstep(.47,.77,n)*smoothstep(.01,.21,h)*.92),1.);}`
 // Entrance and window detail
 for(let s of [-1,1]){
-for(let i=0;i<5;i++)put(s*(1.62+i*.69),11,.63,.032,21.8,.06,0x9ebacc)
-for(let i=0;i<27;i++)put(s*(6.6+i*.94),20.6,.13,.055,1.26,.11,0xbbbbb7)
+for(let i=0;i<5;i++)put(s*(1.62+i*.69),14.3,.63,.032,28.4,.06,0x9ebacc)
+for(let i=0;i<27;i++)put(s*(6.6+i*.94),27.2,.13,.055,1.26,.11,0xbbbbb7)
 put(s*2.06,1.8,.32,.12,3.6,.4,white)
 for(let j=0;j<3;j++)put(s*(1+j*1.8),3.56,2,.78,.05,.18,0xfff9bf)
 for(let z of [-3,-17])for(let x of [5,26]){
@@ -179,14 +179,12 @@ if(options.open||guide.open||mpModal.open||!campusRoot)return
 startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
-function pause(){
-active=false;liftMenu=false;if(typeof stopCampusTour==='function')stopCampusTour();if(typeof cityState!=='undefined')cityState.drone=false;if(mobile.open)mobile.close();if(tabBoard.open)tabBoard.close();if(boardModal.open)boardModal.close();if(blackboardModal.open)blackboardModal.close();if(typeof emoteMenu!=='undefined')emoteMenu.hidden=true;keys={};menu.hidden=false;hud.hidden=true;document.exitPointerLock()
-label.textContent=typeof tStr==='function'?tStr('resume'):'Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
+function pause(){pauseGame()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||(typeof tourState!=='undefined'&&tourState.active)
+const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen())pause()}
 onblur=()=>{if(active)pause()}
-onkeydown=e=>{if(options.open||guide.open||mpModal.open)return
+onkeydown=e=>{if(pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
 if(tabBoard.open){if(e.code==='Tab'||e.code==='Escape'){e.preventDefault();toggleTabBoard(false)}return}
 if(boardModal.open){if(e.code==='Escape'){e.preventDefault();boardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
 if(blackboardModal.open){if(e.code==='Escape'){e.preventDefault();blackboardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
@@ -195,7 +193,7 @@ if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!
 if(active)actions(e)
 keys[e.code]=true
 if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON')start();return}
-if(e.code==='Escape'){if(typeof tourState!=='undefined'&&tourState.active){stopCampusTour();return}if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
+if(e.code==='Escape'){if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
 if(e.code==='KeyM'&&!e.repeat&&!ride&&!liftMenu)toggleMap(!large)}
 onkeyup=e=>keys[e.code]=false
 onmousemove=e=>{if(active&&!anyModalOpen()&&(document.pointerLockElement||e.buttons)){
@@ -339,8 +337,9 @@ if(large&&indoor){
 }}
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
+if(pausePanel.open){requestAnimationFrame(frame);return}
 if(active){
-if(typeof updateCampusTour==='function'&&updateCampusTour(dt)){}else if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
+if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
 const input=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0))
 const sprinting=!!(keys.ShiftLeft||keys.ShiftRight)&&input.lengthSq()>0
@@ -384,7 +383,7 @@ for(let i=0;i<400;i++){
 let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
 dummy.position.set(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.025+.019*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
-drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();cabin.draw(t)}else cityPlus.menu(t);requestAnimationFrame(frame)}
+drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();r.render(scene,cam);captureFrame()}else cityPlus.menu(t);requestAnimationFrame(frame)}
 // Existing gameplay primitives provide a playable campus without any model request.
 function localCampus(){
  const root=new T.Group()
@@ -400,11 +399,11 @@ function localCampus(){
    }
   }
   for(let i=0;i<3;i++)boxes.push([s*3.94,.047*(3-i),1.8+i*.54,4.46,.094*(3-i),3.6+i*1.08,0xcac6b7,0])
-  boxes.push([s*30,10.25,-34,12,20.5,28,white,0])
+  boxes.push([s*30,13.55,-34,12,27.1,28,white,0])
   boxes.push([s*19,2,0,34,4,.08,0x376584,0])
-  for(let j=0;j<5;j++)boxes.push([s*19,5.8+3.3*j,0,25.1,2.3,.08,0x417595,0])
+  for(let j=0;j<7;j++)boxes.push([s*19,5.8+3.3*j,0,25.1,2.3,.08,0x417595,0])
  }
- boxes.push([0,10.25,-53,72,20.5,10,white,0])
+ boxes.push([0,13.55,-53,72,27.1,10,white,0])
  for(const k of [0,1]){
   const items=k?batches[k].filter(a=>a[6]!==0x664022):boxes
   const mesh=new T.InstancedMesh(shapes[k],new T.MeshLambertMaterial(),items.length)
@@ -434,8 +433,9 @@ function plazaDetails(){
  const panes=[]
  for(const s of [-1,1]){
   // Recessed ribbon windows and deep sills on the two wings.
-  for(let j=0;j<5;j++){
+  for(let j=0;j<7;j++){
    const y=5.8+j*3.3
+   if(j>=5)panes.push([19*s,y,.413,25.12,2.04,.042,0x427da2])
    block(19*s,y+1.08,.42,25.26,.15,.46,0xe5e6e1)
    block(19*s,y-.99,.44,25.25,.09,.42,0xabb8bf)
    for(let i=0;i<20;i++){
@@ -446,13 +446,13 @@ function plazaDetails(){
    }
   }
   // Continuous central curtain wall and light stone surrounds.
-  block(s*4.85,12.66,.525,.58,16.9,.31,0xf5f3ed)
-  block(s*1.5,12.66,.56,.14,16.9,.27,0xf4f5f2)
-  for(let j=0;j<12;j++){
+  block(s*4.85,15.96,.525,.58,23.5,.31,0xf5f3ed)
+  block(s*1.5,15.96,.56,.14,23.5,.27,0xf4f5f2)
+  for(let j=0;j<17;j++){
    const y=5.53+j*1.344
    for(let i=0;i<3;i++)panes.push([s*(2.06+.94*i),y,.685,.921,1.321,.032,[0x125589,0x155483,0x165d95,0x0f5187][(j+3*i)%4]])
   }
-  for(let j=0;j<6;j++){
+  for(let j=0;j<8;j++){
    const y=j?heights[j]+1.72:1.98
    for(let i=0;i<39;i++){
     const z=-.85-i*1.45

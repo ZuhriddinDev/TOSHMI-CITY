@@ -335,7 +335,7 @@ wss.on('connection', (ws, req) => {
         vx: 0,
         vz: 0,
         yaw: clampNum(Number(msg.yaw), -100, 100, 0),
-        level: Math.max(0, Math.min(5, Math.floor(Number(msg.level) || 0))),
+        level: Math.max(0, Math.min(7, Math.floor(Number(msg.level) || 0))),
         place: cleanText(msg.place, 32, 'Favvora'),
         moving: false,
         sprint: false,
@@ -381,7 +381,7 @@ wss.on('connection', (ws, req) => {
       s.vx = clampNum(Number(msg.vx), -60, 60, 0);
       s.vz = clampNum(Number(msg.vz), -60, 60, 0);
       s.yaw = clampNum(Number(msg.yaw), -100, 100, s.yaw);
-      if (Number.isInteger(msg.level)) s.level = Math.max(0, Math.min(5, msg.level));
+      if (Number.isInteger(msg.level)) s.level = Math.max(0, Math.min(7, msg.level));
       if (typeof msg.place === 'string') s.place = cleanText(msg.place, 32, s.place);
       if (Number.isFinite(msg.ping)) s.ping = clampNum(msg.ping, 0, 999, s.ping);
       s.moving = !!msg.moving;
@@ -556,8 +556,8 @@ wss.on('connection', (ws, req) => {
         if (d2 <= 22 * 22) peer.ws.send(raw);
       }
     } else if (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
-      if (now - limits.rtc < 20) return;
-      limits.rtc = now;
+      if(now-limits.rtc>=1000){limits.rtc=now;limits.count=0}
+      if(++limits.count>120)return;
       const target = room.players.get(String(msg.to || ''));
       if (!target || target.ws.readyState !== 1) return;
       const payload = { type: msg.type, from: id };

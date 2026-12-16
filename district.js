@@ -75,11 +75,21 @@ function initDistrict(){
  const city=new T.Group();city.rotation.y=D.angle;scene.add(city,sun.target)
  const ground=new T.Mesh(new T.PlaneGeometry(D.width,D.height),new T.MeshStandardMaterial({map:cityTexture(paintDistrict(false)),alphaTest:.5,roughness:.91}))
  ground.rotation.x=-Math.PI/2;ground.position.set(D.left+D.width/2,-.012,D.top+D.height/2)
+ const gc=cityCanvas(1024),grit=gc.canvas,pixels=gc.createImageData(1024,1024)
+ for(let i=0;i<pixels.data.length;i+=4){
+  const v=180+Math.random()*74
+  pixels.data.set([v,v,v,255],i)
+ }
+ gc.putImageData(pixels,0,0)
+ const grain=new T.CanvasTexture(grit)
+ grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(D.width/9,D.height/9)
+ grain.anisotropy=r.capabilities.getMaxAnisotropy()
+ Object.assign(ground.material,{bumpMap:grain,bumpScale:.014,roughnessMap:grain})
  urbanGround=ground;ground.receiveShadow=true;city.add(ground)
  buildStreets(city)
 }
 function cityTexture(canvas){
- const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8
+ const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=r.capabilities.getMaxAnisotropy()
  t.wrapS=t.wrapT=T.RepeatWrapping;return t
 }
 function paintDistrict(plan){
@@ -97,7 +107,7 @@ function paintDistrict(plan){
   const major=b>=7,ring=n.includes('halqa')
   if(pass===2&&!major)continue
   outline(c,p);c.lineWidth=pass===2?(plan?.45:.33):b+(pass?0:major?(plan?3.4:5):(plan?1.5:1.6))
-  c.strokeStyle=pass===2?(plan?'#ffffffcc':'#edead7'):pass===0?(plan?(ring?'#d97d42':major?'#d8bc6c':'#d3cec4'):'#c6beaa'):plan?(ring?'#ffa666':major&&!n.includes('2-ko')?'#ffea8a':b<3?'#ebe7df':'#ffffff'):b<3?'#cfc9b9':'#494d51'
+  c.strokeStyle=pass===2?(plan?'#ffffffcc':'#edead7'):pass===0?(plan?(ring?'#d97d42':major?'#d8bc6c':'#d3cec4'):'#c6beaa'):plan?(ring?'#ffa666':major&&!n.includes('2-ko')?'#ffea8a':b<3?'#ebe7df':'#ffffff'):b<3?'#cfc9b9':'#373c42'
   if(pass===2)c.setLineDash([4.5,5.5])
   c.stroke()
  }
@@ -112,6 +122,7 @@ function paintDistrict(plan){
     c.fillStyle='#22282f40'
     for(const offset of [-.72,.72])c.fillRect(2,s*b*.25+offset,len-4,.35)
    }
+   if(b>=8){c.fillStyle='#f4f3eb';for(const side of [-1,1])c.fillRect(4,side*.18-.07,len-8,.14)}
    c.fillStyle='#30353b55';c.strokeStyle='#343b42';c.lineWidth=.14
    for(let j=9;j<len-5;j+=27){
     c.fillRect(j-2.3,-1.4,4.2,1.9)
@@ -429,6 +440,29 @@ function buildStreets(city){
   const q=p.map(([a,t,b])=>[a,t+h,b])
   for(let i=0;i<4;i++){let j=(i+1)%4;face(b,p[j],p[i],q[i],color,q[j])}
   face(b,q[3],q[2],q[1],color,q[0])
+ }
+ // Use the same local batches as the buildings for kerbs, joints and lane paint.
+ for(const [p,width] of D.roads){
+  if(width<6)continue
+  for(let i=1;i<p.length;i++){
+   const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z,len=Math.hypot(dx,dz)
+   if(len<7)continue
+   const angle=Math.atan2(dz,dx)
+   function strip(t,offset,w,h,d,color,y){
+    const X=x+(dx*t-dz*offset)/len,Z=z+(dz*t+dx*offset)/len
+    if(Math.abs(offset)>width/2&&!clearStreet(X,Z,-2.49))return
+    box(X,y,Z,w,h,d,color,angle)
+   }
+   for(let t=4;t<len-3;t+=3){
+    for(const s of [-1,1]){
+     strip(t,s*(width/2+.12),2.99,.155,.23,0xadaca6,.058)
+     strip(t,s*(width/2+1.26),2.98,.13,2,0xc4c1b8,.05)
+     strip(t,s*(width/2-.34),3,.012,.14,0xf4f4ed,.002)
+     if(width>=8)strip(t,s*.17,3,.012,.125,0xfaf8eb,.003)
+    }
+    if(width<8&&t%6===4)strip(t,0,3,.012,.18,0xfafaf6,.003)
+   }
+  }
  }
  for(const [p,f,id,name,type] of D.buildings){
   if(id===172132910)continue // model the mapped grandstand as stepped seating

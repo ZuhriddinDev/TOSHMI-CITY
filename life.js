@@ -34,21 +34,21 @@ function getAAAFaceTexture(gender='male'){
  g.fillStyle=glow;g.fillRect(0,0,1024,512)
  // Warm healthy cheek blush
  for(const sx of [-1,1]){
-  const chk=g.createRadialGradient(512+sx*78,318,4,512+sx*78,318,fem?48:36)
+  const chk=g.createRadialGradient(512+sx*78,318,4,512+sx*78,318,fem?52:42)
   chk.addColorStop(0,fem?'rgba(235,120,126,0.34)':'rgba(218,132,120,0.18)')
   chk.addColorStop(1,'rgba(235,120,126,0)')
   g.fillStyle=chk;g.beginPath();g.arc(512+sx*78,318,fem?48:36,0,Math.PI*2);g.fill()
  }
  // Expressive AAA eyes positioned cleanly BELOW the hairline (ey = 276 on 512px height!)
  for(const sx of [-1,1]){
-  const ex=512+sx*52,ey=276
+  const ex=512+sx*57,ey=274
   // Subtle upper orbital shadow
   g.fillStyle='rgba(148,104,84,0.22)';g.beginPath();g.ellipse(ex,ey-6,28,16,0,0,Math.PI*2);g.fill()
   // Crisp white sclera
-  g.fillStyle='#fcfdff';g.beginPath();g.ellipse(ex,ey,24,fem?15:12.5,0,0,Math.PI*2);g.fill()
+  g.fillStyle='#fcfdff';g.beginPath();g.ellipse(ex,ey,27,fem?16:14,0,0,Math.PI*2);g.fill()
   // Deep gradient iris
   const ir=g.createRadialGradient(ex,ey-2,2,ex,ey,fem?12.5:11)
-  ir.addColorStop(0,fem?'#5b3822':'#452b1b');ir.addColorStop(0.7,'#2c1a10');ir.addColorStop(1,'#140c08')
+  ir.addColorStop(0,fem?'#638385':'#906040');ir.addColorStop(0.7,'#2c1a10');ir.addColorStop(1,'#140c08')
   g.fillStyle=ir;g.beginPath();g.arc(ex,ey,fem?12.5:11,0,Math.PI*2);g.fill()
   // Pupil + dual catchlights
   g.fillStyle='#0c0908';g.beginPath();g.arc(ex,ey,fem?6.2:5.5,0,Math.PI*2);g.fill()
@@ -130,7 +130,17 @@ function getAAACoatTexture(){
 }
 function txAniso(t){if(t)t.anisotropy=4}
 function getAAAHeadGeo(){
- if(!_aaaHeadGeo)_aaaHeadGeo=new T.SphereGeometry(.134,26,20,-Math.PI/2,Math.PI*2)
+ if(!_aaaHeadGeo){
+ const geo=new T.SphereGeometry(.134,48,36,-Math.PI/2)
+ const p=geo.attributes.position
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+  const jaw=Math.max(0,-y/.134)
+  const nose=z>0?.018*Math.exp(-((x/.017)**2+((y+.033)/.023)**2)):0
+  p.setXYZ(i,x*(1-.19*jaw),y,z+ nose+.019*jaw*jaw)
+ }
+ geo.computeVertexNormals();_aaaHeadGeo=geo
+}
  return _aaaHeadGeo
 }
 
@@ -251,7 +261,7 @@ if(yukaManager){
   v.position.set(startPt[0]+(i%2?.6:-.6),0,startPt[1])
   v.maxSpeed=1.35+(i%3)*.22
   v.maxForce=4.5
-  v.boundingRadius=.65
+  v.boundingRadius=.51
   const follow=new YUKA.FollowPathBehavior(path,1.6)
   const sep=new YUKA.SeparationBehavior();sep.weight=1.4
   v.steering.add(follow);v.steering.add(sep)
@@ -374,6 +384,10 @@ if(yukaManager){
  p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(t*5+i)*(j===0||j===3?.45:-.45))}})
 }
 cityPlus.citizens(t,dt,people)
+for(const {vehicle,index} of yukaAgents){
+ const p=people[index].position
+ vehicle.position.set(p.x,0,p.z)
+}
 dummy.rotation.set(-Math.PI/2,0,0)
 people.forEach((p,i)=>{
  dummy.position.set(p.position.x,.042,p.position.z)

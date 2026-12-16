@@ -19,7 +19,6 @@ const cityState = {
  carCamYaw: 0,
  carCamPitch: .22,
  carCamIdle: 0,
- carCockpit: false,
 };
 
 function getTashkentTime() {
@@ -111,16 +110,17 @@ function setupAAAUI() {
    title: 'O‘zaro ta’sir va Binolar',
    items: [
     ['E', 'Eshik, lift, o‘rindiq, do‘kon, E’lonlar taxtasi va 401-doska'],
-    ['1 – 6', 'Lift menyusida kerakli qavatni tanlash'],
+    ['F8', 'Video yozish / to‘xtatish'],
+    ['1 – 8', 'Lift menyusida kerakli qavatni tanlash'],
    ],
   },
   {
-   title: 'Transport (13 ta 3D GLB Mashina, Avtobus, Velosiped)',
+   title: 'Transport (13 ta 3D Mashina, Avtobus, Velosiped)',
    items: [
     ['E', 'Avtomobilga chiqish/tushish (1 moshinda 4 kishigacha!)'],
     ['F','Transportga kirish / tushish'],['L','Faralar'],['Q / E','Burilish chiroqlari'],['X','Avariya chiroqlari'],['R','Dvigatel'],['J','Radio'],['B','Kamar'],['U / [ ]','Transmissiya / uzatma'],['Z','Yelka kamerasi'],['K', 'Avtomobilni qulflash / ochish (🔒 / 🔓)'],
     ['Sichqoncha', 'Mashina ichida / atrofida 360° qarash'],
-    ['V', 'Mashina kamerasi: Tashqi 360° / Salon ichidan qarash'],
+    ['V', 'Mashina kamerasi: Tashqi kamerani markazlash'],
     ['W / S', 'Gaz berish / Tormoz va orqaga yurish'],
     ['A / D', 'Rulni chapga va o‘ngga burish (ballonlar buriladi)'],
     ['Space', 'Qo‘l tormozi (keskin to‘xtash)'],
@@ -133,10 +133,10 @@ function setupAAAUI() {
     ['P', 'O‘yin ichidagi smartfonni ochish / yopish'],
     ['T', 'Tezkor Chat (Onlayn yozishish + 💬 ...)'],
     ['G', 'Emotsiya menyusi (👋 👏 👍 📚 ☕ 📸)'],
-    ['N', 'Ovozli aloqa — Mikrofon (15 m WebRTC)'],
+    ['N', 'Gapirish uchun bosib turing · 18 m'],
     ['Tab', 'Onlayn talabalar jadvali (GPS + Chaqirish)'],
     ['M', 'Katta xarita va GPS navigatorni ochish / yopish'],
-    ['Esc', 'Pauza / Asosiy menyu'],
+    ['Esc', 'Pauza menyusini ochish'],
    ],
   },
  ];
@@ -439,20 +439,7 @@ function buildTrafficAndCrosswalks() {
  });
 }
 
-function buildTrafficVehicles() {
- // Zero blocky 4-corner sedans! Keep only the 3 City Buses along major roads; all cars are real 3D .glb models.
- const roadLoops = D.roads.filter(([p, w]) => w >= 7 && p.length >= 4);
- const longRoads = [...roadLoops].sort((a, b) => b[0].length - a[0].length).slice(0, 3);
- longRoads.forEach(([pts], i) => {
-  const worldPts = pts.map(([x, z]) => fromCity(x, z));
-  const mesh = buildVehicleMesh('Bus');
-  scene.add(mesh);
-  cityBuses.push({
-   mesh, pts: worldPts, seg: Math.floor(worldPts.length / 2) % (worldPts.length - 1),
-   t: .2 * i, dir: 1, speed: 6.5, label: 'Avtobus № ' + (100 + i * 11) + ' · TDTU',
-  });
- });
-}
+function buildTrafficVehicles(){transit.init()}
 
 function spawnParkedVehicles() {
  if (typeof spawnRandomGLBCars === 'function') spawnRandomGLBCars(null);
@@ -952,11 +939,9 @@ function renderPhoneApp(app) {
   root.innerHTML = head('🎓 TDTU Jadval') + `
    <div class="p2p-row" style="margin-bottom:6px">
     <button id="pUniBell">🔔 Qo‘ng‘iroq</button>
-    <button class="primary" id="pUniTour">🎥 3D Ekskursiya</button>
    </div>
    <p class="muted">Toshkent davlat tibbiyot universiteti · 1-korpus</p>${list}`;
   document.getElementById('pUniBell').onclick = () => { if (typeof playSchoolBell === 'function') playSchoolBell(); showToast('🔔 TDTU dars qo‘ng‘irog‘i chalindi!'); };
-  document.getElementById('pUniTour').onclick = () => { closePhone(); if (typeof startCampusTour === 'function') startCampusTour(); };
   for (const b of root.querySelectorAll('button[data-room]')) {
    b.onclick = () => {
     const target = zones.find(z => z[2].startsWith(b.dataset.room));
@@ -1105,7 +1090,8 @@ function cityPlayInteract(transportOnly=false) {
  if (cityState.busRide) {
   const b = cityState.busRide;
   cityState.busRide = null;
-  pos.set(b.mesh.position.x + 2.8, 1.72, b.mesh.position.z);
+  const a=b.mesh.rotation.y
+  pos.set(b.mesh.position.x-3.5*Math.cos(a),1.72,b.mesh.position.z+3.5*Math.sin(a))
   showToast('Avtobusdan tushdingiz');
   return true;
  }
@@ -1158,11 +1144,10 @@ function cityPlayInteract(transportOnly=false) {
    cityState.carCamYaw = 0;
    cityState.carCamPitch = .22;
    cityState.carCamIdle = 0;
-   cityState.carCockpit = false;
    seated = false;
    if (v.glbKey && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(v, true);
    if (typeof unlockAch === 'function') unlockAch('driver');
-   showToast(v.spec.label + ' boshqaruvidasiz (Sichqoncha: 360° qarash · V: salon · K: qulflash · F: tushish)');
+   showToast(v.spec.label + ' boshqaruvidasiz (Sichqoncha: 360° qarash · V: kamera · K: qulflash · F: tushish)');
    return true;
   }
  }
@@ -1211,7 +1196,7 @@ function cityPlayKey(e) {
  }
  if (e.code === 'KeyN' && !e.repeat && !ride && !liftMenu) {
   e.preventDefault();
-  if (typeof toggleVoiceChat === 'function') toggleVoiceChat();
+  radioPTT.press();
   return true;
  }
  if (e.code === 'KeyK' && !e.repeat && !ride && !liftMenu) {
@@ -1278,6 +1263,9 @@ function moveAlongRoad(item, dt, stopAtRed) {
  const lane = 2.1;
  item.mesh.position.set(nx - Math.cos(heading) * lane, 0, nz + Math.sin(heading) * lane);
  item.mesh.rotation.y = heading;
+ for(const pivot of item.mesh.children[0].children.slice(1)){
+  if(pivot.children[0])pivot.children[0].rotation.x+=spd*dt/pivot.position.y
+ }
 }
 
 function updateCityPlay(t, dt, light) {
@@ -1323,13 +1311,13 @@ function updateCityPlay(t, dt, light) {
  }
  // 3. Move traffic & buses (with distance culling)
  for (const c of trafficCars) {
-  moveAlongRoad(c, dt, true);
+  if(!transit.hit(c.mesh.position.x,c.mesh.position.z,3))moveAlongRoad(c, dt, true);
   const near = (c.mesh.position.x - cx) ** 2 + (c.mesh.position.z - cz) ** 2 < cullD2;
   c.mesh.visible = near;
   if (near && c.mesh.userData?.headlights) for (const hl of c.mesh.userData.headlights) hl.visible = nightOn;
  }
  for (const b of cityBuses) {
-  moveAlongRoad(b, dt, true);
+  transit.update(b,dt);
   const near = b === cityState.busRide || (b.mesh.position.x - cx) ** 2 + (b.mesh.position.z - cz) ** 2 < cullD2;
   b.mesh.visible = near;
   if (near && b.mesh.userData?.headlights) for (const hl of b.mesh.userData.headlights) hl.visible = nightOn;
@@ -1403,26 +1391,17 @@ function updateCityPlay(t, dt, light) {
   pos.set(v.x, v.spec.twoWheel ? 1.65 : 1.55, v.z);
   cityState.carCamIdle += dt;
   // Gentle auto-recenter only while driving forward after 3s of no mouse movement (never fights active mouse look!)
-  if (isDriver && !cityState.carCockpit && cityState.carCamIdle > 3.0 && cityState.speed > 2.5) {
+  if (isDriver && cityState.carCamIdle > 3.0 && cityState.speed > 2.5) {
    cityState.carCamYaw = T.MathUtils.damp(cityState.carCamYaw, 0, 2.2, dt);
    cityState.carCamPitch = T.MathUtils.damp(cityState.carCamPitch, .22, 2.0, dt);
   }
-  if (cityState.carCockpit && !v.spec.twoWheel) {
-   // 1st-person inside-cabin free mouse look (driver & all 3 passengers)
-   const seatOffsets = [[-.38, 1.32, .15], [.38, 1.32, .15], [-.38, 1.32, -.68], [.38, 1.32, -.68]];
-   const [ox, oy, oz] = seatOffsets[Math.max(0, Math.min(3, cityState.seatIndex))] || seatOffsets[0];
-   const sinY = Math.sin(v.yaw), cosY = Math.cos(v.yaw);
-   cam.position.set(v.x + ox * cosY + oz * sinY, oy, v.z - ox * sinY + oz * cosY);
-   const lookYaw = v.yaw + Math.PI + cityState.carCamYaw;
-   const lookPitch = T.MathUtils.clamp(-cityState.carCamPitch, -.55, .65);
-   cam.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
-  } else {
+  {
    // 3rd-person 360° free-orbit mouse camera around vehicle!
    const orbitYaw = v.yaw + cityState.carCamYaw;
    const dist = v.spec.twoWheel ? 3.8 : 6.8;
    const horiz = dist * Math.cos(cityState.carCamPitch);
    const height = Math.max(.9, (v.spec.twoWheel ? 1.35 : 1.45) + dist * Math.sin(cityState.carCamPitch));
-   cam.position.set(v.x - Math.sin(orbitYaw) * horiz, height, v.z - Math.cos(orbitYaw) * horiz);
+   cam.position.lerp(new T.Vector3(v.x - Math.sin(orbitYaw)*horiz,height,v.z - Math.cos(orbitYaw)*horiz),cam.position.distanceTo(v.mesh.position)>13?1:1-Math.exp(-12*dt));
    cam.lookAt(v.x, v.spec.twoWheel ? 1.25 : 1.32, v.z);
   }
   if (vHud) {

@@ -1,5 +1,5 @@
 // TOSHMI CITY — 13 Real GLB Cars (4-Seat + Lock + Wheels + Engine Audio),
-// Shifokor Stadium Multiplayer Football, 3D Campus Tour, 3-Lang i18n, Footsteps & Achievements
+// Shifokor Stadium Multiplayer Football, 3-Lang i18n, Footsteps & Achievements
 
 // ============================================================================
 // 1. 3-LANGUAGE i18n (O'ZBEK / РУССКИЙ / ENGLISH)
@@ -8,7 +8,7 @@ const I18N = {
  uz: {
   brandSub: 'TDTU · TALABALAR KAMPUSI',
   start: 'Boshlash', resume: 'Davom etish', multiplayer: 'Multiplayer',
-  tourBtn: '3D Kampus Ekskursiyasi', settings: 'Sozlamalar', controls: 'Boshqaruv',
+  settings: 'Sozlamalar', controls: 'Boshqaruv',
   controlsSub: 'TOSHMI CITY o‘yinidagi barcha boshqaruv tugmalari va imkoniyatlar',
   close: 'Yopish', langLabel: 'Til / Язык / Language', qualityLabel: 'Grafika sifati',
   onlineSuffix: 'talaba onlayn', onlineShort: 'onlayn',
@@ -18,7 +18,7 @@ const I18N = {
  ru: {
   brandSub: 'ТГМУ · СТУДЕНЧЕСКИЙ КАМПУС',
   start: 'Начать', resume: 'Продолжить', multiplayer: 'Мультиплеер',
-  tourBtn: '3D Экскурсия по кампусу', settings: 'Настройки', controls: 'Управление',
+  settings: 'Настройки', controls: 'Управление',
   controlsSub: 'Все клавиши управления и возможности игры TOSHMI CITY',
   close: 'Закрыть', langLabel: 'Язык / Til / Language', qualityLabel: 'Качество графики',
   onlineSuffix: 'студентов онлайн', onlineShort: 'онлайн',
@@ -28,7 +28,7 @@ const I18N = {
  en: {
   brandSub: 'TSMU · STUDENT CAMPUS',
   start: 'Start', resume: 'Resume', multiplayer: 'Multiplayer',
-  tourBtn: '3D Campus Tour', settings: 'Settings', controls: 'Controls',
+  settings: 'Settings', controls: 'Controls',
   controlsSub: 'Complete list of all TOSHMI CITY controls and features',
   close: 'Close', langLabel: 'Language / Til / Язык', qualityLabel: 'Graphics Quality',
   onlineSuffix: 'students online', onlineShort: 'online',
@@ -60,13 +60,12 @@ function applyLanguage() {
 // 2. ACHIEVEMENTS (TALABA YUTUQLARI)
 // ============================================================================
 const ACH_LIST = [
- { id: 'floors6', icon: '🏢', uz: '6-qavat tadqiqotchisi', ru: 'Исследователь 6 этажей', en: '6-Floor Explorer', desc: '1-korpusning barcha 6 qavatiga chiqing' },
+ { id: 'floors8', icon: '🏢', uz: '8-qavat tadqiqotchisi', ru: 'Исследователь 8 этажей', en: '8-Floor Explorer', desc: '1-korpusning barcha 8 qavatiga chiqing' },
  { id: 'dronePhoto', icon: '🚁', uz: 'Dron fotografi', ru: 'Дрон-фотограф', en: 'Drone Photographer', desc: 'F7 Dron kamerasida suratga oling' },
  { id: 'ttj3', icon: '🏠', uz: '3-sonli TTJ mehmoni', ru: 'Гость общежития №3', en: 'Dorm #3 Visitor', desc: '3-sonli talabalar turar joyiga boring' },
  { id: 'goal', icon: '⚽', uz: 'Stadion goleadori', ru: 'Бомбардир стадиона', en: 'Stadium Scorer', desc: 'Shifokor stadionida gol uring' },
  { id: 'driver', icon: '🚗', uz: 'Haydovchi talaba', ru: 'Студент-водитель', en: 'Campus Driver', desc: '3D avtomobilni haydab ko‘ring' },
  { id: 'board401', icon: '📝', uz: '401-doska muallifi', ru: 'Автор доски 401', en: 'Room 401 Author', desc: '401-xona jonli doskasiga yozing' },
- { id: 'tour', icon: '🎥', uz: 'Kampus ekskursiyasi', ru: 'Участник экскурсии', en: 'Campus Tour Guide', desc: '3D Kampus Ekskursiyasini tomosha qiling' },
  { id: 'online', icon: '🌐', uz: 'Onlayn talaba', ru: 'Онлайн студент', en: 'Online Student', desc: 'Multiplayer xonasiga qo‘shiling' },
 ];
 
@@ -89,9 +88,9 @@ function unlockAch(id) {
 }
 
 function trackAchievements() {
- if (typeof level === 'number' && level >= 0 && level <= 5) {
+ if (typeof level === 'number' && level >= 0 && level <= 7) {
   achState.floors[level] = 1;
-  if (Object.keys(achState.floors).length >= 6) unlockAch('floors6');
+  if (Object.keys(achState.floors).length >= 8) unlockAch('floors8');
  }
  if (typeof pos !== 'undefined' && Math.hypot(pos.x - 61, pos.z + 625) < 40) unlockAch('ttj3');
 }
@@ -226,89 +225,6 @@ function updateEngineAudio(car, speed, handbrake) {
   engFilter.frequency.setTargetAtTime(190 + rpm * 650 + (handbrake && spd > 4 ? 900 : 0), now, .05);
   engGain.gain.setTargetAtTime((.025 + rpm * .045) * v, now, .05);
  }
-}
-
-// ============================================================================
-// 4. AUTOMATIC 3D CAMPUS TOUR (ABITURIYENTLAR UCHUN)
-// ============================================================================
-const TOUR_STOPS = [
- { pos: [0, 5.2, 74], look: [0, 3.6, 56], level: 0, uz: ['Asosiy darvoza', 'Toshkent davlat tibbiyot universitetiga kirish darvozasi va Shifokorlar ko‘chasi.'], ru: ['Главные ворота', 'Центральный вход в Ташкентский государственный медицинский университет.'], en: ['Main Gate', 'Main entrance gate to Tashkent State Medical University on Shifokorlar Street.'] },
- { pos: [-7, 4.5, 42], look: [0, 2.2, 26], level: 0, uz: ['Xiyobon va Favvora', 'Ko‘kalamzor xiyobon, o‘rindiqlar va markaziy favvora — talabalarning sevimli dam olish maskani.'], ru: ['Аллея и Фонтан', 'Зелёная аллея со скамейками и центральным фонтаном — любимое место студентов.'], en: ['Alley & Fountain', 'Landscaped promenade, benches and central fountain — students’ favorite gathering spot.'] },
- { pos: [-14, 11, 24], look: [0, 10, 0], level: 0, uz: ['1-korpus bosh binosi', '6 qavatli zamonaviy o‘quv binosi, ochiq ichki hovli va universitet bayroqlari.'], ru: ['Главный 1-й корпус', '6-этажный учебный корпус с открытым внутренним двором и флагами университета.'], en: ['Academic Block 1', '6-story main academic building with open courtyard and university flags.'] },
- { pos: [0, 2.6, -3], look: [0, 1.8, -14], level: 0, uz: ['Foye va Qabulxona', '1-qavat foyesi, Qabulxona, jonli E’lonlar taxtasi va barcha 6 qavatga chiqadigan lift.'], ru: ['Фойе и Приёмная', 'Фойе 1-го этажа, приёмная, живая доска объявлений и лифт на все 6 этажей.'], en: ['Lobby & Reception', 'Ground floor lobby, Reception desk, live Notice Board and elevator to all 6 floors.'] },
- { pos: [11, 2.4, -7], look: [15, 1.8, -18], level: 0, uz: ['102 · Anatomiya kafedrasi', 'Tibbiyot talabalari uchun asosiy amaliy mashg‘ulotlar va anatomiya auditoriyasi.'], ru: ['102 · Кафедра анатомии', 'Аудитория практических занятий по анатомии для студентов-медиков.'], en: ['Room 102 · Anatomy', 'Core anatomy department lecture and practical study hall for medical students.'] },
- { pos: [-11, 5.8, -7], look: [-15, 5.2, -18], level: 1, uz: ['201 · Kutubxona (2-qavat)', 'Darsliklar, ilmiy adabiyotlar va tinch mutolaa zali.'], ru: ['201 · Библиотека (2 этаж)', 'Учебная литература, научные издания и тихий читальный зал.'], en: ['Room 201 · Library (2F)', 'Medical textbooks, journals and quiet reading hall.'] },
- { pos: [-11, 12.6, -7.5], look: [-15, 12.1, -19], level: 3, uz: ['401 · Ma’ruza zali (4-qavat)', 'Katta ma’ruza zali va barcha onlayn talabalar uchun jonli 3D doska.'], ru: ['401 · Лекционный зал (4 этаж)', 'Большой лекционный зал с живой 3D-доской для всех студентов онлайн.'], en: ['Room 401 · Lecture Hall (4F)', 'Main lecture auditorium featuring a live shared 3D blackboard.'] },
- { pos: [61, 6.5, -608], look: [61, 8.5, -636], level: 0, uz: ['3-sonli talabalar turar joyi', 'Universitet talabalari uchun 9 qavatli qulay yotoqxona (ichiga E bilan kirish mumkin).'], ru: ['Общежитие №3', '9-этажное студенческое общежитие (можно зайти внутрь клавишей E).'], en: ['Student Dormitory #3', '9-story student residence hall (enterable with the E key).'] },
- { pos: [-120, 14, 15], look: [-176, 1.5, 23], level: 0, uz: ['Shifokor stadioni', 'Yugurish yo‘lagi, tribunalar va kursdoshlar bilan jonli Multiplayer futbol maydoni!'], ru: ['Стадион «Шифокор»', 'Беговые дорожки, трибуны и поле для живого мультиплеер-футбола!'], en: ['Shifokor Stadium', 'Running track, grandstand, and live Multiplayer football pitch!'] },
-];
-
-const tourState = { active: false, idx: 0, timer: 0, paused: false, camPos: null, camLook: null };
-
-function renderTourCard() {
- const card = document.getElementById('tourCard');
- if (!card) return;
- if (!tourState.active) { card.hidden = true; return; }
- const s = TOUR_STOPS[tourState.idx];
- const code = (typeof prefs !== 'undefined' && s[prefs.lang]) ? prefs.lang : 'uz';
- const [title, desc] = s[code];
- card.hidden = false;
- card.innerHTML = `<div class="tour-tag">3D EKSKURSIYA · ${tourState.idx + 1} / ${TOUR_STOPS.length}</div><h3>${title}</h3><p>${desc}</p><div class="tour-acts"><button id="tPrev" class="ghost">◀</button><button id="tNext">Keyingi ▶</button><button id="tPause" class="ghost">${tourState.paused ? '▶ Davom' : '⏸ Pauza'}</button><button id="tEnd" class="ghost">Tugatish · Esc</button></div>`;
- document.getElementById('tPrev').onclick = () => { tourState.idx = (tourState.idx - 1 + TOUR_STOPS.length) % TOUR_STOPS.length; tourState.timer = 0; renderTourCard(); };
- document.getElementById('tNext').onclick = () => { tourState.idx = (tourState.idx + 1) % TOUR_STOPS.length; tourState.timer = 0; renderTourCard(); };
- document.getElementById('tPause').onclick = () => { tourState.paused = !tourState.paused; renderTourCard(); };
- document.getElementById('tEnd').onclick = () => stopCampusTour();
-}
-
-function startCampusTour() {
- if (!campusRoot) return;
- if (!active && typeof start === 'function') start();
- if (document.pointerLockElement) document.exitPointerLock?.();
- tourState.active = true;
- tourState.idx = 0;
- tourState.timer = 0;
- tourState.paused = false;
- tourState.camPos = new T.Vector3(...TOUR_STOPS[0].pos);
- tourState.camLook = new T.Vector3(...TOUR_STOPS[0].look);
- // Compute exact world coords for Shifokor Stadium stop
- const [sx, sz] = fromCity(-130.5, -120);
- const [cx, cz] = fromCity(-95, -75);
- TOUR_STOPS[8].pos = [cx, 18, cz];
- TOUR_STOPS[8].look = [sx, 1.5, sz];
- unlockAch('tour');
- renderTourCard();
-}
-
-function stopCampusTour() {
- if (!tourState.active) return;
- tourState.active = false;
- renderTourCard();
- level = 0;
- pos.set(fx, 1.72, fz + 5.5);
- yaw = 0; pitch = .15;
-}
-
-function updateCampusTour(dt) {
- if (!tourState.active) return false;
- const s = TOUR_STOPS[tourState.idx];
- level = s.level;
- const targetPos = new T.Vector3(...s.pos);
- const targetLook = new T.Vector3(...s.look);
- const k = Math.min(1, dt * 2.4);
- tourState.camPos.lerp(targetPos, k);
- tourState.camLook.lerp(targetLook, k);
- cam.position.copy(tourState.camPos);
- cam.lookAt(tourState.camLook);
- if (!tourState.paused) {
-  tourState.timer += dt;
-  if (tourState.timer > 6.5) {
-   tourState.timer = 0;
-   tourState.idx++;
-   if (tourState.idx >= TOUR_STOPS.length) { stopCampusTour(); showToast('3D Kampus Ekskursiyasi yakunlandi!'); return true; }
-   renderTourCard();
-  }
- }
- return true;
 }
 
 // ============================================================================
@@ -466,8 +382,6 @@ const GLB_CAR_CATALOG = {
  porsche911: { file: 'porsche_911_gt3_rs.glb', label: 'Porsche 911 GT3 RS', len: 4.57, maxSpeed: 40, engine: 'sport', price: 45000, color: 0xd8322c },
 };
 
-const glbCarCache = new Map();
-const glbCarLoading = new Set();
 
 let carShadowTex = null;
 function makeCarContactShadow(len = 4.9) {
@@ -512,7 +426,7 @@ function getUzPlateTexture() {
  g.font = '900 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
  g.fillText('01', 28, 34);
  g.font = '900 32px Arial';
- g.fillText('T 777 DA', 140, 34);
+ g.fillText('A 777 AA', 140, 34);
  // UZ flag strip on right
  g.fillStyle = '#009abb'; g.fillRect(218, 8, 28, 12);
  g.fillStyle = '#ffffff'; g.fillRect(218, 20, 28, 12);
@@ -522,192 +436,12 @@ function getUzPlateTexture() {
  return uzPlateTex;
 }
 
-function setupCarWheelRig(root, targetLen) {
- root.updateMatrixWorld(true);
- let box = new T.Box3().setFromObject(root);
- const size = new T.Vector3(); box.getSize(size);
- if (size.x > size.z * 1.05) {
-  root.rotation.y = Math.PI / 2;
-  root.updateMatrixWorld(true);
-  box = new T.Box3().setFromObject(root);
-  box.getSize(size);
- }
- const maxH = Math.max(size.x, size.z, .01);
- const scale = targetLen / maxH;
- root.scale.multiplyScalar(scale);
- root.updateMatrixWorld(true);
- box = new T.Box3().setFromObject(root);
- const center = new T.Vector3(); box.getCenter(center);
- root.position.x -= center.x;
- root.position.z -= center.z;
- root.position.y -= box.min.y;
- root.updateMatrixWorld(true);
- const finalBox = new T.Box3().setFromObject(root);
- const finalSize = new T.Vector3(); finalBox.getSize(finalSize);
-
- const wrapper = new T.Group();
- wrapper.add(root);
-
- // AAA Showroom Automotive Paint Calibration (smooth lacquered clearcoat + brushed alloy rims + dark glass + matte tires!)
- root.traverse(o => {
-  if (!o.isMesh) return;
-  o.castShadow = false;
-  o.receiveShadow = true;
-  if (o.geometry && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-  const mats = Array.isArray(o.material) ? o.material : [o.material];
-  const upgraded = mats.map(m => {
-   if (!m || !m.isMeshStandardMaterial) return m;
-   const nm = (m.name || '').toLowerCase();
-   const isWheelPart = /wheel_/i.test(o.parent?.name || '');
-   if (/tire|tyre|rubber/.test(nm) && !/rim|disk|disc|brake|hub|caliper/.test(nm)) {
-    m.metalness = 0.04; m.roughness = 0.88; m.envMapIntensity = 0.14;
-    return m;
-   }
-   if (/glass|window|windscreen/.test(nm) && !/red|orange|tail|signal/.test(nm)) {
-    m.metalness = 0.16; m.roughness = 0.10; m.envMapIntensity = 0.52;
-    return m;
-   }
-   if (/chrome|rim|alloy|exhaust|mirror/.test(nm) || (isWheelPart && !/tire|tyre|rubber/.test(nm))) {
-    // Crisp metallic brushed alloy rim (never chalky white plastic!)
-    if (!m.map && m.color && m.color.r > 0.85 && m.color.g > 0.85 && m.color.b > 0.85) m.color.setHex(0xc6d0da);
-    m.metalness = 0.72; m.roughness = 0.24; m.envMapIntensity = 0.55;
-    return m;
-   }
-   if (/interior|leather|cuero|carpet|seat|plastic|grille|grid|base/.test(nm)) {
-    m.metalness = Math.min(m.metalness ?? 0.12, 0.16);
-    m.roughness = Math.max(m.roughness ?? 0.58, 0.52);
-    m.envMapIntensity = 0.25;
-    return m;
-   }
-   // True AAA lacquered automotive clearcoat paint!
-   const phys = new T.MeshPhysicalMaterial({
-    name: m.name,
-    color: m.color ? m.color.clone() : new T.Color(0xffffff),
-    map: m.map || null,
-    normalMap: m.normalMap || null,
-    roughnessMap: m.roughnessMap || null,
-    metalness: Math.min(m.metalness ?? 0.28, 0.34),
-    roughness: Math.max(m.roughness ?? 0.26, 0.22),
-    clearcoat: 0.78,
-    clearcoatRoughness: 0.14,
-    envMapIntensity: 0.44,
-    transparent: m.transparent,
-    opacity: m.opacity,
-   });
-   return phys;
-  });
-  o.material = Array.isArray(o.material) ? upgraded : upgraded[0];
- });
-
- // Add real Uzbek License Plates (01 | T 777 DA) & crisp LED Headlight/Taillight glow bars!
- const halfL = finalSize.z / 2;
- const halfW = finalSize.x / 2;
- const plateMat = new T.MeshBasicMaterial({ map: getUzPlateTexture() });
- const plateF = new T.Mesh(new T.PlaneGeometry(.48, .12), plateMat);
- plateF.position.set(0, .44, halfL + .018); wrapper.add(plateF);
- const plateR = new T.Mesh(new T.PlaneGeometry(.48, .12), plateMat);
- plateR.position.set(0, .54, -halfL - .018); plateR.rotation.y = Math.PI; wrapper.add(plateR);
-
- const brakeMat = new T.MeshBasicMaterial({ color: 0xff2424, transparent: true, opacity: .88 });
- const headGlowMat = new T.MeshBasicMaterial({ color: 0xfff8dc, transparent: true, opacity: .9 });
- const brakeLights = [];
- const headLights = [];
- for (const sx of [-halfW * .66, halfW * .66]) {
-  const hl = new T.Mesh(new T.SphereGeometry(.085, 8, 6), headGlowMat);
-  hl.scale.set(1.6, .65, .4); hl.position.set(sx, .66, halfL - .06); hl.visible = false;
-  wrapper.add(hl); headLights.push(hl);
-  const bl = new T.Mesh(new T.SphereGeometry(.085, 8, 6), brakeMat);
-  bl.scale.set(1.7, .65, .4); bl.position.set(sx, .74, -halfL + .06); bl.visible = false;
-  wrapper.add(bl); brakeLights.push(bl);
- }
-
- // 1) Prefer pre-baked optimized Wheel_FL/FR/RL/RR nodes from optimize-cars.cjs
- const wheels = [];
- const namedGroups = { FL: null, FR: null, RL: null, RR: null };
- root.traverse(o => {
-  const m = /^Wheel_(FL|FR|RL|RR)$/i.exec(o.name || '');
-  if (m) namedGroups[m[1].toUpperCase()] = o;
- });
- const hasNamed = Object.values(namedGroups).some(Boolean);
- if (hasNamed) {
-  for (const [q, node] of Object.entries(namedGroups)) {
-   if (!node) continue;
-   const wb = new T.Box3().setFromObject(node);
-   if (wb.isEmpty()) continue;
-   const wc = new T.Vector3(); wb.getCenter(wc);
-   const steerGrp = new T.Group(); steerGrp.position.copy(wc);
-   const spinGrp = new T.Group(); steerGrp.add(spinGrp);
-   wrapper.add(steerGrp);
-   wrapper.updateMatrixWorld(true);
-   spinGrp.attach(node);
-   wheels.push({ steerGrp, spinGrp, front: q.startsWith('F') });
-  }
-  return { wrapper, wheels, cabinHeight: finalBox.max.y, headLights, brakeLights };
- }
-
- // 2) Fallback quadrant detector for any ungrouped wheels
- const wheelMeshes = [];
- root.traverse(o => {
-  if (!o.isMesh) return;
-  const nm = (o.name || '') + ' ' + (o.parent?.name || '') + ' ' + (o.material?.name || '');
-  if (/wheel|tire|tyre|rim|ballon|koles/i.test(nm) && !/steer|door|mirror|body/i.test(nm)) {
-   const mb = new T.Box3().setFromObject(o);
-   const mc = new T.Vector3(), ms = new T.Vector3();
-   mb.getCenter(mc); mb.getSize(ms);
-   if (mc.y < 1.05 && Math.abs(mc.x) > .35 && Math.abs(mc.z) > .55 && ms.y < 1.1) {
-    wheelMeshes.push({ mesh: o, cx: mc.x, cy: mc.y, cz: mc.z });
-   }
-  }
- });
- const quadrants = { FL: [], FR: [], RL: [], RR: [] };
- for (const w of wheelMeshes) {
-  const q = (w.cz >= 0 ? 'F' : 'R') + (w.cx >= 0 ? 'L' : 'R');
-  quadrants[q].push(w);
- }
- for (const [q, items] of Object.entries(quadrants)) {
-  if (!items.length) continue;
-  let cx = 0, cy = 0, cz = 0;
-  for (const it of items) { cx += it.cx; cy += it.cy; cz += it.cz; }
-  cx /= items.length; cy /= items.length; cz /= items.length;
-  const steerGrp = new T.Group(); steerGrp.position.set(cx, cy, cz);
-  const spinGrp = new T.Group(); steerGrp.add(spinGrp);
-  wrapper.add(steerGrp);
-  wrapper.updateMatrixWorld(true);
-  for (const it of items) spinGrp.attach(it.mesh);
-  wheels.push({ steerGrp, spinGrp, front: q.startsWith('F') });
- }
- return { wrapper, wheels, cabinHeight: finalBox.max.y, headLights, brakeLights };
-}
-
-const glbLoader = typeof GLTFLoader !== 'undefined' ? new GLTFLoader() : null;
-const glbLoadQueue = [];
-let glbActiveLoads = 0;
-
-function pumpGLBQueue() {
- while (glbActiveLoads < 2 && glbLoadQueue.length) {
-  const { url, key } = glbLoadQueue.shift();
-  if (glbCarCache.has(url)) continue;
-  glbActiveLoads++;
-  (glbLoader || new GLTFLoader()).loadAsync(url).then(gltf => {
-   glbCarCache.set(url, gltf.scene);
-   glbCarLoading.delete(url);
-   glbActiveLoads--;
-   for (const c of cityVehicles) if (c.glbKey === key && !c.glbLoaded) attachRealGLB(c, gltf.scene);
-   pumpGLBQueue();
-  }).catch(() => {
-   glbCarLoading.delete(url);
-   glbActiveLoads--;
-   pumpGLBQueue();
-  });
- }
-}
-
-function attachRealGLB(car, template) {
+function loadRealGLBForCar(car) {
  if (!car || car.glbLoaded) return;
  const meta = GLB_CAR_CATALOG[car.glbKey] || GLB_CAR_CATALOG.malibu;
  car.glbLoaded = true;
- const cloned = template.clone(true);
- const { wrapper, wheels, cabinHeight, headLights, brakeLights } = setupCarWheelRig(cloned, meta.len);
+
+ const { wrapper, wheels, cabinHeight, headLights, brakeLights } = coachwork(meta,car.glbKey);
  // Keep contact shadow child (index 0), replace any previous car model
  while (car.mesh.children.length > 1) car.mesh.remove(car.mesh.children[1]);
  car.mesh.add(wrapper);
@@ -716,19 +450,6 @@ function attachRealGLB(car, template) {
  car.cabinHeight = cabinHeight || 1.44;
  car.headLights = headLights || [];
  car.brakeLights = brakeLights || [];
-}
-
-function loadRealGLBForCar(car, priority = false) {
- if (!car || car.glbLoaded || location.protocol === 'file:') return;
- const meta = GLB_CAR_CATALOG[car.glbKey];
- if (!meta) return;
- const url = 'car/' + meta.file;
- if (glbCarCache.has(url)) { attachRealGLB(car, glbCarCache.get(url)); return; }
- if (glbCarLoading.has(url)) return;
- glbCarLoading.add(url);
- if (priority) glbLoadQueue.unshift({ url, key: car.glbKey });
- else glbLoadQueue.push({ url, key: car.glbKey });
- pumpGLBQueue();
 }
 
 function createGLBCarObject(item) {
@@ -818,7 +539,7 @@ function applyServerCarUpdate(carData) {
   const freshEnter = cityState.vehicle !== c;
   cityState.vehicle = c;
   cityState.seatIndex = mySeat;
-  if (freshEnter) { cityState.carCamYaw = 0; cityState.carCamPitch = .22; cityState.carCamIdle = 0; cityState.carCockpit = false; }
+  if (freshEnter) { cityState.carCamYaw = 0; cityState.carCamPitch = .22; cityState.carCamIdle = 0; }
   loadRealGLBForCar(c, true);
   if (mySeat === 0) unlockAch('driver');
  } else if (cityState.vehicle === c) {
@@ -864,10 +585,9 @@ function updateGLBCarsAndAudio(t, dt) {
   const spd = isMyCar ? cityState.speed : (c.speed || 0);
   const st = isMyCar ? (cityState.steer || 0) : (c.steer || 0);
   if (c.wheels && c.wheels.length) {
-   const spinDelta = (spd * dt) / .34;
    for (const w of c.wheels) {
-    w.spinGrp.rotation.x += spinDelta;
-    if (w.front) w.steerGrp.rotation.y = st * .45;
+    w.spinGrp.rotation.x += spd*dt/w.radius;
+    if (w.front) w.steerGrp.rotation.y = T.MathUtils.damp(w.steerGrp.rotation.y,T.MathUtils.clamp(st,-1,1)*Math.PI/6,10,dt);
    }
   }
   if (c.bodyRig) {
@@ -875,8 +595,8 @@ function updateGLBCarsAndAudio(t, dt) {
    const accel = isMyCar && keys.KeyW ? 1 : (braking ? -1.4 : 0);
    const targetPitch = -accel * 0.022;
    const targetRoll = -st * Math.min(1, Math.abs(spd) / 16) * 0.045;
-   c.bodyRig.rotation.x += (targetPitch - c.bodyRig.rotation.x) * Math.min(1, dt * 8);
-   c.bodyRig.rotation.z += (targetRoll - c.bodyRig.rotation.z) * Math.min(1, dt * 8);
+   c.bodyRig.children[0].rotation.x += (targetPitch - c.bodyRig.children[0].rotation.x) * Math.min(1, dt * 8);
+   c.bodyRig.children[0].rotation.z += (targetRoll - c.bodyRig.children[0].rotation.z) * Math.min(1, dt * 8);
    if (c.brakeLights) for (const bl of c.brakeLights) bl.visible = braking;
    if (c.headLights) for (const hl of c.headLights) hl.visible = (typeof sun !== 'undefined' && sun.intensity < 1.35) || isMyCar;
   }
@@ -886,7 +606,7 @@ function updateGLBCarsAndAudio(t, dt) {
  updateEngineAudio(cityState.vehicle, cityState.vehicle ? (cityState.seatIndex === 0 ? cityState.speed : cityState.vehicle.speed) : 0, !!keys.Space);
 
  // Footstep audio synced to walkBob
- if (typeof walkBob !== 'undefined' && active && !jump && !seated && !cityState.vehicle && !cityState.drone && !tourState.active) {
+ if (typeof walkBob !== 'undefined' && active && !jump && !seated && !cityState.vehicle && !cityState.drone) {
   if (walkBob > 0 && Math.floor(walkBob / Math.PI) !== lastStepPhase) {
    lastStepPhase = Math.floor(walkBob / Math.PI);
    playFootstep(detectSurface());
@@ -905,8 +625,6 @@ function updateGLBCarsAndAudio(t, dt) {
 
 function initFeatures() {
  initFootball();
- const tourBtn = document.getElementById('tourBtn');
- if (tourBtn) tourBtn.onclick = () => startCampusTour();
  const langSel = document.getElementById('lang');
  if (langSel) langSel.value = prefs.lang || 'uz';
  applyLanguage();

@@ -64,6 +64,14 @@ async function loadArchitecture(){
  root.traverse(o=>{
   if(!o.isMesh)return
   let m=o.material
+  // Move the baked roof and extend continuous cladding above the sixth floor.
+  if(!/^(Badge|Inscription|Cloth|Bark)/.test(o.name)){
+   const p=o.geometry.attributes.position
+   for(let i=0;i<p.count;i++){
+    if(p.getY(i)>20.46 && Math.abs(p.getX(i))<38 && p.getZ(i)<2)p.setY(i,p.getY(i)+6.6)
+   }
+   p.needsUpdate=true;o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()
+  }
   if(o.name==='Stone'){
    const p=o.geometry.attributes.position
    for(let i=0;i<p.count;i++){
@@ -90,6 +98,18 @@ async function loadArchitecture(){
   partitionDetails(o)
   o.matrixAutoUpdate=false;o.updateMatrix()
  })
+ const extra=batches[0].filter(([x,y,z,w,h,d,c])=>y>17.2&&y<27.11&&z<1&&
+   (y>=20.49||c===0xc4b9aa&&x>24&&x<32&&z===-8))
+ for(const s of [-1,1])for(const f of [6,7]){
+  const y=heights[f]+1.8
+  extra.push([19*s,y,.208,25.1,2.15,.08,0x52829e])
+ }
+ const floors=new T.InstancedMesh(shapes[0],new T.MeshStandardMaterial({roughness:.49}),extra.length)
+ extra.forEach(([x,y,z,w,h,d,c],i)=>{
+  floors.setMatrixAt(i,new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+  floors.setColorAt(i,new T.Color(c))
+ })
+ floors.castShadow=floors.receiveShadow=true;root.add(floors)
  scene.add(root)
  contactShadows()
  return root
@@ -176,7 +196,7 @@ function contactShadows(){
  let spots=[[0,.036,-14*depth,14,3.8],[fx,.013,fz,9.8,9.8]]
  for(let [x,z] of seats)spots.push([x,.018,z,2.7,5.7])
  for(let [x,z] of trees)spots.push([x,.012,z,5,5])
- for(let f=0;f<6;f++)for(let s of [-1,1]){
+ for(let f=0;f<8;f++)for(let s of [-1,1]){
   let y=heights[f]+(f?.091:.036)
   for(let i=0;i<4;i++)for(let j=0;j<3;j++)spots.push([s*(11+i*3.2),y,(-10.65-3*j)*depth,3.62,2.92])
   for(let z of [-3,-15])spots.push([s*8,y,z*depth,2.1,z===-3?9:14])
@@ -221,7 +241,7 @@ function furnish(){
  })
  const panelGeo=new T.PlaneGeometry(1.54,1.07)
  const panelBatches=panels.map(material=>{
-  let mesh=new T.InstancedMesh(panelGeo,material,26)
+  let mesh=new T.InstancedMesh(panelGeo,material,2+4*(heights.length-1))
   mesh.count=0;scene.add(mesh);return mesh
  })
  for(let s of [-1,1])for(let i=0;i<3;i++){
@@ -231,7 +251,7 @@ function furnish(){
    dummy.updateMatrix();m.setMatrixAt(m.count++,dummy.matrix)
   }
   panel(7.724,1.94,[-12,-15.4,-18.6][i],-1)
-  for(let f=0;f<6;f++)for(let x of [8.3,22.69])panel(x,heights[f]+2.04,[-12.3,-15.6,-18.1][i],x<10?1:-1)
+  for(let f=0;f<8;f++)for(let x of [8.3,22.69])panel(x,heights[f]+2.04,[-12.3,-15.6,-18.1][i],x<10?1:-1)
  }
  const lights=new T.PointLight(0xfff4de,0,14,1.8)
  scene.add(lights)

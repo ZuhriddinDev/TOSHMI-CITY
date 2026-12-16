@@ -268,6 +268,7 @@ const cityPlus=(()=>{
    if(i>=1&&i<=3&&(hour<6||hour>21))g.visible=false
    if(g.visible){animatePerson(g,t+i);if(i&&i!==4)m.limbs.forEach((l,k)=>l.rotation.x=.52*Math.sin(t*(i<4?10:5)+i)*(k===0||k===3?1:-1))}
   })
+  transit.crowd(people,extras,t,dt,animatePerson)
  }
 
  const car={engine:true,manual:false,gear:1,beam:false,turn:0,belt:false,radio:false,rpm:850,slide:0}
@@ -377,7 +378,7 @@ const cityPlus=(()=>{
    v.door.visible=u<1&&Math.abs(cityState.speed)<.4
    v.door.rotation.y=-1.14*Math.sin(Math.PI*Math.min(1,u))
   }
-  if((v&&!cityState.carCockpit)||(!v&&third&&!cityState.drone&&!ride&&!cityState.busRide)){
+  if(v||(!v&&third&&!cityState.drone&&!ride&&!cityState.busRide)){
    if(!v&&car.shoulder)cam.translateX(.59)
    const start=new T.Vector3(pos.x,v?1.38:pos.y,pos.z),dir=cam.position.clone().sub(start)
    const count=Math.ceil(dir.length()/.15)
@@ -500,75 +501,3 @@ const cityPlus=(()=>{
  return {menu,tune,setup,look,dress,player,citizens,key,drive,camera,dashboard,raised,drivingPath,vehicleLOD,get carRoute(){return carRoute}}
 })()
 // Driver instruments are drawn in a second WebGL pass, independent of GLB interiors.
-const cabin=(()=>{
- let ui,camera,meters,steering,mirrors=[],blades=[],last=-1,hidden
- function create(){
-  ui=new T.Scene();camera=new T.OrthographicCamera(-8,8,4.5,-4.5,.1,40);camera.position.z=12
-  ui.add(new T.HemisphereLight(0xffffff,0x9aa8bc,2))
-  const sun=new T.DirectionalLight(0xffebdd,2);sun.position.set(-2,7,4);ui.add(sun)
-  function mesh(parent,geo,color,x,y,z){
-   const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.53}))
-   m.position.set(x,y,z);parent.add(m);return m
-  }
-  function bar(p,x,y,z,w,h,c){return mesh(p,new T.BoxGeometry(w,h,.18),c,x,y,z)}
-  bar(ui,0,-3.84,0,18,2.16,0x161e28)
-  bar(ui,0,-2.78,.2,18,.048,0x8eacbe)
-  bar(ui,0,-3.58,.2,18,.04,0x34d3dd)
-  for(const s of [-1,1]){
-   bar(ui,s*7.73,.96,.2,.46,10,0x131923).rotation.z=s*.25
-   const wiper=new T.Group();wiper.position.set(2.5*s,-2.81,-.5);ui.add(wiper)
-   bar(wiper,0,1.4,0,.038,2.8,0x111111);bar(wiper,0,2.6,0,.085,2.2,0x22272a);blades.push(wiper)
-   const target=new T.WebGLRenderTarget(192,96)
-   const mirror=new T.Mesh(new T.PlaneGeometry(1.8,.86),new T.MeshBasicMaterial({map:target.texture,toneMapped:false}))
-   mirror.geometry.attributes.uv.array.forEach((n,i,a)=>{if(!(i%2))a[i]=1-n})
-   mirror.position.set(6.76*s,-1.84,.46);ui.add(mirror)
-   bar(ui,s*6.76,-1.84,.23,1.97,1,0x151c26)
-   mirrors.push({s,target,cam:new T.PerspectiveCamera(48,2,.15,115)})
-  }
-  const ctx=cityCanvas(768,200),tex=cityTexture(ctx.canvas)
-  const dash=new T.Mesh(new T.PlaneGeometry(5.2,1.35),new T.MeshBasicMaterial({map:tex,toneMapped:false}))
-  dash.position.set(-1.42,-3.56,.49);ui.add(dash)
-  meters={ctx,tex}
-  steering=new T.Group();steering.position.set(-1.42,-4.69,1);ui.add(steering)
-  mesh(steering,new T.TorusGeometry(1.96,.14,12,54),0x1b222a,0,0,0)
-  bar(steering,0,0,0,3.82,.18,0x8393a2)
-  bar(steering,0,.09,.1,1.3,.65,0x252d39)
-  for(let s of [-1,1]){
-   const hand=mesh(steering,new T.SphereGeometry(.24,14,12),0xbf8563,s*1.78,.84,.08)
-   hand.scale.set(.94,1.58,1.2);hand.rotation.z=s*.38
-   bar(steering,s*1.9,.08,.12,.52,1.2,0xf2f4f7).rotation.z=s*.22
-  }
- }
- function draw(t){
-  const v=cityState.vehicle
-  document.body.classList.toggle('cabinView',!!v&&cityState.carCockpit&&!v.spec.twoWheel)
-  if(hidden&&(!active||v!==hidden||!cityState.carCockpit)){hidden.mesh.visible=true;hidden=null}
-  if(!active||!v||v.spec.twoWheel||!cityState.carCockpit){r.render(scene,cam);return}
-  if(!ui)create()
-  hidden=v;v.mesh.visible=false
-  if(t-last>.12){
-   last=t
-   for(const {target,cam:rear,s} of mirrors){
-    rear.position.copy(cam.position);rear.position.x+=s*Math.cos(v.yaw)*.86;rear.position.z-=s*Math.sin(v.yaw)*.86
-    rear.rotation.set(-.07,v.yaw-s*.18,0,'YXZ')
-    r.setRenderTarget(target);r.render(scene,rear)
-   }
-   r.setRenderTarget(null)
-  }
-  r.render(scene,cam)
-  if(Math.abs(cityState.carCamYaw)>1.2)return
-  const {ctx:c,tex}=meters
-  c.fillStyle='#08131e';c.fillRect(0,0,768,200)
-  c.fillStyle='#defaff';c.font='bold 67px Arial';c.textAlign='center'
-  c.fillText(Math.round(Math.abs(cityState.speed)*3.6)+' km/h',384,92)
-  c.font='bold 28px Arial';c.fillStyle='#56f7ce';c.fillText(cityPlus.dashboard(),384,152)
-  for(let i=0;i<36;i++){c.fillStyle=i<Math.abs(cityState.speed)?'#67e5ff':'#283c4a';c.fillRect(25+20*i,174,15,8)}
-  tex.needsUpdate=true
-  steering.rotation.z=cityState.steer*.98
-  blades.forEach((m,i)=>m.rotation.z=prefs.weather==='rain'?1.47*Math.sin(4.7*t+i*.12):1.59)
-  ui.position.x=-cityState.carCamYaw*5
-  ui.position.y=cityState.carCamPitch*4
-  r.autoClear=false;r.clearDepth();r.render(ui,camera);r.autoClear=true
- }
- return {draw}
-})()

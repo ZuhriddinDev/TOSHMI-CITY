@@ -452,6 +452,7 @@ function decodePCM8(b64) {
 }
 
 function closeVoicePeer(id) {
+ radioPTT.drop(id)
  const vp = mpState.voicePeers.get(id);
  if (vp) {
   try { vp.gain.disconnect(); } catch {}
@@ -460,6 +461,7 @@ function closeVoicePeer(id) {
 }
 
 function handleIncomingVoiceChunk(fromId, pcmB64, sr) {
+ if(radioPTT.peers.get(fromId)?.pc.connectionState==='connected')return
  const entry = mpState.players.get(fromId);
  if (!entry) return;
  const ac = ensureVoiceAudioCtx();
@@ -512,11 +514,11 @@ function setVoiceBadgeUI(on, level01 = 0) {
  const h2 = Math.round(3 + Math.min(1, level01 * 3.8) * 10);
  const h3 = Math.round(3 + Math.min(1, level01 * 3.0) * 10);
  const h4 = Math.round(3 + Math.min(1, level01 * 2.0) * 10);
- badge.innerHTML = `🎙️ Ovoz (18 m) <span class="mic-bars"><i style="height:${h1}px"></i><i style="height:${h2}px"></i><i style="height:${h3}px"></i><i style="height:${h4}px"></i></span> · <b>N</b>`;
+ badge.innerHTML = `🎤 Gapiryapsiz… (18 m) <span class="mic-bars"><i style="height:${h1}px"></i><i style="height:${h2}px"></i><i style="height:${h3}px"></i><i style="height:${h4}px"></i></span> · <b>N</b>`;
 }
 
-async function toggleVoiceChat() {
- if (!mpState.connected) { showToast('🎙️ Ovozli aloqa uchun avval Multiplayer’ga kiring'); return; }
+async function toggleVoiceChat(ticket) {
+ if (!mpState.connected&&!mpState.voiceOn) { showToast('🎙️ Ovozli aloqa uchun avval Multiplayer’ga kiring'); return; }
  if (mpState.voiceOn) {
   mpState.voiceOn = false;
   if (mpState.voiceProc) { try { mpState.voiceProc.disconnect(); } catch {} mpState.voiceProc = null; }
@@ -535,6 +537,7 @@ async function toggleVoiceChat() {
   const stream = await navigator.mediaDevices.getUserMedia({
    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
+  if(!radioPTT.valid(ticket)||!mpState.connected){stream.getTracks().forEach(t=>t.stop());return}
   const ac = ensureVoiceAudioCtx();
   if (!ac) throw new Error('No AudioContext');
   mpState.localStream = stream;
@@ -563,7 +566,9 @@ async function toggleVoiceChat() {
   if (mpState.ws?.readyState === 1) mpState.ws.send(JSON.stringify({ type: 'voice_state', on: true }));
   setVoiceBadgeUI(true, 0);
   showToast('🎙️ Ovozli aloqa yoqildi! Gapiring — 18 m ichidagi kursdoshlar eshitadi');
- } catch {
+ } catch (err) {
+  if(err.name==='NotFoundError')return showToast('Mikrofon topilmadi')
+  if(err.name==='NotReadableError')return showToast('Mikrofon band yoki ishlamayapti')
   showToast('Mikrofonga ruxsat berilmadi — brauzer yuqorisidan mikrofonga ruxsat bering');
  }
 }
@@ -900,6 +905,7 @@ function mpConnect(opts = {}) {
     showToast(`💳 +${amt.toLocaleString('uz-UZ')} so‘m · ${msg.fromName} sizga pul o‘tkazdi!`);
     if (typeof mobile !== 'undefined' && mobile.open && document.getElementById('pBankCard')) renderPhoneApp('bank');
    }
+  } else if (['rtc_offer','rtc_answer','rtc_ice'].includes(msg.type)) {radioPTT.signal(msg)
   } else if (msg.type === 'voice_state') {
    const entry = mpState.players.get(msg.id);
    if (entry) { entry.state.voice = !!msg.on; refreshAvatarTag(entry); }
@@ -909,6 +915,8 @@ function mpConnect(opts = {}) {
  };
 
  ws.onclose = () => {
+  if(mpState.ws!==ws)return
+  radioPTT.clear()
   const was = mpState.connected;
   mpState.connected = false;
   mpState.ws = null;
@@ -920,6 +928,7 @@ function mpConnect(opts = {}) {
 }
 
 function mpDisconnect(silent = false) {
+ radioPTT.clear()
  if (mpState.voiceOn) {
   mpState.voiceOn = false;
   if (mpState.voiceProc) { try { mpState.voiceProc.disconnect(); } catch {} mpState.voiceProc = null; }
@@ -1071,7 +1080,7 @@ function updateMultiplayer(t, dt, moving) {
    refreshAvatarTag(entry);
   }
  }
- updateVoiceProximity();
+ updateVoiceProximity();radioPTT.update();
  if (t - lastSquadDraw > 0.6) { lastSquadDraw = t; updateSquadHud(); }
 
  if (!mpState.connected || mpState.ws?.readyState !== 1) return;

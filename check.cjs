@@ -8,8 +8,8 @@ const server=http.createServer((req,res)=>{
  if(req.url==='/health'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"ok":true}')}
  if(req.url==='/api/online'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"online":0,"rooms":[{"name":"TDTU-Asosiy","count":0,"max":30,"locked":false}]}')}
  const cleanUrl=req.url.split('?')[0].replace(/^\/+/,'')
- const rel=cleanUrl.startsWith('car/')?cleanUrl:path.basename(cleanUrl)
- if(!/^(?:car\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png|ktx2)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
+ const rel=/^(car|bus)\//.test(cleanUrl)?cleanUrl:path.basename(cleanUrl)
+ if(!/^(?:(?:car|bus)\/)?[\w.-]+\.(html|js|css|glb|bin|svg|ico|png|ktx2)$/.test(rel)||!fs.existsSync(path.join(root,rel))){res.writeHead(rel==='favicon.ico'?204:404);return res.end()}
  const file=rel
  if(/\.(svg|ico|png|css)$/.test(file)){
   res.setHeader('Content-Type',file.endsWith('.svg')?'image/svg+xml':file.endsWith('.ico')?'image/x-icon':file.endsWith('.css')?'text/css; charset=utf-8':'image/png')
@@ -92,11 +92,11 @@ const server=http.createServer((req,res)=>{
   function check(condition,msg){if(!condition)throw Error(msg);outcome.push(msg)}
   level=0
   check(!blocked(0,-34)&&!blocked(0,-20)&&blocked(27,-34)&&blocked(0,-49)&&!blocked(0,gateZ),'court and gate')
-  check(gateX===0&&fx===0&&fz===gateZ/2&&heights.length===7&&!zones.some(e=>/^(?:[2-9]|1[0-4])-korpus/.test(e[2])),'single block')
+  check(gateX===0&&fx===0&&fz===gateZ/2&&heights.length===9&&!zones.some(e=>/^(?:[2-9]|1[0-4])-korpus/.test(e[2])),'single block')
   check(!campusRoot.children.some(m=>/^(Wing|Streetfront|North)/.test(m.name)),'old meshes removed')
   check(blocked(fx,fz)&&blocked(8,-4)&&blocked(5,-4)&&blocked(11,-11*depth)&&blocked(gateX+6.4,gateZ),'walls, water, desks, lift and gate')
   check(!blocked(8,-8*depth)&&!blocked(0,-8)&&!blocked(0,0,0)&&blocked(0,0,2),'passage and upper windows')
-  for(let f=0;f<6;f++){
+  for(let f=0;f<8;f++){
    level=f;pos.set(0,heights[f]+1.72,-8*depth)
    for(const room of rooms.filter(entry=>entry[3]===f)){
     destination=room;route()
@@ -105,8 +105,8 @@ const server=http.createServer((req,res)=>{
   }
   destination=null;way=[]
   for(let dir of [1,-1]){
-   level=dir===1?0:5
-   for(let i=0;i<5;i++){
+   level=dir===1?0:7
+   for(let i=0;i<7;i++){
     pos.set(dir===1?23.6:32.4,heights[level]+1.72,-8*depth)
     let wanted=level+dir
     for(let step=0;step<44;step++)walk(new T.Vector3(.21*dir,0,0),.03)
@@ -169,8 +169,8 @@ const server=http.createServer((req,res)=>{
  const bytes=fs.readFileSync(await download.path())
  assert.equal(bytes.toString('ascii',1,4),'PNG');assert.ok(bytes.length>2000)
  await p.keyboard.press('Escape')
- await p.waitForFunction(()=>!active&&!menu.hidden)
- await p.click('#play');assert.ok(await p.evaluate(()=>active))
+ await p.waitForFunction(()=>!active&&pausePanel.open&&menu.hidden)
+ await p.click('.cityPanel[open] button');assert.ok(await p.evaluate(()=>active))
  console.log('Offline play, lift, cameras, jump, F5 PNG, Esc and resume passed')
  await load('http://127.0.0.1:'+server.address().port+'/index.html')
  await p.click('#play')

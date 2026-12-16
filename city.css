@@ -117,13 +117,6 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 #emoteMenu{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);display:flex;gap:8px;background:#081c2ef2;border:1px solid #caff4266;padding:10px 14px;border-radius:18px;pointer-events:auto;box-shadow:0 16px 46px #0009;z-index:11}
 #emoteMenu button{background:#ffffff10;color:#fff;border:1px solid #ffffff20;padding:10px 13px;border-radius:12px;font:700 13px Arial;gap:6px}
 #emoteMenu button:hover{background:#caff42;color:#0a2136;transform:translateY(-2px)}
-#tourCard{position:absolute;left:50%;bottom:8vh;transform:translateX(-50%);width:min(640px,92vw);background:radial-gradient(ellipse at top right,#173c4bf5,#081929f7 70%);border:1.5px solid #caff4288;border-radius:20px;padding:18px 22px;pointer-events:auto;box-shadow:0 24px 66px #000b;z-index:13}
-#tourCard .tour-tag{font:800 11px Arial;letter-spacing:2.4px;color:#caff42;text-transform:uppercase}
-#tourCard h3{margin:6px 0 8px;font:900 22px Arial;color:#fff}
-#tourCard p{margin:0 0 14px;font-size:14px;color:#d6e7f2;line-height:1.5}
-#tourCard .tour-acts{display:flex;gap:8px;flex-wrap:wrap}
-#tourCard button{padding:10px 16px;font-size:13px;border-radius:10px}
-#tourCard button.ghost{background:#ffffff12;color:#fff;border:1px solid #ffffff26}
 @media(max-width:760px){.mp-grid{grid-template-columns:1fr}}
 .dlg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .val-wrap{display:flex;align-items:center;gap:12px;width:48%;justify-content:flex-end}
@@ -241,6 +234,6 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 #mpPreviewCanvas{width:100%;height:100%}
 #menu .brand-sub{display:none}
 #loadStatus{position:absolute;bottom:1.8vh;right:3vw;font-size:12px;color:#e8fbff;letter-spacing:1px}
-body.cabinView #help,body.cabinView #vehicleHud{display:none}
-body.cabinView #hint{bottom:auto;top:5vh}
 @media(max-width:760px){#mpModal.editing .mp-studio-grid{grid-template-columns:1fr}}
+
+.cityPanel{width:min(410px,90vw);background:linear-gradient(140deg,#112f45f7,#071725ec);border:1px solid #99d8ff40;color:white;border-radius:24px;padding:32px;box-shadow:0 25px 80px #0007}.cityPanel::backdrop{background:#04101b70;backdrop-filter:blur(6px)}.cityPanel small{color:#caff42;letter-spacing:.23em;font-weight:900}.cityPanel h2{font-size:36px;margin:12px 0 25px}.cityPanel button{width:100%;margin:5px 0;text-align:left}.cityPanel label{display:flex;gap:12px;margin:20px 0}.cleanFilm #hud{display:none!important}#recStatus:not(:empty){position:fixed;top:18px;right:24px;z-index:9999;background:#130c16d9;color:#ff6767;font:bold 15px monospace;border-radius:10px;padding:12px;pointer-events:none}

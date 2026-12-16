@@ -1,7 +1,7 @@
 const depth=1,fx=0,fz=32,gateX=0,gateZ=64
 const benchRows=[8,18,25,39,46,56]
-const heights=[0,4,7.3,10.6,13.9,17.2,20.5]
-const names=[['Auditoriya','Anatomiya kafedrasi'],['Kutubxona','Oshxona'],['Kimyo laboratoriyasi','Fizika laboratoriyasi'],['Ma’ruza zali','Gistologiya'],['Dekanat','Rektorat'],['Seminar','Konferensiya']]
+const heights=[0,4,7.3,10.6,13.9,17.2,20.5,23.8,27.1]
+const names=[['Auditoriya','Anatomiya kafedrasi'],['Kutubxona','Oshxona'],['Kimyo laboratoriyasi','Fizika laboratoriyasi'],['Ma’ruza zali','Gistologiya'],['Dekanat','Rektorat'],['Seminar','Konferensiya'],['Farmakologiya','Biokimyo'],['Pediatriya','Klinik seminar']]
 const rooms=names.flatMap((pair,f)=>pair.map((name,i)=>[i?15:-15,-7.6*depth,(f+1)+'0'+(i+1)+' · '+name,f]))
 const glass=[],doors=[],seats=[],roads=[]
 function buildCampus(){
@@ -11,7 +11,7 @@ for(let side of [-1,1]){
  for(let j=0;j<3;j++)for(let i=0;i<4;i++)walls.push([side*(11+i*3.2),-10-j*3,.29,.25])
 }
 const logo=new T.TextureLoader().load(emblemURL);logo.colorSpace=T.SRGBColorSpace
-for(let [y,z,radius] of [[19.1,.87,1.17],[4.24,3.43,.59]]){
+for(let [y,z,radius] of [[25.7,.87,1.17],[4.24,3.43,.59]]){
 let badge=new T.Mesh(new T.CircleGeometry(radius,64),new T.MeshBasicMaterial({map:logo,transparent:true}))
 badge.position.set(0,y,z);scene.add(badge)}
 const pane=new T.MeshPhysicalMaterial({color:0x2c6588,transparent:true,opacity:.54,roughness:.115,metalness:.53,depthWrite:false,side:T.DoubleSide})
@@ -24,14 +24,14 @@ for(let dy of [-1.67,0,1.67]){let bar=new T.Mesh(new T.BoxGeometry(2,.065,.075),
 for(let side of [-1,1]){
 windowPane(side,1.75,.1,2,3.5,true)
 
-for(let x of [3.25,34])put(x*side,12.4,0,6.55,16.8,.28,white)
+for(let x of [3.25,34])put(x*side,15.7,0,6.55,23.4,.28,white)
 for(let i=0;i<15;i++)put(side*(2+i*2.4),2,.23,.09,4,.16,ink)
-for(let j=0;j<6;j++)put(side*19,4.02+3.3*j,.08,25.1,1.27,.36,white)
-for(let j=0;j<7;j++)put(side*(7+j*4),21.26,-3,3.8,.12,4,0x1b3358)
+for(let j=0;j<8;j++)put(side*19,4.02+3.3*j,.08,25.1,1.27,.36,white)
+for(let j=0;j<7;j++)put(side*(7+j*4),27.86,-3,3.8,.12,4,0x1b3358)
 }
-put(0,21.23,-10,72,1.4,20,white)
+put(0,27.83,-10,72,1.4,20,white)
 walls.push([5,-4,1.28,1.25])
-for(let f=0;f<6;f++){
+for(let f=0;f<8;f++){
 let y=heights[f],height=heights[f+1]-y
 if(f){
 put(-6,y,-10,60,.16,20,0xdcdad3)
@@ -60,9 +60,9 @@ put(5,y+height/2,-4,2.56,height,2.5,ink)
 put(5,y+1.26,-2.73,2,2.5,.1,0x9eafba)
 put(5,y+1.25,-2.64,.045,2.5,.06,ink)
 sign('LIFT   '+(f+1),5,y+2.84,-2.69,2,.46)
-if(f<5)for(let j=0;j<20;j++)put(24.2+j*.4,y+height*(j+1)/20-.1,-8,.405,.2,4,0xc4b9aa)
+if(f<7)for(let j=0;j<20;j++)put(24.2+j*.4,y+height*(j+1)/20-.1,-8,.405,.2,4,0xc4b9aa)
 }
-for(let i=0;i<6;i++){put(28,heights[i]+2.45,-10.3,5,.62,.2,ink);sign('ZINA    '+(i+1),28,heights[i]+2.45,-10.15,4,.5)}
+for(let i=0;i<8;i++){put(28,heights[i]+2.45,-10.3,5,.62,.2,ink);sign('ZINA    '+(i+1),28,heights[i]+2.45,-10.15,4,.5)}
 for(let s of [-1,1]){
  put(7.8*s,6.8,5,.115,13.6,.115,0xb9c4cb,1)
  put(7.8*s,13.64,5,.21,.21,.21,0xe1b564,3)
