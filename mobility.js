@@ -154,46 +154,110 @@ const transit=(()=>{
  }
  function crowd(people,extras,t,dt,animatePerson){
   if(!students.length){
+   const walkRoutes=[
+    [[-4.6,8],[-4.6,23],[-5.8,32],[-4.6,41],[-4.6,58],[4.6,58],[4.6,41],[5.8,32],[4.6,23],[4.6,8]],
+    [[5.0,58],[5.0,41],[5.8,32],[5.0,23],[5.0,8],[-5.0,8],[-5.0,23],[-5.8,32],[-5.0,41],[-5.0,58]],
+    [[-16,66],[16,66],[36,62],[36,10],[21,10],[21,62]],
+    [[16,66],[-16,66],[-36,62],[-36,10],[-21,10],[-21,62]],
+   ]
    for(let i=0;i<20;i++){
     const g=buildAAACharacterMesh({gender:i%2?'male':'female',style:i,fit:i%3?'casual':'coat'},true).group
+    if(i>=12){
+     const rt=walkRoutes[(i-12)%walkRoutes.length]
+     const wpIdx=((i-12)*2)%rt.length
+     const [sx,sz]=rt[wpIdx]
+     g.position.set(sx,0,sz)
+     g.userData.walker={route:rt,wp:(wpIdx+1)%rt.length,speed:1.18+((i-12)%4)*.18,phase:i*1.3,stuck:0,lastX:sx,lastZ:sz,pauseUntil:0}
+    }
     students.push(g);scene.add(g)
    }
   }
-  students.forEach((g,i)=>{
-   let x,z
-   if(i<12){
-    const s=stops[i>>1].stop
-    const p=s.localToWorld(new T.Vector3(i%2?1.1:-1.1,0,.65))
-    x=p.x;z=p.z;g.rotation.y=s.rotation.y
-   }else{
-    const angle=t*.14+i*1.7
-    x=(i%2?1:-1)*(4.6+.7*Math.cos(angle));z=7+(i-12)*6+4*Math.sin(angle)
-    g.rotation.y=Math.atan2(-.7*Math.sin(angle)*(i%2?1:-1),4*Math.cos(angle))
-   }
-   g.visible=!level&&Math.hypot(x-pos.x,z-pos.z)<68
-   if(!g.visible)return
-   g.position.set(x,i<12?.13:0,z);animatePerson(g,t+i)
-   if(i>=12)g.userData.motion.limbs.forEach((l,k)=>l.rotation.x=.38*Math.sin(t*5+i)*(k===0||k===3?1:-1))
-  })
-  const list=[...people,...extras,...students].filter(g=>g.visible&&g.position.y<1)
   function occupied(x,z){
    return blocked(x,z,0)||cityVehicles.some(c=>{
     const dx=x-c.x,dz=z-c.z,co=Math.cos(c.yaw),sn=Math.sin(c.yaw)
-    return Math.abs(dx*co-dz*sn)<1.43&&Math.abs(dx*sn+dz*co)<(GLB_CAR_CATALOG[c.glbKey]?.len||2)/2+.5
-   })||trafficCars.some(c=>Math.hypot(c.mesh.position.x-x,c.mesh.position.z-z)<2.55)
+    return Math.abs(dx*co-dz*sn)<1.38&&Math.abs(dx*sn+dz*co)<(GLB_CAR_CATALOG[c.glbKey]?.len||2)/2+.45
+   })||trafficCars.some(c=>Math.hypot(c.mesh.position.x-x,c.mesh.position.z-z)<2.5)
   }
+  students.forEach((g,i)=>{
+   if(i<12){
+    const s=stops[i>>1].stop
+    const p=s.localToWorld(new T.Vector3(i%2?1.1:-1.1,0,.65))
+    g.visible=!level&&Math.hypot(p.x-pos.x,p.z-pos.z)<68
+    if(!g.visible)return
+    g.position.set(p.x,.13,p.z);g.rotation.y=s.rotation.y
+    animatePerson(g,t+i)
+    return
+   }
+   const w=g.userData.walker
+   g.visible=!level&&Math.hypot(g.position.x-pos.x,g.position.z-pos.z)<78
+   if(!g.visible||!w)return
+   const [tx,tz]=w.route[w.wp]
+   const dx=tx-g.position.x,dz=tz-g.position.z,dist=Math.hypot(dx,dz)
+   if(dist<1.1){
+    w.wp=(w.wp+1)%w.route.length
+    if(Math.random()<.18)w.pauseUntil=t+1.4+Math.random()*2
+   }
+   let moved=0
+   if(t>=w.pauseUntil){
+    const baseAng=Math.atan2(dx,dz)
+    const step=w.speed*dt
+    let chosen=null
+    for(const da of [0,.45,-.45,.95,-.95,1.45,-1.45]){
+     const ang=baseAng+da
+     const probeX=g.position.x+Math.sin(ang)*Math.max(.65,step*4)
+     const probeZ=g.position.z+Math.cos(ang)*Math.max(.65,step*4)
+     const nx=g.position.x+Math.sin(ang)*step
+     const nz=g.position.z+Math.cos(ang)*step
+     if(!occupied(nx,nz)&&!occupied(probeX,probeZ)){chosen={nx,nz,ang};break}
+    }
+    if(chosen){
+     g.position.x=chosen.nx;g.position.z=chosen.nz;moved=step
+     let diff=chosen.ang-g.rotation.y
+     while(diff>Math.PI)diff-=Math.PI*2
+     while(diff<-Math.PI)diff+=Math.PI*2
+     g.rotation.y+=diff*Math.min(1,dt*8)
+    }else{
+     w.stuck+=dt
+     if(w.stuck>.8){w.stuck=0;w.wp=(w.wp+1)%w.route.length}
+    }
+    if(Math.hypot(g.position.x-w.lastX,g.position.z-w.lastZ)>.4){
+     w.lastX=g.position.x;w.lastZ=g.position.z;w.stuck=0
+    }else{
+     w.stuck+=dt
+     if(w.stuck>1.4){
+      w.stuck=0;w.wp=(w.wp+1)%w.route.length
+      for(let r=.5;r<=3.5;r+=.5){
+       let freed=false
+       for(let k=0;k<8;k++){
+        const ax=g.position.x+r*Math.cos(k*Math.PI/4),az=g.position.z+r*Math.sin(k*Math.PI/4)
+        if(!occupied(ax,az)){g.position.x=ax;g.position.z=az;freed=true;break}
+       }
+       if(freed)break
+      }
+      w.lastX=g.position.x;w.lastZ=g.position.z
+     }
+    }
+   }
+   g.position.y=0
+   animatePerson(g,t+i)
+   w.phase+=dt*(moved>0?w.speed*4.2:0)
+   const swing=moved>0?.42:0
+   g.userData.motion.limbs.forEach((l,k)=>l.rotation.x=Math.sin(w.phase)*(k===0||k===3?swing:-swing))
+  })
+  const list=[...people,...extras,...students].filter(g=>g.visible&&g.position.y<1)
   for(const g of list){
    const p=g.position,last=g.userData.safe
    if(!occupied(p.x,p.z))continue
    if(last&&last.distanceTo(p)<3&&!occupied(last.x,last.z)){
     const dx=p.x-last.x,dz=p.z-last.z,d=Math.hypot(dx,dz)||1
     p.copy(last)
+    // Try generous tangential sidestep so NPCs smoothly wrap around obstacles instead of freezing
     for(const s of [1,-1]){
-     const x=p.x-s*dz/d*dt,z=p.z+s*dx/d*dt
+     const x=p.x-s*(dz/d)*Math.max(.18,dt*2.4),z=p.z+s*(dx/d)*Math.max(.18,dt*2.4)
      if(!occupied(x,z)){p.x=x;p.z=z;break}
     }
    }else{
-    search:for(let radius=.25;radius<5;radius+=.25)for(let i=0;i<12;i++){
+    search:for(let radius=.35;radius<5.5;radius+=.35)for(let i=0;i<12;i++){
      const x=p.x+radius*Math.cos(i*Math.PI/6),z=p.z+radius*Math.sin(i*Math.PI/6)
      if(!occupied(x,z)){p.x=x;p.z=z;break search}
     }
@@ -203,16 +267,26 @@ const transit=(()=>{
    const a=list[i].position
    for(let j=0;j<i;j++){
     const b=list[j].position,x=a.x-b.x,z=a.z-b.z,d=Math.hypot(x,z)
-    if(d>1.4)continue
-    const push=Math.max(0,1.02-d)*.51+(pass?0:dt*(1.4-d)),u=d?x/d:1,v=d?z/d:0
+    if(d>1.35)continue
+    const push=Math.max(0,1.02-d)*.5+(pass?0:dt*(1.35-d)),u=d?x/d:1,v=d?z/d:0
     for(const p of [a,b]){
-     const sign=p===a?1:-1,X=p.x+sign*(u-v*.14)*push,Z=p.z+sign*(v+u*.14)*push
+     const sign=p===a?1:-1,X=p.x+sign*(u-v*.22)*push,Z=p.z+sign*(v+u*.22)*push
+     if(!occupied(X,Z)){p.x=X;p.z=Z}
+    }
+   }
+  }
+  // Gently avoid walking directly through the player
+  if(active&&!level&&!cityState.vehicle&&!cityState.busRide){
+   for(const g of list){
+    const p=g.position,dx=p.x-pos.x,dz=p.z-pos.z,d=Math.hypot(dx,dz)
+    if(d<.95&&d>.01){
+     const push=(.95-d)*.65,X=p.x+(dx/d)*push,Z=p.z+(dz/d)*push
      if(!occupied(X,Z)){p.x=X;p.z=Z}
     }
    }
   }
   for(const g of list){
-   if(!blocked(g.position.x,g.position.z,0))(g.userData.safe??=new T.Vector3()).copy(g.position)
+   if(!occupied(g.position.x,g.position.z))(g.userData.safe??=new T.Vector3()).copy(g.position)
    if(g.umbrella){g.umbrella.position.copy(g.position);g.umbrella.position.y+=1.96}
   }
  }

@@ -102,6 +102,117 @@ function createRoomCars() {
   }));
 }
 
+const QUIZ_BANK = [
+  { q: 'Odam yuragi nechta kameradan iborat?', o: ['2 ta', '3 ta', '4 ta', '5 ta'], a: 2 },
+  { q: 'Organizmdagi eng katta va eng uzun suyak qaysi?', o: ['Yelka suyagi (Humerus)', 'Son suyagi (Femur)', 'Boldir suyagi (Tibia)', 'To‘sh suyagi (Sternum)'], a: 1 },
+  { q: 'Qaysi qon tomir yurakning chap qorinchasidan chiqadi?', o: ['O‘pka arteriyasi', 'Yuqori kovak vena', 'Aorta', 'Darvoza venasi'], a: 2 },
+  { q: 'Odam organizmidagi eng katta bez qaysi?', o: ['Oshqozon osti bezi', 'Qalqonsimon bez', 'Jigar (Hepar)', 'Buyrak usti bezi'], a: 2 },
+  { q: 'Normal arterial qon bosimi qancha (mm sim.ust.)?', o: ['90/50', '120/80', '150/100', '180/110'], a: 1 },
+  { q: 'Kislorodni to‘qimalarga qaysi qon hujayralari tashiydi?', o: ['Leykotsitlar', 'Trombotsitlar', 'Eritrotsitlar', 'Limfotsitlar'], a: 2 },
+  { q: 'Qon ivishida asosiy rol o‘ynaydigan hujayralar?', o: ['Trombotsitlar', 'Eritrotsitlar', 'Neytrofillar', 'Monotsitlar'], a: 0 },
+  { q: 'Insulin gormoni qaysi a’zoda ishlab chiqariladi?', o: ['Jigar', 'Buyrak', 'Oshqozon osti bezi (Langerhans orolchalari)', 'Taloq'], a: 2 },
+  { q: 'Katta yoshli sog‘lom odamda normal yurak urishi (puls)?', o: ['30–45 / min', '60–90 / min', '110–140 / min', '150–180 / min'], a: 1 },
+  { q: 'Bosh suyagining lotincha nomi nima?', o: ['Cranium', 'Sternum', 'Clavicula', 'Scapula'], a: 0 },
+  { q: 'Bosh miyadagi muvozanat va harakat koordinatsiyasi markazi?', o: ['Miyacha (Cerebellum)', 'Uzunchoq miya', 'Gipofiz', 'Talamus'], a: 0 },
+  { q: 'Qaysi vitamin quyosh nuri ta’sirida terida sintezlanadi?', o: ['Vitamin A', 'Vitamin B12', 'Vitamin C', 'Vitamin D'], a: 3 },
+  { q: 'Sog‘lom kattalarda tana haroratining normasi?', o: ['35.0–35.5 °C', '36.4–37.0 °C', '37.8–38.5 °C', '39.0 °C'], a: 1 },
+  { q: 'Qaysi qon guruhi universal donor hisoblanadi?', o: ['O (I) Rh−', 'A (II) Rh+', 'B (III) Rh+', 'AB (IV) Rh+'], a: 0 },
+  { q: 'Odam umurtqa pog‘onasida nechta bo‘yin umurtqasi bor?', o: ['5 ta', '7 ta', '12 ta', '9 ta'], a: 1 },
+  { q: 'Yurak mushak qavatining tibbiy nomi nima?', o: ['Endokard', 'Miokard', 'Epikard', 'Perikard'], a: 1 },
+  { q: 'Nafas olishning asosiy mushagi qaysi?', o: ['Diafragma', 'Biceps', 'Deltoid', 'Trapezius'], a: 0 },
+  { q: 'Qaysi a’zo qonni filtrlab siydik hosil qiladi?', o: ['Jigar', 'Taloq', 'Buyrak (Ren)', 'O‘pka'], a: 2 },
+  { q: 'EKG (Elektrokardiografiya) qaysi a’zo faoliyatini tekshiradi?', o: ['O‘pka', 'Yurak', 'Miya', 'Oshqozon'], a: 1 },
+  { q: 'O‘mrov suyagining lotincha nomi?', o: ['Clavicula', 'Femur', 'Radius', 'Ulna'], a: 0 },
+];
+
+function quizLeaderboard(quiz) {
+  return [...quiz.scores.entries()]
+    .map(([pid, s]) => ({ id: pid, name: s.name, faculty: s.faculty, score: s.score, correct: s.correct }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+}
+
+function updateRoomQuizBoard(roomId, room, subtitle) {
+  const top = room.quiz ? quizLeaderboard(room.quiz).slice(0, 3) : [];
+  const medals = ['1.', '2.', '3.'];
+  const lines = [subtitle];
+  if (top.length) {
+    top.forEach((p, i) => lines.push(`${medals[i]} ${p.name} (${p.faculty}) — ${p.score} ball`));
+  } else {
+    lines.push('401-zalda E bosib viktorinaga qo‘shiling!');
+  }
+  room.blackboard = {
+    title: '401 · TDTU ZAKOVAT (JONLI REYTING)',
+    body: lines.join('\n'),
+    author: 'TDTU Zakovat',
+    time: tashkentClock(),
+  };
+  broadcast(roomId, { type: 'blackboard', blackboard: room.blackboard });
+}
+
+function startRoomQuiz(roomId, starterName) {
+  const room = rooms.get(roomId);
+  if (!room) return;
+  if (room.quiz && room.quiz.active) return;
+  const deck = QUIZ_BANK.map((_, i) => i);
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  room.quiz = {
+    active: true,
+    deck: deck.slice(0, 10),
+    idx: -1,
+    startedAt: 0,
+    answered: new Set(),
+    scores: new Map(),
+    timer: null,
+    starter: starterName,
+  };
+  nextRoomQuizQuestion(roomId);
+}
+
+function nextRoomQuizQuestion(roomId) {
+  const room = rooms.get(roomId);
+  if (!room || !room.quiz || !room.quiz.active) return;
+  const quiz = room.quiz;
+  clearTimeout(quiz.timer);
+  quiz.idx++;
+  if (quiz.idx >= quiz.deck.length) {
+    quiz.active = false;
+    const board = quizLeaderboard(quiz);
+    const winner = board[0] ? `${board[0].name} (${board[0].score} ball)` : 'Yakunlandi';
+    updateRoomQuizBoard(roomId, room, `G‘olib: ${winner}`);
+    broadcast(roomId, { type: 'quiz_end', leaderboard: board });
+    return;
+  }
+  quiz.answered.clear();
+  quiz.startedAt = Date.now();
+  const item = QUIZ_BANK[quiz.deck[quiz.idx]];
+  const board = quizLeaderboard(quiz);
+  updateRoomQuizBoard(roomId, room, `Savol ${quiz.idx + 1}/10 · ${item.q.slice(0, 44)}`);
+  broadcast(roomId, {
+    type: 'quiz_question',
+    index: quiz.idx,
+    total: quiz.deck.length,
+    q: item.q,
+    o: item.o,
+    duration: 15,
+    leaderboard: board,
+  });
+  quiz.timer = setTimeout(() => {
+    const curRoom = rooms.get(roomId);
+    if (!curRoom || !curRoom.quiz || !curRoom.quiz.active) return;
+    broadcast(roomId, {
+      type: 'quiz_reveal',
+      index: quiz.idx,
+      correctIndex: item.a,
+      leaderboard: quizLeaderboard(quiz),
+    });
+    quiz.timer = setTimeout(() => nextRoomQuizQuestion(roomId), 2600);
+  }, 15000);
+}
+
 function getOrCreateRoom(roomId, password) {
   if (rooms.has(roomId)) return { room: rooms.get(roomId), created: false };
   const cleanPass = String(password || '').trim().slice(0, 32);
@@ -555,6 +666,33 @@ wss.on('connection', (ws, req) => {
         const d2 = (peer.state.x - me.x) ** 2 + (peer.state.z - me.z) ** 2;
         if (d2 <= 22 * 22) peer.ws.send(raw);
       }
+    } else if (msg.type === 'quiz_start') {
+      if (now - limits.emote < 1000) return;
+      limits.emote = now;
+      startRoomQuiz(roomId, client.state.name);
+    } else if (msg.type === 'quiz_answer') {
+      const quiz = room.quiz;
+      if (!quiz || !quiz.active || quiz.idx < 0 || quiz.idx >= quiz.deck.length) return;
+      if (quiz.answered.has(id)) return;
+      const choice = Number(msg.choice);
+      if (!Number.isInteger(choice) || choice < 0 || choice > 3) return;
+      quiz.answered.add(id);
+      const item = QUIZ_BANK[quiz.deck[quiz.idx]];
+      const ok = choice === item.a;
+      const elapsed = Math.max(0, (Date.now() - quiz.startedAt) / 1000);
+      const pts = ok ? Math.round(100 + Math.max(0, 15 - elapsed) * 3.4) : 0;
+      const rec = quiz.scores.get(id) || { name: client.state.name, faculty: client.state.faculty, score: 0, correct: 0 };
+      rec.score += pts;
+      if (ok) rec.correct++;
+      quiz.scores.set(id, rec);
+      const board = quizLeaderboard(quiz);
+      ws.send(JSON.stringify({ type: 'quiz_ack', ok, pts, correctIndex: item.a, leaderboard: board }));
+      broadcast(roomId, { type: 'quiz_scores', leaderboard: board }, id);
+      if (quiz.answered.size >= room.players.size) {
+        clearTimeout(quiz.timer);
+        broadcast(roomId, { type: 'quiz_reveal', index: quiz.idx, correctIndex: item.a, leaderboard: board });
+        quiz.timer = setTimeout(() => nextRoomQuizQuestion(roomId), 2200);
+      }
     } else if (msg.type === 'rtc_offer' || msg.type === 'rtc_answer' || msg.type === 'rtc_ice') {
       if(now-limits.rtc>=1000){limits.rtc=now;limits.count=0}
       if(++limits.count>120)return;
@@ -581,8 +719,10 @@ wss.on('connection', (ws, req) => {
         }
       }
       room.players.delete(id);
-      if (room.players.size === 0) rooms.delete(roomId);
-      else broadcast(roomId, { type: 'leave', id, count: room.players.size });
+      if (room.players.size === 0) {
+        if (room.quiz?.timer) clearTimeout(room.quiz.timer);
+        rooms.delete(roomId);
+      } else broadcast(roomId, { type: 'leave', id, count: room.players.size });
     }
   });
 });

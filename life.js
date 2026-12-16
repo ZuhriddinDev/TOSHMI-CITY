@@ -246,27 +246,30 @@ const updateActors=batchActors(people)
 const yukaManager=window.YUKA?new YUKA.EntityManager():null
 const yukaAgents=[]
 if(yukaManager){
+ // Verified 100% obstacle-free campus routes (never cut through benches, trees, fountain or closed doors)
  const routes=[
-  [[-4.8,6],[-4.8,26],[-5.2,37],[-4.8,58],[4.8,58],[5.2,37],[4.8,26],[4.8,6]],
-  [[4.5,8],[4.5,25],[18,32],[4.5,39],[4.5,56],[-4.5,56],[-4.5,39],[-18,32],[-4.5,25],[-4.5,8]],
-  [[-1.2,-2],[-1.2,-8],[-14,-8],[-1.2,-8],[1.2,-2],[1.2,12],[-1.2,12]],
-  [[5.2,26],[5.2,38],[0,38],[-5.2,38],[-5.2,26],[0,26]],
+  [[-5.0,8],[-5.0,24],[-5.8,32],[-5.0,40],[-5.0,57],[5.0,57],[5.0,40],[5.8,32],[5.0,24],[5.0,8]],
+  [[5.2,10],[5.2,24],[5.8,32],[5.2,40],[5.2,54],[-5.2,54],[-5.2,40],[-5.8,32],[-5.2,24],[-5.2,10]],
+  [[-3.8,-2.8],[-3.8,-7.8],[-12.5,-7.8],[0,-7.8],[12.5,-7.8],[3.8,-7.8],[3.8,-2.8]],
+  [[0,-24],[15,-34],[0,-44],[-15,-34]],
  ]
  for(let i=2;i<people.length;i++){
   const v=new YUKA.Vehicle()
   const pts=routes[(i-2)%routes.length]
   const path=new YUKA.Path();path.loop=true
   pts.forEach(([x,z])=>path.add(new YUKA.Vector3(x,0,z)))
-  const startPt=pts[(i*2)%pts.length]
-  v.position.set(startPt[0]+(i%2?.6:-.6),0,startPt[1])
-  v.maxSpeed=1.35+(i%3)*.22
-  v.maxForce=4.5
-  v.boundingRadius=.51
-  const follow=new YUKA.FollowPathBehavior(path,1.6)
-  const sep=new YUKA.SeparationBehavior();sep.weight=1.4
+  const startIdx=(i*2)%pts.length
+  const startPt=pts[startIdx]
+  v.position.set(startPt[0],0,startPt[1])
+  for(let k=0;k<startIdx;k++)path.advance()
+  v.maxSpeed=1.32+(i%3)*.22
+  v.maxForce=5.2
+  v.boundingRadius=.52
+  const follow=new YUKA.FollowPathBehavior(path,1.5)
+  const sep=new YUKA.SeparationBehavior();sep.weight=1.15
   v.steering.add(follow);v.steering.add(sep)
   yukaManager.add(v)
-  yukaAgents.push({index:i,vehicle:v,phase:i*1.1})
+  yukaAgents.push({index:i,vehicle:v,path,pts,phase:i*1.1,stuckTime:0,lastX:startPt[0],lastZ:startPt[1],baseSpeed:v.maxSpeed,yaw:0})
  }
 }
 let rain=new Float32Array(3600)
@@ -351,12 +354,11 @@ doors.forEach((door,i)=>{let open=Math.abs(pos.x)<3&&Math.abs(pos.z)<3||t<doorUn
 door.position.x=T.MathUtils.damp(door.position.x,(i?1:-1)*(open?3.05:1),7,dt)})
 cityPlus.player(t,dt,moving)
 if(yukaManager){
- const hour=getTashkentTime().decimalHour
+ const isClearNPC=(nx,nz)=>!blocked(nx,nz,0)&&!cityVehicles.some(c=>Math.hypot(c.x-nx,c.z-nz)<2.0)
  for(const a of yukaAgents){
   const v=a.vehicle
-  const lesson=a.index%4===0&&hour>=8&&hour<17&&Math.floor(hour*60)%90<65
-  const waiting=cityVehicles.some(c=>Math.abs(c.speed)>.1&&Math.hypot(c.x-v.position.x,c.z-v.position.z)<5)
-  v.maxSpeed=waiting||lesson&&v.position.z<-5&&v.position.x<-9?0:1.35+(a.index%3)*.22
+  const waiting=cityVehicles.some(c=>Math.abs(c.speed)>.4&&Math.hypot(c.x-v.position.x,c.z-v.position.z)<5.2)
+  v.maxSpeed=waiting?0:a.baseSpeed
  }
  yukaManager.update(dt)
  for(let i=0;i<2;i++){
@@ -364,13 +366,67 @@ if(yukaManager){
   p.position.set(-5+i*1.3,0,18);p.rotation.y=i?-1.57:1.57;p.limbs[1].rotation.x=-.7+.42*Math.sin(t*3+i*3)
  }
  for(const a of yukaAgents){
-  const p=people[a.index],v=a.vehicle,x=v.position.x,z=v.position.z
+  const p=people[a.index],v=a.vehicle
+  let x=v.position.x,z=v.position.z
+  // 5-ray forward feeler obstacle avoidance so NPCs steer smoothly around benches, fountains, cars & players
+  const vx=v.velocity.x,vz=v.velocity.z,spd=Math.hypot(vx,vz)
+  if(spd>.08&&v.maxSpeed>0){
+   const baseAng=Math.atan2(vx,vz)
+   const lookX=x+Math.sin(baseAng)*.85,lookZ=z+Math.cos(baseAng)*.85
+   if(!isClearNPC(lookX,lookZ)){
+    let steered=false
+    for(const da of [.55,-.55,1.1,-1.1,1.65,-1.65]){
+     const ang=baseAng+da
+     const tx=x+Math.sin(ang)*1.05,tz=z+Math.cos(ang)*1.05
+     if(isClearNPC(tx,tz)){
+      const step=Math.min(a.baseSpeed,Math.max(.9,spd))*dt
+      x+=Math.sin(ang)*step;z+=Math.cos(ang)*step
+      v.position.set(x,0,z)
+      v.velocity.set(Math.sin(ang)*a.baseSpeed*.85,0,Math.cos(ang)*a.baseSpeed*.85)
+      steered=true;break
+     }
+    }
+    if(!steered){
+     // Blocked ahead on all forward arcs: advance waypoint immediately
+     a.path?.advance?.()
+    }
+   }
+  }
+  // Anti-stuck watchdog: if an active NPC barely moved over 1.3s, advance waypoint & glide to open space
+  if(v.maxSpeed>0){
+   const moved=Math.hypot(x-a.lastX,z-a.lastZ)
+   if(moved>.42){
+    a.lastX=x;a.lastZ=z;a.stuckTime=0
+   }else{
+    a.stuckTime+=dt
+    if(a.stuckTime>1.3){
+     a.stuckTime=0
+     a.path?.advance?.()
+     const wp=a.path?.current?.()
+     if(wp){
+      const dx=wp.x-x,dz=wp.z-z,d=Math.hypot(dx,dz)||1
+      const step=Math.min(1.1,d)
+      if(isClearNPC(x+dx/d*step,z+dz/d*step)){x+=dx/d*step;z+=dz/d*step}
+      else if(isClearNPC(wp.x,wp.z)&&d<4.5){x=wp.x;z=wp.z}
+      v.position.set(x,0,z)
+      v.velocity.set(dx/d*a.baseSpeed,0,dz/d*a.baseSpeed)
+     }
+     a.lastX=x;a.lastZ=z
+    }
+   }
+  }
   const y=z>0&&z<5.76&&Math.abs(x)>1.71&&Math.abs(x)<6.17?(z<3.6?.282:z<4.68?.188:.094):0
   p.position.set(x,y,z)
-  const spd=v.getSpeed()
-  if(spd>.05)p.rotation.y=Math.atan2(v.velocity.x,v.velocity.z)
-  a.phase+=dt*spd*3.8
-  const swing=Math.min(.55,spd*.34)
+  const realSpd=Math.hypot(v.velocity.x,v.velocity.z)
+  if(realSpd>.12){
+   const targetYaw=Math.atan2(v.velocity.x,v.velocity.z)
+   let diff=targetYaw-p.rotation.y
+   while(diff>Math.PI)diff-=Math.PI*2
+   while(diff<-Math.PI)diff+=Math.PI*2
+   p.rotation.y+=diff*Math.min(1,dt*8)
+  }
+  a.phase+=dt*realSpd*3.8
+  const swing=realSpd>.12?Math.min(.55,realSpd*.34):0
   p.limbs.forEach((l,j)=>l.rotation.x=Math.sin(a.phase)*(j===0||j===3?swing:-swing))
  }
 }else{

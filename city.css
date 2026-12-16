@@ -257,3 +257,160 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 @media(max-width:760px){#mpModal.editing .mp-studio-grid{grid-template-columns:1fr}}
 
 .cityPanel{width:min(410px,90vw);background:linear-gradient(140deg,#112f45f7,#071725ec);border:1px solid #99d8ff40;color:white;border-radius:24px;padding:32px;box-shadow:0 25px 80px #0007}.cityPanel::backdrop{background:#04101b70;backdrop-filter:blur(6px)}.cityPanel small{color:#caff42;letter-spacing:.23em;font-weight:900}.cityPanel h2{font-size:36px;margin:12px 0 25px}.cityPanel button{width:100%;margin:5px 0;text-align:left}.cityPanel label{display:flex;gap:12px;margin:20px 0}.cleanFilm #hud{display:none!important}#recStatus:not(:empty){position:fixed;top:18px;right:24px;z-index:9999;background:#130c16d9;color:#ff6767;font:bold 15px monospace;border-radius:10px;padding:12px;pointer-events:none}
+
+/* ============================================================================
+   AAA 401 ZAKOVAT QUIZ & 102 3D ANATOMY ATLAS MODALS
+   ============================================================================ */
+dialog.aaa-addon{width:min(680px,95vw);padding:20px 22px;border-radius:24px;background:radial-gradient(ellipse at 20% 0%,#163c5a 0%,#091b2d 52%,#05101c 100%);border:1px solid #ffffff26;box-shadow:0 36px 110px #000d}
+dialog.aaa-addon h2{margin:0;font:900 24px/1.1 Arial;letter-spacing:-.4px}
+dialog.aaa-addon h2:before{display:none}
+dialog.aaa-anatomy{width:min(960px,96vw)}
+.ad-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #ffffff1a}
+.qz-hero p{font-size:15px;color:#d6e8f5;line-height:1.6;margin:0 0 16px}
+.qz-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.qz-actions button{flex:1;min-width:180px;justify-content:center}
+.qz-meta{display:flex;justify-content:space-between;align-items:center;font:700 13.5px Arial;color:#b8d4e6;margin-bottom:8px}
+.qz-bar{height:8px;border-radius:999px;background:#ffffff16;overflow:hidden;margin-bottom:14px}
+.qz-bar div{height:100%;background:linear-gradient(90deg,#caff42,#38bdf8);transition:width .12s linear}
+.qz-q{font:800 18px/1.4 Arial;color:#fff;background:#ffffff0b;border:1px solid #ffffff1a;border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.qz-opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.qz-opt{display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;padding:12px 14px!important;border-radius:13px!important;background:#0c2337!important;color:#eef6fd!important;border:1.5px solid #ffffff22!important;font:700 13.5px/1.35 Arial!important;transition:.15s}
+.qz-opt span{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#ffffff14;color:#caff42;font:900 12px Arial;flex-shrink:0}
+.qz-opt:hover:not(:disabled){border-color:#caff42!important;background:#143854!important;transform:none!important}
+.qz-opt.picked{border-color:#38bdf8!important;background:#103857!important}
+.qz-opt.ok{border-color:#22c55e!important;background:#12442c!important;color:#d9ffe6!important}
+.qz-opt.bad{border-color:#ef4444!important;background:#4a1720!important;color:#ffd5dc!important}
+.qz-sublbl{font:800 10.5px Arial;letter-spacing:2px;color:#caff42;margin:6px 0 7px}
+.qz-board{display:flex;flex-direction:column;gap:6px}
+.qz-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-radius:11px;background:#ffffff0a;border:1px solid #ffffff16;font-size:13px}
+.qz-row.me{border-color:#caff4288;background:#caff4216}
+.qz-row strong{color:#caff42;white-space:nowrap}
+.qz-row small{color:#96b5ca;margin-left:6px;font-size:11.5px}
+.qz-empty{font-size:13px;color:#93b0c4;padding:8px 2px}
+.qz-done h3{margin:0 0 6px;font:900 22px Arial;color:#caff42}
+
+/* 102 3D Anatomy Studio */
+.an-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:stretch}
+.an-stage{position:relative;min-height:360px;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 42%,#1a4466 0%,#0a2036 62%,#05111e 100%);border:1px solid #38bdf844;box-shadow:inset 0 0 44px #0009;touch-action:none}
+#anatCanvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#anatCanvas:active{cursor:grabbing}
+.an-stage-hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#061422cc;border:1px solid #ffffff20;padding:5px 12px;border-radius:999px;font:700 11.5px Arial;color:#c4deee;white-space:nowrap;pointer-events:none}
+.an-panel{display:flex;flex-direction:column;gap:10px}
+.an-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.an-tabs button{justify-content:center;padding:10px 12px!important;border-radius:12px!important;background:#0c2337!important;color:#dbeaf5!important;border:1.5px solid #ffffff22!important;font:800 13px Arial!important}
+.an-tabs button.active{background:linear-gradient(135deg,#19486b,#0f304a)!important;border-color:#caff42!important;color:#fff!important}
+.an-card{background:linear-gradient(145deg,#10314d,#081c2e);border:1px solid #38bdf844;border-radius:16px;padding:14px 16px}
+.an-card.quiz{border-color:#caff4288;background:linear-gradient(145deg,#1a3b2c,#091f2a)}
+.an-kicker{display:block;font:800 11px Arial;letter-spacing:1.6px;color:#caff42;text-transform:uppercase;margin-bottom:5px}
+.an-card b{display:block;font:900 19px Arial;color:#fff;margin-bottom:6px}
+.an-card p{margin:0;font-size:13.5px;color:#d2e5f2;line-height:1.55}
+.an-target{font:900 20px Arial;color:#caff42;margin:6px 0 8px}
+.an-target small{display:block;font:700 13px Arial;color:#9cd4f5;margin-top:2px}
+.an-chips{display:flex;flex-wrap:wrap;gap:6px}
+.an-chip{padding:7px 11px!important;border-radius:10px!important;background:#0c2337!important;color:#d6e8f5!important;border:1px solid #ffffff20!important;font:700 12px Arial!important}
+.an-chip.active{background:#caff42!important;color:#081c2c!important;border-color:#caff42!important}
+
+/* ============================================================================
+   TAPPABLE 1-8 ELEVATOR FLOOR PAD (MOBILE + DESKTOP)
+   ============================================================================ */
+#liftPad{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);width:min(350px,92vw);background:#07192bf2;border:1.5px solid #caff4288;border-radius:20px;padding:14px 16px;pointer-events:auto;z-index:20;box-shadow:0 24px 70px #000c;backdrop-filter:blur(16px)}
+.lp-title{font:800 12px Arial;letter-spacing:1.6px;color:#caff42;text-align:center;margin-bottom:10px}
+.lp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.lp-grid button{justify-content:center;padding:11px 6px;border-radius:11px;background:#0f2a42;color:#f1f8fc;border:1px solid #ffffff26;font:800 13px Arial}
+.lp-grid button.cur,.lp-grid button:hover{background:#caff42;color:#081a28;border-color:#caff42}
+.lp-close{width:100%;justify-content:center;padding:9px;border-radius:10px;background:#ffffff14;color:#dcebf5;font:700 12.5px Arial}
+
+/* ============================================================================
+   AAA MOBILE TOUCH CONTROLS (FLOATING JOYSTICK + LOOK PAD + CONTEXT BUTTONS)
+   ============================================================================ */
+body.is-touch{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.is-touch #help{display:none!important}
+body.is-touch #dot{opacity:.55}
+#mobileControls{position:absolute;inset:0;pointer-events:none;z-index:9;touch-action:none}
+.mt-look{position:absolute;top:0;right:0;bottom:0;left:42%;pointer-events:auto;touch-action:none}
+.mt-joy-zone{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:146px;height:146px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}
+.mt-joy-base{width:118px;height:118px;border-radius:50%;background:radial-gradient(circle,rgba(10,30,48,.48),rgba(6,18,32,.72));border:2px solid rgba(255,255,255,.26);box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px);transition:border-color .15s,box-shadow .15s}
+.mt-joy-base.active{border-color:#caff42a6;box-shadow:0 12px 36px rgba(0,0,0,.55),0 0 22px rgba(202,255,66,.22)}
+.mt-joy-base.sprinting{border-color:#caff42;box-shadow:0 0 28px rgba(202,255,66,.5)}
+.mt-joy-knob{width:50px;height:50px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ecff9e,#b7f022 72%);border:2px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.5);will-change:transform}
+.mt-top-bar{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:7px;pointer-events:auto;z-index:11}
+.mt-btn{pointer-events:auto;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;border:1.5px solid rgba(255,255,255,.24);background:rgba(7,22,38,.78);color:#f2f8fc;backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.45);justify-content:center;transition:transform .08s,border-color .15s,background .15s}
+.mt-btn:hover{transform:none;filter:none}
+.mt-btn.pressed{transform:scale(.92)!important;border-color:#caff42!important;background:rgba(202,255,66,.26)!important}
+.mt-sm{width:42px;height:42px;padding:0!important;border-radius:12px!important;font-size:18px!important;gap:0!important}
+.mt-foot-box{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,auto);gap:10px;align-items:end;justify-items:end;pointer-events:none;z-index:11}
+.mt-act{flex-direction:column;gap:2px!important;min-width:74px;height:66px;padding:6px 10px!important;border-radius:16px!important}
+.mt-act b{font:900 18px/1 Arial;color:#caff42;letter-spacing:0}
+.mt-act span{font:700 10px/1.1 Arial;color:#d6e8f5;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-act.ready{background:linear-gradient(135deg,#d8ff66,#b2ed1d)!important;border-color:#fff!important;box-shadow:0 0 26px rgba(202,255,66,.55)!important;animation:mtPulse 1.3s ease-in-out infinite}
+.mt-act.ready b,.mt-act.ready span{color:#071a28!important}
+@keyframes mtPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.mt-round{width:56px;height:56px;padding:0!important;border-radius:50%!important;font:900 22px Arial!important;gap:0!important}
+.mt-voice{border-color:#22c55e88!important}
+.mt-voice.pressed{background:#22c55e!important;color:#061a10!important}
+.mt-drive-box{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;align-items:flex-end;pointer-events:none;z-index:11}
+.mt-drive-top{display:flex;gap:7px}
+.mt-pill{padding:9px 13px!important;border-radius:999px!important;font:800 12px Arial!important;gap:4px!important}
+.mt-drive-pedals{display:flex;gap:9px;align-items:flex-end}
+.mt-pedal{flex-direction:column;gap:2px!important;width:68px;height:78px;padding:8px!important;border-radius:16px!important;font:900 13px Arial!important}
+.mt-pedal small{margin:0!important;font-size:10px!important;color:#c9dfee!important}
+.mt-gas{height:94px!important;background:linear-gradient(180deg,rgba(202,255,66,.88),rgba(148,214,22,.92))!important;color:#071a28!important;border-color:#eeffb0!important}
+.mt-gas small{color:#071a28!important}
+.mt-rev{background:linear-gradient(180deg,rgba(220,58,72,.82),rgba(145,25,38,.9))!important;border-color:#ff949e88!important}
+.mt-hand{height:64px!important;width:58px!important;font-size:11.5px!important}
+
+/* ============================================================================
+   FULL MOBILE RESPONSIVE LAYOUT (PORTRAIT & LANDSCAPE PHONES)
+   ============================================================================ */
+@media(max-width:900px){
+ #menu{padding:20px 18px!important;align-items:flex-end!important;justify-content:flex-start!important}
+ .hero-banner img{object-position:66% 42%}
+ .hero-vignette{background:linear-gradient(180deg,rgba(4,12,24,.64) 0%,rgba(4,12,24,.10) 34%,rgba(4,12,24,.88) 76%,rgba(4,12,24,.96) 100%)}
+ #menu header{left:14px;right:14px;top:max(12px,env(safe-area-inset-top));gap:8px}
+ .brand{padding:7px 11px 7px 9px;gap:9px;border-radius:13px}
+ .brand svg{width:30px;height:30px}
+ .brand b{font-size:13px;letter-spacing:1.6px}
+ .brand-sub{font-size:8.5px;letter-spacing:1.2px}
+ .server-pill{height:34px;padding:0 11px;font-size:11px;gap:6px}
+ .header-right .icon{height:34px;min-width:34px;padding:0 10px;font-size:11.5px}
+ .hero-block{margin:0 0 12px}
+ #menu h1{font-size:clamp(38px,11vw,64px)!important;margin:0 0 8px}
+ .menu-stack{width:min(340px,calc(100vw - 36px));gap:7px;margin-bottom:26px}
+ .menu-stack button{padding:11px 16px!important;font-size:14px!important;border-radius:12px!important}
+ #loadStatus{bottom:8px;right:14px;font-size:10.5px;padding:5px 10px}
+ #locationName{left:10px!important;top:max(10px,env(safe-area-inset-top))!important;padding:8px 12px!important;font-size:12px!important;line-height:1.35!important;border-radius:12px!important;max-width:calc(100vw - 124px)}
+ #locationName kbd,.is-touch #locationName .loc-keys{display:none}
+ .mt-top-bar{top:max(66px,calc(env(safe-area-inset-top) + 56px))!important;left:10px!important;transform:none!important;gap:6px!important;flex-wrap:wrap;max-width:calc(100vw - 124px)}
+ .mt-sm{width:38px!important;height:38px!important;font-size:16px!important;border-radius:11px!important}
+ #map:not(.big){width:94px!important;height:94px!important;right:10px!important;top:max(10px,env(safe-area-inset-top))!important;border-radius:14px!important}
+ #map.big{left:50%!important;top:44%!important;width:min(94vw,60vh)!important;height:min(94vw,60vh)!important}
+ #navigatorPanel{left:3vw!important;right:3vw!important;top:auto!important;bottom:10px!important;width:auto!important;max-width:none!important;max-height:38vh!important;padding:12px!important}
+ #mapTools{right:14px!important;bottom:42vh!important}
+ #hint{bottom:auto!important;top:max(116px,calc(env(safe-area-inset-top) + 108px))!important;font-size:12px!important;padding:7px 13px!important;border-radius:999px!important;max-width:86vw;text-align:center}
+ #vehicleHud{right:10px!important;top:112px!important;bottom:auto!important;padding:8px 12px!important;min-width:140px!important}
+ .mt-foot-box{bottom:max(28px,env(safe-area-inset-bottom))!important}
+ .mt-joy-zone{bottom:max(24px,env(safe-area-inset-bottom))!important}
+ #vehicleHud .spd{font-size:24px!important}
+ #vehicleHud .vhint{display:none}
+ #mobile{width:min(94vw,390px)!important;margin:auto!important;border-width:4px!important;border-radius:26px!important;padding:12px 14px 16px!important}
+ #mpSquadHud{display:none!important}
+ #voiceBadge{left:10px!important;top:64px!important;padding:6px 10px!important;font-size:11px!important}
+ .an-grid{grid-template-columns:1fr}
+ .an-stage{min-height:240px}
+ .qz-opts{grid-template-columns:1fr}
+ dialog{width:95vw!important;max-height:92vh!important;padding:16px!important}
+}
+@media(max-height:500px) and (max-width:960px){
+ #menu{align-items:center!important;padding:12px 18px!important}
+ .hero-vignette{background:linear-gradient(96deg,rgba(4,13,26,.92) 0%,rgba(6,18,34,.72) 32%,rgba(7,21,39,0) 62%)}
+ .hero-block{margin:26px 0 6px}
+ #menu h1{font-size:36px!important;margin:0 0 6px}
+ .menu-stack{width:250px;gap:5px;margin-bottom:0}
+ .menu-stack button{padding:7px 12px!important;font-size:12.5px!important}
+ .mt-joy-zone{width:122px;height:122px;bottom:10px;left:12px}
+ .mt-joy-base{width:100px;height:100px}
+ .mt-joy-knob{width:42px;height:42px}
+ .mt-foot-box{bottom:10px;right:12px;gap:7px}
+ .mt-act{min-width:64px;height:54px}
+ .mt-round{width:46px;height:46px;font-size:18px!important}
+}

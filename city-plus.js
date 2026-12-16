@@ -199,7 +199,7 @@ const cityPlus=(()=>{
   }
  }
  function vehicleNear(x,z){
-  return [...trafficCars,...cityBuses,...cityVehicles].some(v=>{
+  return [...trafficCars,...cityBuses,...cityVehicles.filter(v=>Math.abs(v.speed||0)>.4)].some(v=>{
    const p=v.mesh.position
    return (p.x-x)**2+(p.z-z)**2<13
   })

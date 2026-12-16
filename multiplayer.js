@@ -906,6 +906,8 @@ function mpConnect(opts = {}) {
     if (typeof mobile !== 'undefined' && mobile.open && document.getElementById('pBankCard')) renderPhoneApp('bank');
    }
   } else if (['rtc_offer','rtc_answer','rtc_ice'].includes(msg.type)) {radioPTT.signal(msg)
+  } else if (['quiz_question','quiz_ack','quiz_scores','quiz_reveal','quiz_end'].includes(msg.type)) {
+   if (typeof zakovat !== 'undefined') zakovat.onServerMsg(msg);
   } else if (msg.type === 'voice_state') {
    const entry = mpState.players.get(msg.id);
    if (entry) { entry.state.voice = !!msg.on; refreshAvatarTag(entry); }

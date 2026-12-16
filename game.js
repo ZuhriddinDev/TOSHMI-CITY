@@ -151,10 +151,10 @@ const drops=new T.InstancedMesh(shapes[2],new T.MeshBasicMaterial({color:0xc4e8e
 let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,fz+5.5),campusRoot=null,lastMap=-1
 const moveVel=new T.Vector3()
 let walkBob=0
-let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80,lang:"uz"}
+let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80,lang:"uz",touch:"auto"}
 try{Object.assign(prefs,JSON.parse(localStorage.toshmi))}catch{}
 function apply(){
-weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;if(typeof lang!=='undefined')lang.value=prefs.lang||'uz';renderScale=1;renderMs=16.7
+weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;if(typeof lang!=='undefined')lang.value=prefs.lang||'uz';if(typeof touchMode!=='undefined')touchMode.value=prefs.touch||'auto';renderScale=1;renderMs=16.7
 sun.shadow.mapSize.setScalar(+quality.value>=1.5?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
 lawn.visible=quality.value!=='0.75'
 lawn.count=Math.floor(blades*(quality.value==='1.5'?1:.36))
@@ -164,13 +164,13 @@ if(typeof applyLanguage==='function')applyLanguage()
 resize()}
 apply()
 settings.onclick=()=>{apply();options.showModal()}
-done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz'}
+done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz',touch:typeof touchMode!=='undefined'?touchMode.value:'auto'}
 try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){
 large=on;navigatorPanel.hidden=!on;if(typeof mapTools!=='undefined')mapTools.hidden=!on;keys={};help.hidden=on
-if(on){layer.value=level||pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36?level:-1;layer.onchange();document.exitPointerLock()}
-else if(active&&!document.pointerLockElement)r.domElement.requestPointerLock()?.catch(()=>{})
+if(on){layer.value=level||pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36?level:-1;layer.onchange();document.exitPointerLock?.()}
+else if(active&&!document.pointerLockElement&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))r.domElement.requestPointerLock?.()?.catch?.(()=>{})
 map.classList.toggle('big',on);map.hidden=!on&&!prefs.mini
 map.width=map.height=on?1400:410
 hint.hidden=!on;hint.textContent='M   ·   Yopish'}
@@ -180,11 +180,13 @@ startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){pauseGame()}
-play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen())pause()}
-onblur=()=>{if(active)pause()}
+play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.()?.catch?.(()=>{})
+const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
+onblur=()=>{if(active&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onkeydown=e=>{if(pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
+if(typeof quizModal!=='undefined'&&quizModal.open){if(e.code==='Escape'){e.preventDefault();zakovat.close()}return}
+if(typeof anatomyModal!=='undefined'&&anatomyModal.open){if(e.code==='Escape'){e.preventDefault();anatomyAtlas.close()}return}
 if(tabBoard.open){if(e.code==='Tab'||e.code==='Escape'){e.preventDefault();toggleTabBoard(false)}return}
 if(boardModal.open){if(e.code==='Escape'){e.preventDefault();boardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
 if(blackboardModal.open){if(e.code==='Escape'){e.preventDefault();blackboardModal.close();if(active&&!large)r.domElement.requestPointerLock?.()?.catch(()=>{})}return}
@@ -216,7 +218,7 @@ navigationUI()
 let {x,z}=pos
 let zone=cityState.interior?[0,0,cityState.interior.name]:z< -20&&z> -48&&Math.abs(x)<24?zones[2]:zones.reduce((a,b)=>Math.hypot(x-b[0],z-b[1])<Math.hypot(x-a[0],z-a[1])?b:a)
 const mpTag=typeof mpState!=='undefined'&&mpState.connected?' · <span style="color:#caff42">🟢 '+mpState.count+' onlayn</span>':''
-locationName.innerHTML='<b>TOSHMI CITY</b>'+mpTag+'<br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon'
+locationName.innerHTML='<b>TOSHMI CITY</b>'+mpTag+'<br>'+(level?(level+1)+'-qavat':zone[2])+'<span class="loc-keys">　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon</span>'
 if(map.hidden)return
 let indoor=large&&+layer.value>=0,size=map.width,k=large?(indoor?16.2:10.5)*zoom:5.4
 g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1e30';g.fillRect(0,0,size,size)
@@ -341,9 +343,13 @@ if(pausePanel.open){requestAnimationFrame(frame);return}
 if(active){
 if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
-const input=new T.Vector3((keys.KeyD?1:0)-(keys.KeyA?1:0),0,(keys.KeyS?1:0)-(keys.KeyW?1:0))
-const sprinting=!!(keys.ShiftLeft||keys.ShiftRight)&&input.lengthSq()>0
-const targetSpeed=sprinting?9.2:5
+const ti=window.touchInput
+const ix=((keys.KeyD?1:0)-(keys.KeyA?1:0))+(ti?ti.x:0)
+const iz=((keys.KeyS?1:0)-(keys.KeyW?1:0))+(ti?ti.z:0)
+const input=new T.Vector3(T.MathUtils.clamp(ix,-1,1),0,T.MathUtils.clamp(iz,-1,1))
+const sprinting=(!!(keys.ShiftLeft||keys.ShiftRight)||(ti&&ti.sprint))&&input.lengthSq()>0
+const mag=Math.min(1,input.length())
+const targetSpeed=(sprinting?9.2:5)*mag
 const desired=input.lengthSq()?input.normalize().applyAxisAngle(new T.Vector3(0,1,0),yaw).multiplyScalar(targetSpeed):new T.Vector3()
 if(liftMenu)desired.setScalar(0)
 const accel=desired.lengthSq()?(jump?5:14):(jump?2:12)
@@ -377,6 +383,8 @@ document.body.classList.toggle('travelling',!!ride&&active&&!large)
 const isWalking=active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3
 interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,isWalking)
 if(typeof updateMultiplayer==='function')updateMultiplayer(t,dt,isWalking)
+if(typeof anatomyAtlas!=='undefined')anatomyAtlas.updateWorld(t)
+if(typeof mobileTouch!=='undefined')mobileTouch.syncVisibility()
 sky.material.uniforms.cloudTime??={value:0};sky.material.uniforms.cloudTime.value=t;sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){

@@ -67,6 +67,8 @@ const ACH_LIST = [
  { id: 'driver', icon: '🚗', uz: 'Haydovchi talaba', ru: 'Студент-водитель', en: 'Campus Driver', desc: '3D avtomobilni haydab ko‘ring' },
  { id: 'board401', icon: '📝', uz: '401-doska muallifi', ru: 'Автор доски 401', en: 'Room 401 Author', desc: '401-xona jonli doskasiga yozing' },
  { id: 'online', icon: '🌐', uz: 'Onlayn talaba', ru: 'Онлайн студент', en: 'Online Student', desc: 'Multiplayer xonasiga qo‘shiling' },
+ { id: 'quizChamp', icon: '🧠', uz: 'Zakovat chempioni', ru: 'Чемпион Заковат', en: 'Quiz Champion', desc: '401-zalda TDTU Zakovat viktorinasida g‘olib bo‘ling' },
+ { id: 'anatomyPro', icon: '🫀', uz: 'Anatomiya bilimdoni', ru: 'Знаток анатомии', en: 'Anatomy Pro', desc: '102-xonada 3D Anatomiya amaliy testini topshiring' },
 ];
 
 const achState = { unlocked: {}, floors: {} };

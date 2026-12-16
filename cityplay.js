@@ -81,7 +81,7 @@ function showToast(msg) {
 const DEFAULT_PREFS = {
  quality: '1', sense: 5, fov: 74, mini: true,
  weather: 'clear', period: 'auto', sound: true,
- season: 'Bahor', volume: 80,
+ season: 'Bahor', volume: 80, touch: 'auto',
 };
 
 function setupAAAUI() {
@@ -937,11 +937,19 @@ function renderPhoneApp(app) {
   const list = SCHEDULE.map(([day, tm, room]) => `
    <div class="card"><b>${day} · ${tm}</b><br>${room}<button data-room="${room.slice(0, 3)}" style="margin-top:6px">📍 Yo‘lni ko‘rsatish</button></div>`).join('');
   root.innerHTML = head('🎓 TDTU Jadval') + `
-   <div class="p2p-row" style="margin-bottom:6px">
+   <div class="p2p-row" style="margin-bottom:6px;flex-wrap:wrap">
     <button id="pUniBell">🔔 Qo‘ng‘iroq</button>
+    <button id="pUniAnat">🫀 102 Anatomiya</button>
+    <button id="pUniQuiz">🧠 401 Zakovat</button>
    </div>
    <p class="muted">Toshkent davlat tibbiyot universiteti · 1-korpus</p>${list}`;
   document.getElementById('pUniBell').onclick = () => { if (typeof playSchoolBell === 'function') playSchoolBell(); showToast('🔔 TDTU dars qo‘ng‘irog‘i chalindi!'); };
+  document.getElementById('pUniAnat').onclick = () => {
+   destination = [15, -9.2, '102 · Anatomiya 3D Atlasi', 0]; route(); closePhone(); showToast('🫀 GPS: 102 · Anatomiya 3D Atlasi');
+  };
+  document.getElementById('pUniQuiz').onclick = () => {
+   destination = [-15, -17.6, '401 · TDTU Zakovat', 3]; route(); closePhone(); showToast('🧠 GPS: 401 · TDTU Zakovat (4-qavat)');
+  };
   for (const b of root.querySelectorAll('button[data-room]')) {
    b.onclick = () => {
     const target = zones.find(z => z[2].startsWith(b.dataset.room));
@@ -1059,13 +1067,17 @@ function cityPlayBlocked(x, z) {
 function cityPlayInteract(transportOnly=false) {
  const parked=()=>cityVehicles.filter(c=>Math.hypot(pos.x-c.x,pos.z-c.z)<4.2)
   .sort((a,b)=>Math.hypot(pos.x-a.x,pos.z-a.z)-Math.hypot(pos.x-b.x,pos.z-b.z))[0]
- // 0. Live Foye E'LONLAR notice board & 401 Lecture Hall blackboard
+ // 0. Live Foye E'LONLAR notice board, 102 3D Anatomy Atlas & 401 TDTU Zakovat / Blackboard
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0 && typeof openNoticeBoardModal === 'function') {
   openNoticeBoardModal();
   return true;
  }
- if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.2) < 4.5 && typeof openBlackboardModal === 'function') {
-  openBlackboardModal();
+ if (level === 0 && Math.hypot(pos.x - 15, pos.z + 9.2) < 3.8 && typeof anatomyAtlas !== 'undefined') {
+  anatomyAtlas.open();
+  return true;
+ }
+ if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.0) < 5.0 && typeof zakovat !== 'undefined') {
+  zakovat.open();
   return true;
  }
 
@@ -1219,7 +1231,8 @@ function cityPlayHint() {
  if (cityState.busRide) return 'F · Avtobusdan tushish';
  if (cityState.vehicle) return '';
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0) return 'E · Foye E’lonlar taxtasi (jonli)';
- if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.2) < 4.5) return 'E · 401-xona doskasiga yozish (jonli)';
+ if (level === 0 && Math.hypot(pos.x - 15, pos.z + 9.2) < 3.8) return 'E · 102 Anatomiya 3D Atlasi (Yurak / Skelet)';
+ if (level === 3 && Math.hypot(pos.x + 15, pos.z + 18.0) < 5.0) return 'E · 401 TDTU Zakovat Viktorina / Doska';
  if (!level) {
   const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
   if (door) return 'E · ' + door.name + ' ichiga kirish';
@@ -1378,8 +1391,9 @@ function updateCityPlay(t, dt, light) {
   const v = cityState.vehicle;
   const isDriver = cityState.seatIndex <= 0;
   if (isDriver) {
-   const accel = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-   const turn = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
+   const ti = window.touchInput;
+   const accel = ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) || (ti ? ti.gas : 0);
+   const turn = ((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) || (ti ? ti.steer : 0);
    cityPlus.drive(v,dt,accel,turn);
    v.speed = cityState.speed; v.steer = cityState.steer;
 
@@ -1434,6 +1448,7 @@ function initCityPlay() {
  setupAAAUI();
  if (typeof setupMultiplayerUI === 'function') setupMultiplayerUI();
  if (typeof initFeatures === 'function') initFeatures();
+ if (typeof initCampusAddons === 'function') initCampusAddons();
  buildTrafficAndCrosswalks();
  buildTrafficVehicles();
  spawnParkedVehicles();
