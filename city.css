@@ -5,8 +5,12 @@ dialog h2:before{content:"TDTU  /  TOSHMI CITY";display:block;color:#caff42;font
 dialog .sub{font-size:14px;color:#b8cfe0;margin:0 0 18px}
 dialog nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
 dialog button{font-size:14px;padding:12px 18px;border-radius:10px}
-dialog nav button,#mobile button,#cancelSettings,#resetSettings{background:#ffffff0d;color:#eef6fd;border:1px solid #ffffff24}
-dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover{background:#caff42;color:#0a2136;border-color:#caff42}
+dialog nav button,#mobile button,#cancelSettings,#resetSettings,#mpCancel,#mpLeave,.mp-rooms button{background:#ffffff0d;color:#eef6fd;border:1px solid #ffffff24}
+dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover,.mp-rooms button:hover{background:#caff42;color:#0a2136;border-color:#caff42}
+#mpModal label{margin:0;align-items:center;padding:12px 6px;border-bottom:1px solid #ffffff16;display:flex;justify-content:space-between;gap:16px;font-size:15px}
+#mpModal input,#mpModal select{color:#fff;background:#132d43;border:1px solid #ffffff33;padding:10px 12px;border-radius:9px;min-width:210px;font-size:14px}
+#mpModal .mp-rooms{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#mpModal .mp-rooms button{padding:8px 13px;font-size:12.5px}
 .dlg-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .val-wrap{display:flex;align-items:center;gap:12px;width:48%;justify-content:flex-end}
 .val-wrap input[type=range]{flex:1}

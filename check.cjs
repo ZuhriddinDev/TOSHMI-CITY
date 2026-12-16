@@ -5,6 +5,7 @@ const binary=fs.readFileSync(path.join(root,'campus.glb'))
 assert.equal(binary.toString('ascii',0,4),'glTF')
 assert.ok(binary.equals(Buffer.from(fs.readFileSync(path.join(root,'campus-offline.js'),'utf8').split('"')[1],'base64')))
 const server=http.createServer((req,res)=>{
+ if(req.url==='/api/online'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"online":0,"rooms":{}}')}
  const file=path.basename(req.url.split('?')[0])
  if(!/^[\w.-]+\.(html|js|css|glb|bin|svg|ico|png)$/.test(file)||!fs.existsSync(path.join(root,file))){res.writeHead(file==='favicon.ico'?204:404);return res.end()}
  if(/\.(svg|ico|png|css)$/.test(file)){

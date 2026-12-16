@@ -174,7 +174,7 @@ map.classList.toggle('big',on);map.hidden=!on&&!prefs.mini
 map.width=map.height=on?1400:410
 hint.hidden=!on;hint.textContent='M   ·   Yopish'}
 function start(){
-if(options.open||!campusRoot)return
+if(options.open||guide.open||mpModal.open||!campusRoot)return
 startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
@@ -184,7 +184,7 @@ label.textContent='Davom etish';cam.fov=60;cam.updateProjectionMatrix()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!large&&!mobile.open)pause()}
 onblur=()=>{if(active)pause()}
-onkeydown=e=>{if(options.open||guide.open)return
+onkeydown=e=>{if(options.open||guide.open||mpModal.open)return
 if(mobile.open){if(e.code==='Escape'||e.code==='KeyP'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();closePhone()}return}
 if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!==query)toggleMap(false);return}
 if(active)actions(e)
@@ -203,7 +203,8 @@ function drawMap(){
 navigationUI()
 let {x,z}=pos
 let zone=cityState.interior?[0,0,cityState.interior.name]:z< -20&&z> -48&&Math.abs(x)<24?zones[2]:zones.reduce((a,b)=>Math.hypot(x-b[0],z-b[1])<Math.hypot(x-a[0],z-a[1])?b:a)
-locationName.innerHTML='<b>TOSHMI CITY</b><br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon'
+const mpTag=typeof mpState!=='undefined'&&mpState.connected?' · <span style="color:#caff42">🟢 '+mpState.count+' onlayn</span>':''
+locationName.innerHTML='<b>TOSHMI CITY</b>'+mpTag+'<br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon'
 if(map.hidden)return
 let indoor=large&&+layer.value>=0,size=map.width,k=large?(indoor?16.2:10.5)*zoom:5.4
 g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1e30';g.fillRect(0,0,size,size)
@@ -283,6 +284,16 @@ if(large&&indoor){
  pill(5,-4,'LIFT','#102e47','#caff42','#caff42')
  pill(28,-4.2,'ZINA ↑↓','#102e47','#e2f1fa','#94a3b8')
 }
+// Remote multiplayer players on indoor/campus map
+if(typeof mpState!=='undefined'&&mpState.players.size){
+ const fl=indoor?+layer.value:level
+ for(const p of mpState.players.values()){
+  if(p.state.level!==fl)continue
+  circle(p.state.x,p.state.z,indoor?1.15:1.6,'#ffffff')
+  circle(p.state.x,p.state.z,indoor?.85:1.2,'#a855f7')
+  if(large){g.fillStyle='#ffffff';g.font='800 1.25px Arial';g.textAlign='center';g.fillText(p.state.name,p.state.x,p.state.z-1.7)}
+ }
+}
 // Player vision cone + crisp directional arrow
 g.save();g.translate(x,z);if(indoor)g.scale(.56,.56);else if(large)g.scale(.78,.78);g.rotate(-yaw)
 const vc=g.createRadialGradient(0,0,.4,0,0,7.5)
@@ -350,7 +361,9 @@ for(const m of sceneryCells){
  m.visible=d<110**2;m.count=d>58**2?m.userData.fullCount/2:m.userData.fullCount
 }
 document.body.classList.toggle('travelling',!!ride&&active&&!large)
-interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3)
+const isWalking=active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3
+interiorLight();adapt(rawDt);wind.value=t*(prefs.weather==='rain'||prefs.season==='Qish'?2.7:1.8);life(t,dt,isWalking)
+if(typeof updateMultiplayer==='function')updateMultiplayer(t,dt,isWalking)
 sky.position.copy(cam.position);moveSun()
 
 for(let i=0;i<400;i++){

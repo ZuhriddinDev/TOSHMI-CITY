@@ -198,6 +198,21 @@ function cityMap(g,size){
   g.fillStyle='#ffffff';g.beginPath();g.arc(tx,tz,(large?3.5:2.2)/k,0,7);g.fill()
  }
  g.restore()
+ // Live multiplayer players on city map
+ if(typeof mpState!=='undefined'&&mpState.players.size){
+  for(const p of mpState.players.values()){
+   const [mx,mz]=toCity(p.state.x,p.state.z)
+   const X=dx+mx*k,Z=dz+mz*k
+   if(X<-20||X>size+20||Z<-20||Z>size+20)continue
+   g.fillStyle='#ffffff';g.beginPath();g.arc(X,Z,large?12:7,0,7);g.fill()
+   g.fillStyle='#a855f7';g.beginPath();g.arc(X,Z,large?9:5,0,7);g.fill()
+   if(large){
+    g.font='800 18px Arial';g.textAlign='center';g.textBaseline='middle'
+    g.lineWidth=5;g.strokeStyle='#ffffffef';g.strokeText(p.state.name,X,Z-20)
+    g.fillStyle='#6b21a8';g.fillText(p.state.name,X,Z-20)
+   }
+  }
+ }
  // Live city buses & nearby drivable vehicles on map
  if(typeof cityBuses!=='undefined'){
   for(const b of cityBuses){

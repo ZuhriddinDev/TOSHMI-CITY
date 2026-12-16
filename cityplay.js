@@ -119,9 +119,11 @@ function setupAAAUI() {
    ],
   },
   {
-   title: 'Telefon, Xarita va Tizim',
+   title: 'Telefon, Xarita va Multiplayer',
    items: [
     ['P', 'O‘yin ichidagi smartfonni ochish / yopish'],
+    ['T', 'Tezkor Chat (Onlayn yozishish)'],
+    ['G', 'Salom berish (👋 Emote — Multiplayer)'],
     ['M', 'Katta xarita va GPS navigatorni ochish / yopish'],
     ['G‘ildirak / Sudrash', 'Katta xaritani kattalashtirish va surish'],
     ['Esc', 'Pauza / Asosiy menyu'],
@@ -788,8 +790,11 @@ function renderPhoneApp(app) {
    summonTaxi(kind, di >= 0 ? zones[di] : null);
   };
  } else if (app === 'chat') {
+  const mpBanner = (typeof mpState !== 'undefined' && mpState.connected)
+   ? `<div class="card" style="border-color:#caff4266"><span style="color:#caff42;font-weight:800">🟢 JONLI CHAT · ${mpState.room} (${mpState.count} kishi)</span></div>`
+   : `<div class="card"><span class="muted">Oflayn rejim · Onlayn chat uchun menyudan Multiplayer’ga kiring</span></div>`;
   const msgs = phoneData.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}"><b>${m.from}</b><br>${m.text}</div>`).join('');
-  root.innerHTML = head('TDTU Chat') + `
+  root.innerHTML = head('TDTU Chat') + mpBanner + `
    <div id="chatLog">${msgs}</div>
    <input id="pChatIn" placeholder="Xabar yozing...">
    <button class="primary" id="pChatSend">Yuborish</button>`;
@@ -799,6 +804,8 @@ function renderPhoneApp(app) {
    const inp = document.getElementById('pChatIn');
    const txt = inp.value.trim();
    if (!txt) return;
+   inp.value = '';
+   if (typeof mpSendChat === 'function' && mpSendChat(txt)) return;
    phoneData.chat.push({ from: 'Siz', text: txt, me: true });
    const replies = [
     'Zo‘r! 1-korpus favvora oldida ko‘rishamiz.',
@@ -970,6 +977,17 @@ function cityPlayKey(e) {
   e.preventDefault();
   if (mobile.open) closePhone();
   else openPhone('home');
+  return true;
+ }
+ if (e.code === 'KeyT' && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
+  openPhone('chat');
+  setTimeout(() => document.getElementById('pChatIn')?.focus(), 40);
+  return true;
+ }
+ if (e.code === 'KeyG' && !e.repeat && !ride && !liftMenu) {
+  e.preventDefault();
+  if (typeof mpSendEmote === 'function') mpSendEmote('👋');
   return true;
  }
  if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
@@ -1169,6 +1187,7 @@ function initCityPlay() {
  if (cityState.ready) return;
  initVehicleAssets();
  setupAAAUI();
+ if (typeof setupMultiplayerUI === 'function') setupMultiplayerUI();
  buildTrafficAndCrosswalks();
  buildTrafficVehicles();
  spawnParkedVehicles();
