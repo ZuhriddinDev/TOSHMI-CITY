@@ -73,7 +73,15 @@ backMap.onclick=()=>toggleMap(false)
 layer.onchange=()=>{zoom=1;panX=panZ=0}
 map.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.001),.7,+layer.value<0?42:6)}
 map.onpointerdown=e=>map.setPointerCapture(e.pointerId)
-map.onpointermove=e=>{if(e.buttons){panX+=e.movementX*map.width/map.clientWidth;panZ+=e.movementY*map.height/map.clientHeight}}}
+map.onpointermove=e=>{if(e.buttons){panX+=e.movementX*map.width/map.clientWidth;panZ+=e.movementY*map.height/map.clientHeight}}
+if(typeof zoomIn!=='undefined')zoomIn.onclick=()=>{zoom=T.MathUtils.clamp(zoom*1.45,.7,+layer.value<0?42:6)}
+if(typeof zoomOut!=='undefined')zoomOut.onclick=()=>{zoom=T.MathUtils.clamp(zoom/1.45,.7,+layer.value<0?42:6)}
+if(typeof recenter!=='undefined')recenter.onclick=()=>{
+ if(+layer.value<0){
+  const k=(map.width/Math.max(D.width*.94,D.height))*zoom,[ex,ez]=toCity(pos.x,pos.z)
+  panX=k*(D.left+D.width/2-ex);panZ=k*(D.top+D.height/2-ez)
+ }else{zoom=1;panX=panZ=0}
+}}
 let lastRoute=0
 const stride=2048,total=stride*stride,queue=new Int32Array(total),parent=new Int32Array(total),grids=new Map()
 const indexOfPoint=(x,z)=>(z+1450)*stride+x+860

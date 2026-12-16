@@ -167,7 +167,7 @@ done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value
 try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){
-large=on;navigatorPanel.hidden=!on;keys={};help.hidden=on
+large=on;navigatorPanel.hidden=!on;if(typeof mapTools!=='undefined')mapTools.hidden=!on;keys={};help.hidden=on
 if(on){layer.value=level||pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36?level:-1;layer.onchange();document.exitPointerLock()}
 else if(active&&!document.pointerLockElement)r.domElement.requestPointerLock()?.catch(()=>{})
 map.classList.toggle('big',on);map.hidden=!on&&!prefs.mini
@@ -205,39 +205,113 @@ let {x,z}=pos
 let zone=cityState.interior?[0,0,cityState.interior.name]:z< -20&&z> -48&&Math.abs(x)<24?zones[2]:zones.reduce((a,b)=>Math.hypot(x-b[0],z-b[1])<Math.hypot(x-a[0],z-a[1])?b:a)
 locationName.innerHTML='<b>TOSHMI CITY</b><br>'+(level?(level+1)+'-qavat':zone[2])+'　<kbd>M</kbd> Xarita · <kbd>P</kbd> Telefon'
 if(map.hidden)return
-let indoor=large&&+layer.value>=0,size=map.width,k=large?(indoor?16:10.35)*zoom:5
-g.setTransform(1,0,0,1,0,0);g.fillStyle='#102235';g.fillRect(0,0,size,size)
+let indoor=large&&+layer.value>=0,size=map.width,k=large?(indoor?16.2:10.5)*zoom:5.4
+g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1e30';g.fillRect(0,0,size,size)
 if(!indoor&&(large||Math.abs(x)>38||z>62||z< -47))return cityMap(g,size)
 g.translate(size/2+(large?panX:0),size/2+(large?panZ:0));g.scale(k,k);if(!large)g.translate(-x,-z);else g.translate(0,indoor?10:-3)
 function box(x,z,w,d,c){g.fillStyle=c;g.fillRect(x-w/2,z-d/2,w,d)}
 function circle(x,z,r,c){g.fillStyle=c;g.beginPath();g.arc(x,z,r,0,Math.PI*2);g.fill()}
-box(0,3,80,126,'#477668')
+// Campus grounds & architectural surroundings
+box(0,12,180,220,indoor?'#193444':'#8ea87c')
+box(0,72,180,14,'#d2cec4');box(0,72,180,8.5,'#6b7178')
+box(0,3,80,126,indoor?'#2c524b':'#558c5e')
 for(let [a,b,w,d,angle,type] of roads){
  if(!large&&Math.hypot(a-x,b-z)>66+w/2)continue
- g.save();g.translate(a,b);g.rotate(-angle);box(0,0,w,d,type==='footway'?'#c9c8b4':'#819295');g.restore()}
-box(0,16.5,2,15,'#508553');box(0,48,2,16,'#508553')
-box(-30,-34,12,28,'#cbbfad');box(30,-34,12,28,'#cbbfad')
-box(0,-53,72,10,'#cbbfad')
-box(0,-10*depth,72,20*depth,'#ebdfc9')
-for(let [a,b] of trees)circle(a,b,1.5,'#2e5844')
-for(let [a,b,w,d] of walls)if(!(indoor&&+layer.value>0&&a===0&&b===-14*depth))box(a,b,Math.max(.5,w*2),Math.max(.5,d*2),'#596872')
+ g.save();g.translate(a,b);g.rotate(-angle);box(0,0,w,d,type==='footway'?(indoor?'#aeb7b0':'#e2ddd0'):'#7e8c92');g.restore()}
+box(0,16.5,2,15,indoor?'#3e7054':'#599652');box(0,48,2,16,indoor?'#3e7054':'#599652')
+box(-30,-34,12,28,indoor?'#9ba9b3':'#d5cdc0');box(30,-34,12,28,indoor?'#9ba9b3':'#d5cdc0')
+box(0,-53,72,10,indoor?'#9ba9b3':'#d5cdc0')
+for(let [a,b] of trees){circle(a,b,1.65,indoor?'#21423a':'#2d6941');circle(a-.3,b-.3,.9,indoor?'#2d584d':'#418852')}
+// 1-korpus floor plan with room color-coding & architectural blueprint detail
+box(0,-10*depth,72,20*depth,'#f5f0e6')
 if(indoor){
-for(let j=0;j<12;j++)box(24+j*.68,-8*depth,.55,4*depth,'#80939b')
-if(+layer.value>0)box(0,-20*depth,72,.5,'#596872')}
-circle(fx,fz,4.2,'white');circle(fx,fz,3.8,'#30afd7')
-g.textAlign='center';g.font='bold 2.2px Arial';g.lineWidth=.7;g.strokeStyle='#112337';g.fillStyle='white'
+ box(-15.5,-10*depth,15,19.4,'#e4eff6')
+ box(-29.5,-10*depth,12.8,19.4,'#eaf1f5')
+ box(15.5,-10*depth,15,19.4,'#e8f3eb')
+ box(29.5,-10*depth,12.8,19.4,'#e6ebef')
+ // Subtle 2m architectural grid inside building
+ g.strokeStyle='rgba(20,52,78,.08)';g.lineWidth=.08
+ for(let gx=-36;gx<=36;gx+=2){g.beginPath();g.moveTo(gx,-20);g.lineTo(gx,0);g.stroke()}
+ for(let gz=-20;gz<=0;gz+=2){g.beginPath();g.moveTo(-36,gz);g.lineTo(36,gz);g.stroke()}
+}
+// Desks vs structural walls (styled distinctly!)
+for(let [a,b,w,d] of walls){
+ if(indoor&&+layer.value>0&&a===0&&b===-14*depth)continue
+ const isDesk=w>=.9&&w<=1.1&&d>=.4&&d<=.5&&b<=-10&&b>=-18&&Math.abs(a)>9
+ const isChair=w<=.32&&d<=.32&&b<=-9&&b>=-17&&Math.abs(a)>9
+ if(isDesk)box(a,b,w*2,d*2,'#9c7150')
+ else if(isChair)box(a,b,.55,.45,'#5e7180')
+ else box(a,b,Math.max(.45,w*2),Math.max(.45,d*2),'#233b4f')
+}
+// Lift shaft & Stairwell blueprint detail
+box(5,-4,2.7,2.6,'#1a3852')
+g.strokeStyle='#caff42';g.lineWidth=.14;g.strokeRect(5-1.35,-4-1.3,2.7,2.6)
+if(indoor){
+ box(28,-8,8.2,4.2,'#d7e1e8')
+ for(let j=0;j<13;j++)box(24.1+j*.62,-8*depth,.34,3.8*depth,'#6f8799')
+ g.strokeStyle='#1c3c56';g.lineWidth=.2;g.beginPath();g.moveTo(25.2,-8);g.lineTo(30.8,-8);g.moveTo(29.8,-8.8);g.lineTo(30.8,-8);g.lineTo(29.8,-7.2);g.stroke()
+ if(+layer.value>0)box(0,-20*depth,72,.55,'#233b4f')
+ g.strokeStyle='#152b3d';g.lineWidth=.45;g.strokeRect(-36,-20,72,20)
+}
+circle(fx,fz,4.5,'#ffffff');circle(fx,fz,3.9,'#22b8df')
+// Modern glowing GPS route
 if(way.length){
-g.strokeStyle='#cdff40';g.lineWidth=indoor?.4:large?.66:1;g.beginPath()
-for(let [a,b] of way)g.lineTo(a,b)
-g.stroke();g.strokeStyle='#112337'}
-if(large){
-g.font=indoor?'bold 1.53px Arial':'bold '+Math.max(1.2,2.82/zoom)+'px Arial';g.lineWidth=indoor?.26:.48
-for(let [a,b,name,f] of zones){
-if(indoor?f!==+layer.value&&!['Lift','Zina'].includes(name):f!=null||['Lift','Zina','Anatomiya','Biologiya'].includes(name))continue
-if(!indoor&&zoom<2&&['Foye'].includes(name))continue
-g.strokeText(name,a,b-2);g.fillText(name,a,b-2)}
-if(indoor){g.fillText((+layer.value+1)+'-qavat  •  taxminiy reja',0,-23)}}
-g.translate(x,z);if(indoor)g.scale(.52,.52);else if(large)g.scale(.78,.78);g.rotate(-yaw);circle(0,0,2.35,'#11283a');g.fillStyle='#ccff43';g.fill(new Path2D('M0 -2.1L1.6 1.6L0 .9L-1.6 1.6Z'))}
+ g.lineJoin='round';g.lineCap='round'
+ g.strokeStyle='rgba(29,116,245,.28)';g.lineWidth=indoor?1.15:1.9;g.beginPath()
+ for(let [a,b] of way)g.lineTo(a,b)
+ g.stroke()
+ g.strokeStyle='#ffffff';g.lineWidth=indoor?.72:1.2;g.stroke()
+ g.strokeStyle='#1d74f5';g.lineWidth=indoor?.42:.75;g.stroke()
+ const [tx,tz]=way[0]
+ circle(tx,tz,indoor?.8:1.2,'#ffffff');circle(tx,tz,indoor?.52:.8,'#ef4444')
+}
+// Crisp non-overlapping pill labels on indoor floor plans
+if(large&&indoor){
+ const fl=+layer.value
+ function pill(px,py,text,bg='#0a2236eb',fg='#ffffff',accent='#caff42'){
+  g.save();g.font='800 1.48px Arial';g.textAlign='center';g.textBaseline='middle'
+  const tw=g.measureText(text).width+1.8,th=2.25
+  g.fillStyle=bg;g.beginPath();g.roundRect(px-tw/2,py-th/2,tw,th,.6);g.fill()
+  g.strokeStyle=accent;g.lineWidth=.14;g.stroke()
+  g.fillStyle=fg;g.fillText(text,px,py+.08);g.restore()
+ }
+ const floorRooms=rooms.filter(r=>r[3]===fl)
+ for(const [rx,,rname] of floorRooms){
+  pill(rx<0?-15.5:15.5,-3.6,rname,'#0a2236eb','#ffffff','#38bdf8')
+ }
+ pill(0,fl===0?-14:-10,fl===0?'Qabulxona · Foye':'Foye','#0e2b42e0','#e2f1fa','#ffffff55')
+ pill(5,-4,'LIFT','#102e47','#caff42','#caff42')
+ pill(28,-4.2,'ZINA ↑↓','#102e47','#e2f1fa','#94a3b8')
+}
+// Player vision cone + crisp directional arrow
+g.save();g.translate(x,z);if(indoor)g.scale(.56,.56);else if(large)g.scale(.78,.78);g.rotate(-yaw)
+const vc=g.createRadialGradient(0,0,.4,0,0,7.5)
+vc.addColorStop(0,'rgba(202,255,66,.42)');vc.addColorStop(1,'rgba(202,255,66,0)')
+g.fillStyle=vc;g.beginPath();g.moveTo(0,0);g.arc(0,0,7.5,-Math.PI/2-.5,-Math.PI/2+.5);g.closePath();g.fill()
+circle(0,0,2.4,'#ffffff');circle(0,0,2.05,'#0a2033');g.fillStyle='#caff42';g.fill(new Path2D('M0 -1.75L1.35 1.35L0 .72L-1.35 1.35Z'))
+g.restore()
+// Screen-space HUD overlays for indoor floor plan & campus minimap
+g.setTransform(1,0,0,1,0,0)
+if(large&&indoor){
+ const fl=+layer.value+1
+ const title=fl+'-QAVAT  •  1-KORPUS  •  TDTU'+(way.length&&destination?'   ('+destination[2]+' · '+(way.length-1)+' m)':'')
+ g.font='800 24px Arial';g.textAlign='center';g.textBaseline='middle'
+ const pw=Math.min(size-120,Math.max(460,g.measureText(title).width+56))
+ g.fillStyle='#081a2ce8';g.beginPath();g.roundRect(size/2-pw/2,20,pw,54,16);g.fill()
+ g.strokeStyle='#ffffff2b';g.lineWidth=2;g.stroke()
+ g.fillStyle='#eef7fc';g.fillText(title,size/2,48)
+ // Scale bar
+ const meters=10,barPx=meters*k
+ g.fillStyle='#081a2ce6';g.beginPath();g.roundRect(24,size-66,Math.max(150,barPx+36),44,12);g.fill()
+ g.strokeStyle='#ffffff26';g.lineWidth=1.5;g.stroke()
+ g.fillStyle='#ffffff';g.fillRect(42,size-34,barPx,4)
+ g.fillRect(42,size-40,3,10);g.fillRect(42+barPx-3,size-40,3,10)
+ g.textAlign='left';g.font='700 18px Arial';g.fillStyle='#e2f1fa';g.fillText(meters+' m',42,size-48)
+}else if(!large){
+ g.fillStyle='#081a2ce0';g.beginPath();g.arc(size-26,26,16,0,7);g.fill()
+ g.strokeStyle='#ffffff38';g.lineWidth=1.5;g.stroke()
+ g.fillStyle='#caff42';g.font='900 15px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('N',size-26,27)
+}}
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
 if(active){

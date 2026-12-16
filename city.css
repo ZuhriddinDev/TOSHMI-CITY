@@ -49,5 +49,29 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 #vehicleHud .vname{font:800 13px Arial;letter-spacing:1px;color:#fff;margin-bottom:4px}
 #vehicleHud .vhint{font:11.5px Arial;color:#a8c3d6;margin-top:6px}
 #toast{position:absolute;top:5vh;left:50%;transform:translateX(-50%);background:#0a2236f0;border:1px solid #caff4288;color:#fff;padding:12px 22px;border-radius:12px;font:700 14px Arial;box-shadow:0 12px 36px #0007;z-index:12}
+#map{border-radius:18px;border:2px solid #ffffff3d;box-shadow:0 12px 34px #0009}
+#map.big{left:63.5%;width:min(90vh,69vw);height:min(90vh,69vw);border-radius:22px;border:2px solid #caff4255;box-shadow:0 28px 90px #000c,0 0 0 100vw #03101ddd}
+#mapTools{position:absolute;right:calc(36.5% - min(45vh,34.5vw) + 14px);bottom:calc(50% - min(45vh,34.5vw) + 64px);z-index:10;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#mapTools button{width:40px;height:40px;padding:0;justify-content:center;border-radius:11px;background:#091e31eb;color:#f2f8fc;border:1px solid #ffffff30;font:800 19px Arial;box-shadow:0 6px 18px #0006;backdrop-filter:blur(10px)}
+#mapTools button:hover{background:#caff42;color:#0a2136;border-color:#caff42;transform:none}
+#navigatorPanel{background:radial-gradient(ellipse at top right,#163848f2,#081929f7 70%);border:1px solid #ffffff24;box-shadow:0 24px 70px #0009;backdrop-filter:blur(16px);padding:20px;top:5vh;left:2vw;width:25vw;min-width:250px;max-width:340px;border-radius:20px}
+#navigatorPanel .nav-head{margin:0 0 10px;padding:0}
+#navigatorPanel .nav-tag{display:block;color:#caff42;font:800 10px Arial;letter-spacing:2.4px;margin-bottom:4px}
+#navigatorPanel b{font:900 18px Arial;letter-spacing:1px;color:#fff}
+#navigatorPanel .nav-label{font:700 11px Arial;letter-spacing:1px;text-transform:uppercase;color:#95b3c8;margin:10px 0 4px;padding:0}
+#navigatorPanel input,#navigatorPanel select{background:#0f283d;color:#f3f9fd;border:1px solid #ffffff28;padding:10px 12px;border-radius:10px;font-size:13.5px;outline:none}
+#navigatorPanel input:focus,#navigatorPanel select:focus{border-color:#caff42}
+#navigatorPanel select#places{padding:6px;scrollbar-width:thin}
+#navigatorPanel select#places option{padding:6px 8px;border-radius:6px;margin:2px 0}
+#navigatorPanel select#places option:checked{background:#caff42;color:#0a2136;font-weight:bold}
+#navigatorPanel .nav-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;margin:10px 0}
+#navigatorPanel .nav-btns button{margin:0;padding:11px 10px;font-size:13px;justify-content:center;border-radius:10px}
+#navigatorPanel .nav-btns #clearPath{grid-column:1 / -1}
+#navigatorPanel button.ghost{background:#ffffff0f;color:#e6f2fa;border:1px solid #ffffff22;padding:10px;justify-content:center;border-radius:10px;font-size:13px}
+#navigatorPanel button.ghost:hover{background:#ffffff20;transform:none}
+#navigatorPanel .map-legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;padding:8px 10px;background:#ffffff08;border:1px solid #ffffff12;border-radius:10px;font-size:11.5px;color:#cfe2ee}
+#navigatorPanel .map-legend span{display:flex;align-items:center;gap:6px}
+#navigatorPanel .map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #fff;flex-shrink:0}
+#navigatorPanel small{color:#9ab6c8;font-size:11.5px;line-height:1.45;padding:0;margin:8px 0}
 @media(max-height:640px){main h1{font-size:11vh;margin:2vh 0}main button{padding:1vh 16px}}
 @media(max-width:740px){#bindings{grid-template-columns:1fr}}
