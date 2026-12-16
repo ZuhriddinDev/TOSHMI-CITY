@@ -50,7 +50,13 @@ if(liftMenu){
 let to=Number(e.key)-1
 if(to>=0&&to<6){seated=false;stairBase=null;jump=vy=0;liftMenu=false;ride={to,elapsed:0,duration:.6+Math.abs(to-level)*.45};pos.x=5;pos.z=-1.5;yaw=0;pitch=0}
 if(e.code==='KeyE')liftMenu=false;return}
-if(e.code==='KeyV')third=!third
+if(e.code==='KeyV'){
+ if(typeof cityState!=='undefined'&&cityState.vehicle){
+  cityState.carCockpit=!cityState.carCockpit
+  cityState.carCamYaw=0;cityState.carCamPitch=cityState.carCockpit?.04:.22
+  if(typeof showToast==='function')showToast(cityState.carCockpit?'Salon ichidan qarash (sichqoncha bilan atrofga qarang)':'Tashqi kamera (sichqoncha bilan 360° aylantiring)')
+ }else third=!third
+}
 if(e.code==='KeyC')seated=!seated
 if(e.code==='Space'&&!jump&&!seated)vy=4.35
 if(e.code==='KeyE')interact()}

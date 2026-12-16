@@ -24,10 +24,15 @@ function plantSite(x,z,margin){
  streetPlants.push([x,z,margin])
  return true
 }
-let urbanGround,atlas,shadowX=0,shadowZ=0
+let urbanGround,atlas,shadowX=0,shadowZ=0,lastShadowAt=0
 function moveSun(){
- const x=Math.round(cam.position.x/36)*36,z=Math.round(cam.position.z/36)*36
+ const driving=typeof cityState!=='undefined'&&!!(cityState.vehicle||cityState.busRide||cityState.drone)
+ const step=driving?64:36
+ const x=Math.round(cam.position.x/step)*step,z=Math.round(cam.position.z/step)*step
  if(x===shadowX&&z===shadowZ)return
+ const now=performance.now()
+ if(driving&&now-lastShadowAt<1100)return
+ lastShadowAt=now
  shadowX=x;shadowZ=z;sun.target.position.set(x,0,z);sun.position.set(x+34,60,z+42);r.shadowMap.needsUpdate=true
 }
 function cityBlocked(x,z){

@@ -16,6 +16,104 @@ let tone=ac.createOscillator(),env=ac.createGain(),now=ac.currentTime,v=.014*((p
 tone.frequency.setValueAtTime(1900+Math.random()*650,now);tone.frequency.linearRampToValueAtTime(3200,now+.09)
 env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(Math.max(.0002,v),now+.04);env.gain.exponentialRampToValueAtTime(.0001,now+.16)
 tone.connect(env).connect(ac.destination);tone.start();tone.stop(now+.18)},4300)}
+// Reusable AAA procedural CanvasTextures for sculpted human faces & tailored TDTU medical coats
+let _aaaFaceTex=null,_aaaCoatTex=null,_aaaHeadGeo=null
+function getAAAFaceTexture(){
+ if(_aaaFaceTex)return _aaaFaceTex
+ const c=document.createElement('canvas');c.width=512;c.height=256
+ const g=c.getContext('2d')
+ // Neutral warm-white base so MeshStandardMaterial color tints natural skin tones cleanly
+ g.fillStyle='#fff6ee';g.fillRect(0,0,512,256)
+ // Subtle cheek & forehead shading around front face (u=0.5 -> x=256)
+ const glow=g.createRadialGradient(256,126,18,256,126,115)
+ glow.addColorStop(0,'rgba(255,250,245,0.22)')
+ glow.addColorStop(0.65,'rgba(218,176,154,0.14)')
+ glow.addColorStop(1,'rgba(170,126,104,0.28)')
+ g.fillStyle=glow;g.fillRect(0,0,512,256)
+ // Soft rosy cheeks
+ for(const sx of [-1,1]){
+  const chk=g.createRadialGradient(256+sx*34,146,2,256+sx*34,146,22)
+  chk.addColorStop(0,'rgba(224,132,124,0.22)');chk.addColorStop(1,'rgba(224,132,124,0)')
+  g.fillStyle=chk;g.beginPath();g.arc(256+sx*34,146,22,0,Math.PI*2);g.fill()
+ }
+ // Realistic eyes (sclera, warm dark-brown iris, pupil, specular catchlight, upper lash)
+ for(const sx of [-1,1]){
+  const ex=256+sx*22,ey=122
+  g.fillStyle='rgba(155,112,92,0.28)';g.beginPath();g.ellipse(ex,ey-2,13.5,8.5,0,0,Math.PI*2);g.fill()
+  g.fillStyle='#fbfdff';g.beginPath();g.ellipse(ex,ey,11.5,6.2,0,0,Math.PI*2);g.fill()
+  g.fillStyle='#3b2518';g.beginPath();g.arc(ex,ey,5.0,0,Math.PI*2);g.fill()
+  g.fillStyle='#110d0b';g.beginPath();g.arc(ex,ey,2.7,0,Math.PI*2);g.fill()
+  g.fillStyle='#ffffff';g.beginPath();g.arc(ex-1.8,ey-1.8,1.5,0,Math.PI*2);g.fill()
+  // Upper eyelid & lash line
+  g.strokeStyle='#241814';g.lineWidth=2.5;g.lineCap='round'
+  g.beginPath();g.moveTo(ex-12,ey);g.quadraticCurveTo(ex,ey-8.5,ex+12,ey);g.stroke()
+  // Natural sculpted eyebrow
+  g.strokeStyle='#2b1d17';g.lineWidth=4.2
+  g.beginPath();g.moveTo(ex-sx*14,ey-13);g.quadraticCurveTo(ex,ey-19,ex+sx*13,ey-11);g.stroke()
+ }
+ // Subtle nose bridge & nostril shading
+ g.fillStyle='rgba(165,120,96,0.22)';g.beginPath();g.ellipse(256,144,6.5,4.2,0,0,Math.PI*2);g.fill()
+ g.strokeStyle='rgba(150,104,82,0.25)';g.lineWidth=2
+ g.beginPath();g.moveTo(252,126);g.lineTo(250,141);g.moveTo(260,126);g.lineTo(262,141);g.stroke()
+ // Natural warm lips with gentle friendly smile
+ g.fillStyle='#b96c62'
+ g.beginPath();g.moveTo(239,165);g.quadraticCurveTo(256,158,273,165);g.quadraticCurveTo(256,177,239,165);g.fill()
+ g.strokeStyle='#8c4942';g.lineWidth=1.6
+ g.beginPath();g.moveTo(240,165);g.quadraticCurveTo(256,169,272,165);g.stroke()
+ _aaaFaceTex=new T.CanvasTexture(c);_aaaFaceTex.colorSpace=T.SRGBColorSpace
+ return _aaaFaceTex
+}
+function getAAACoatTexture(){
+ if(_aaaCoatTex)return _aaaCoatTex
+ const c=document.createElement('canvas');c.width=512;c.height=512
+ const g=c.getContext('2d')
+ // Woven crisp medical fabric base (neutral bright so coat color tints white/blue/navy/green!)
+ g.fillStyle='#f5f8fb';g.fillRect(0,0,512,512)
+ g.fillStyle='rgba(160,178,195,0.08)'
+ for(let y=0;y<512;y+=6)g.fillRect(0,y,512,2)
+ // Subtle back & side waist tailoring seams
+ g.strokeStyle='rgba(90,112,132,0.18)';g.lineWidth=3
+ g.strokeRect(16,80,480,380)
+ // Front center (u=0.5 -> x=256): navy medical scrub V-neck shirt inside coat
+ g.fillStyle='#1d3b5c'
+ g.beginPath();g.moveTo(222,0);g.lineTo(290,0);g.lineTo(256,148);g.closePath();g.fill()
+ // White inner collar rim
+ g.strokeStyle='#ffffff';g.lineWidth=5
+ g.beginPath();g.moveTo(220,4);g.lineTo(256,148);g.lineTo(292,4);g.stroke()
+ // Tailored coat lapels with stitching
+ g.fillStyle='#ffffff';g.strokeStyle='rgba(100,122,145,0.45)';g.lineWidth=3
+ for(const sx of [-1,1]){
+  g.beginPath();g.moveTo(256+sx*34,6);g.lineTo(256+sx*56,64);g.lineTo(256+sx*42,102);g.lineTo(256+sx*2,148);g.closePath()
+  g.fill();g.stroke()
+ }
+ // Center placket + 4 medical coat buttons
+ g.fillStyle='rgba(120,140,160,0.22)';g.fillRect(253,148,6,330)
+ for(let i=0;i<4;i++){
+  const by=186+i*62
+  g.fillStyle='#4b5c6e';g.beginPath();g.arc(262,by,6.5,0,Math.PI*2);g.fill()
+  g.fillStyle='#cbd5e1';g.beginPath();g.arc(260,by-1.5,2.2,0,Math.PI*2);g.fill()
+ }
+ // Left chest pocket (avatar left = +X -> x ~ 305) + blue pen + TDTU medical badge!
+ g.fillStyle='rgba(225,234,242,0.55)';g.strokeStyle='rgba(95,118,140,0.55)';g.lineWidth=2.5
+ g.fillRect(292,158,54,60);g.strokeRect(292,158,54,60)
+ g.fillStyle='#0ea5e9';g.fillRect(300,142,6,26) // pen clip
+ // Right chest TDTU student ID lanyard card
+ g.fillStyle='#0b4b78';g.fillRect(166,154,48,60)
+ g.fillStyle='#caff42';g.fillRect(172,160,36,10)
+ g.fillStyle='#ffffff';g.fillRect(172,175,36,24)
+ // Lower side coat pockets
+ for(const px of [162,298]){
+  g.fillStyle='rgba(220,230,238,0.45)';g.strokeStyle='rgba(95,118,140,0.45)'
+  g.fillRect(px,340,56,74);g.strokeRect(px,340,56,74)
+ }
+ _aaaCoatTex=new T.CanvasTexture(c);_aaaCoatTex.colorSpace=T.SRGBColorSpace
+ return _aaaCoatTex
+}
+function getAAAHeadGeo(){
+ if(!_aaaHeadGeo)_aaaHeadGeo=new T.SphereGeometry(.138,24,18,-Math.PI/2,Math.PI*2)
+ return _aaaHeadGeo
+}
+
 function makeLife(){
 const ambient=scene.children.find(o=>o.isHemisphereLight)
 const originalSky=sky.material
@@ -41,66 +139,62 @@ emblem.onload=()=>{b.save();b.beginPath();b.arc(300,150,121,0,Math.PI*2);b.clip(
 emblem.src=emblemURL
 const academy=new T.Mesh(flag.geometry.clone(),new T.MeshBasicMaterial({map:crestTex,side:T.DoubleSide}))
 academy.position.set(-9.5,12.6,5);scene.add(academy)
-function part(group,x,y,z,w,h,d,col,k=0){
-let p=new T.Mesh(typeof k==='number'?shapes[k]:k,new T.MeshStandardMaterial({color:col}))
+function part(group,x,y,z,w,h,d,col,k=0,opts={}){
+let p=new T.Mesh(typeof k==='number'?shapes[k]:k,new T.MeshStandardMaterial({color:col,roughness:opts.roughness??.68,metalness:opts.metalness??.04,map:opts.map||null}))
 p.position.set(x,y,z);p.scale.set(w,h,d);group.add(p);return p}
-// Tapered rings give clothing its own profile instead of stretching joint meshes.
-function profile(rows){
- let g=new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),12)
+// Tapered high-segment rings give realistic tailored clothing & human proportions
+function profile(rows,phiStart=0){
+ let g=new T.LatheGeometry(rows.map(([y,r])=>new T.Vector2(r,y)),18,phiStart,Math.PI*2)
  g.computeVertexNormals()
  return g
 }
-const jacket=profile([[.69,.002],[.69,.205],[.82,.197],[1.07,.165],[1.26,.194],[1.37,.212],[1.421,.182],[1.46,.073],[1.46,.001]])
-const sleeve=profile([[-.58,.042],[-.55,.055],[-.31,.065],[-.22,.062],[-.05,.078],[.026,.063],[.052,.012]])
-const trouser=profile([[-.755,.068],[-.67,.059],[-.45,.074],[-.37,.068],[-.1,.091],[0,.09]])
-const face=profile([[-.125,.029],[-.096,.069],[-.045,.088],[.041,.096],[.087,.086],[.117,.053],[.131,.001]])
+const jacket=profile([[.68,.002],[.68,.208],[.83,.196],[1.06,.166],[1.24,.198],[1.36,.218],[1.425,.178],[1.46,.078],[1.46,.001]],Math.PI)
+const sleeve=profile([[-.57,.044],[-.54,.056],[-.30,.066],[-.20,.065],[-.04,.080],[.03,.068],[.055,.012]])
+const trouser=profile([[-.755,.066],[-.66,.060],[-.44,.076],[-.36,.070],[-.08,.094],[.02,.092]])
+const headGeo=getAAAHeadGeo()
+const hairCapGeo=new T.SphereGeometry(.147,20,14,0,Math.PI*2,0,Math.PI*.56)
+const stethArcGeo=new T.TorusGeometry(.125,.014,8,18,Math.PI*1.38)
+const faceTex=getAAAFaceTexture()
+const coatTex=getAAACoatTexture()
 function person(coat,index){
- const p=new T.Group(),skin=[0xc99676,0xd6a17c,0xb47b59,0xe1ae89][index%4],hair=[0x1d1613,0x38271e,0x141214][index%3]
- const scale=.96+.024*(index%5);p.scale.setScalar(scale)
- // Tailored medical coat + inner shirt collar + buttons + TDTU ID badge + stethoscope
- part(p,0,0,0,1,1,.69,coat,jacket)
- part(p,0,1.48,0,.118,.15,.118,skin,1)
- part(p,0,1.415,.01,.165,.06,.15,0xf8fafc,1)
- part(p,0,1.628,.012,1,1,1.12,skin,face)
- // Layered AAA hair + ears + nose + eyes with irises + mouth
- part(p,0,1.712,-.005,.21,.132,.236,hair,3)
- part(p,0,1.646,-.066,.198,.165,.138,hair,3)
- if(index%3===1)part(p,0,1.605,-.152,.135,.152,.135,hair,3)
- if(index%4===2)part(p,0,1.635,.124,.095,.034,.025,0x18222c) // stylish glasses on some NPCs
- part(p,0,1.606,.115,.025,.042,.032,skin,3)
- part(p,0,1.564,.106,.044,.006,.007,0x9b5245)
- // TDTU Student ID badge + lanyard + pocket pen
- part(p,.105,1.255,.124,.074,.098,.015,0x0c4a75)
- part(p,.105,1.238,.134,.062,.048,.008,0xf8fafc)
- part(p,-.11,1.27,.122,.014,.09,.014,0x0ea5e9)
- // Center coat placket & buttons
- part(p,0,1.13,.13,.014,.48,.008,coat===white?0xc6d0d6:0x1f3548)
- for(let b=0;b<3;b++)part(p,.014,1.02+b*.12,.136,.016,.016,.01,0x475569,3)
- // Collar V-neck + draped stethoscope around neck
- part(p,0,1.375,.129,.076,.145,.014,0x1e3a5f)
- part(p,0,1.43,.05,.24,.028,.22,0x1e293b,1)
- part(p,-.105,1.22,.134,.032,.032,.02,0xcbd5e1,3)
+ const p=new T.Group()
+ const skin=[0xd8a888,0xe3b695,0xc69272,0xebc1a3][index%4]
+ const hair=[0x1b1512,0x3a281d,0x141214,0x4a3324][index%4]
+ const pantCol=[0x1d293a,0x253040,0x1a222e][index%3]
+ const scale=.96+.022*(index%5);p.scale.setScalar(scale)
+ // Tailored textured TDTU medical coat (with collar, lapels, buttons, pocket, ID badge!)
+ part(p,0,0,0,1,1,.70,coat,jacket,{map:coatTex,roughness:.66})
+ // Smooth sculpted neck & AAA painted human head
+ part(p,0,1.485,0,.114,.145,.114,skin,1,{roughness:.74})
+ part(p,0,1.635,.010,.96,1.08,1.02,skin,headGeo,{map:faceTex,roughness:.72})
+ // Natural layered hair + back volume + female ponytail/bun on alternating students
+ part(p,0,1.662,-.008,1.02,1.02,1.06,hair,hairCapGeo,{roughness:.84})
+ part(p,0,1.635,-.072,.205,.175,.142,hair,3,{roughness:.84})
+ if(index%3===1)part(p,0,1.595,-.162,.135,.16,.135,hair,3,{roughness:.84})
+ // Subtle sculpted ears & nose bridge
+ part(p,0,1.620,.134,.022,.038,.026,skin,3,{roughness:.74})
+ for(const s of [-1,1])part(p,.132*s,1.622,0,.028,.056,.032,skin,3,{roughness:.74})
+ // Stylish thin glasses on some students
+ if(index%4===2)part(p,0,1.642,.138,.125,.034,.022,0x18222c,0,{roughness:.25,metalness:.55})
+ // Draped 3D stethoscope with metallic chrome chestpiece
+ const steth=part(p,0,1.435,.028,1,1,1,0x1e293b,stethArcGeo,{roughness:.45})
+ steth.rotation.set(Math.PI/2,0,-.68)
+ part(p,-.095,1.25,.148,.034,.034,.018,0xdbe4ec,3,{roughness:.22,metalness:.78})
  p.limbs=[]
  for(let s of [-1,1]){
-  // Sclera + iris + brow + ear
-  part(p,.035*s,1.64,.109,.028,.014,.012,0xf8fafc,3)
-  part(p,.035*s,1.64,.114,.014,.011,.012,hair,3)
-  part(p,.036*s,1.658,.11,.038,.007,.008,hair)
-  part(p,.095*s,1.606,.001,.028,.058,.032,skin,3)
-  // Tailored lapels & side coat pockets
-  part(p,.048*s,1.36,.138,.048,.198,.024,coat).rotation.z=-s*.38
-  part(p,.125*s,.90,.12,.098,.118,.01,coat)
+  // Rounded shoulder cap so arms blend seamlessly with the tailored coat
+  part(p,s*.218,1.362,0,.145,.145,.145,coat,3,{roughness:.66})
   for(let arm of [false,true]){
    let pivot=new T.Group()
-   pivot.position.set(s*(arm?.215:.092),arm?1.361:.838,0)
-   pivot.rotation.z=s*(arm?.089:.018)
-   part(pivot,0,0,0,1,1,1.03,arm?coat:0x1e293b,arm?sleeve:trouser)
+   pivot.position.set(s*(arm?.222:.092),arm?1.355:.838,0)
+   pivot.rotation.z=s*(arm?.075:.015)
+   part(pivot,0,0,0,1,1,1.02,arm?coat:pantCol,arm?sleeve:trouser,{roughness:.72})
    if(arm){
-    part(pivot,0,-.627,.018,.076,.146,.088,skin,3)
-    if(s<0)part(pivot,0,-.53,.01,.072,.025,.072,0x334155,1) // wristwatch
+    part(pivot,0,-.615,.015,.074,.132,.082,skin,3,{roughness:.74})
+    if(s<0)part(pivot,0,-.52,.01,.068,.026,.068,0x334155,1,{roughness:.35,metalness:.55})
    }else{
-    part(pivot,0,-.777,.051,.148,.116,.26,0x1f242b,3)
-    part(pivot,0,-.825,.052,.152,.032,.265,0xf1f5f9) // sneaker sole
+    part(pivot,0,-.775,.048,.142,.112,.255,0x1e242c,3,{roughness:.58})
+    part(pivot,0,-.825,.050,.148,.032,.262,0xf4f7fa,0,{roughness:.82})
    }
    p.add(pivot);p.limbs.push(pivot)
   }

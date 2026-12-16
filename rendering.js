@@ -237,18 +237,25 @@ function furnish(){
   lights.intensity=active&&inside?6:0
  }
 }
-// Batch articulated figures by shape while retaining independently animated joints.
+// Batch articulated figures by (geometry, texture) with PBR Standard lighting while keeping 60 FPS.
 function batchActors(roots){
  const sets=new Map()
  for(const root of roots)root.traverse(part=>{
   if(!part.isMesh)return
-  if(!sets.has(part.geometry))sets.set(part.geometry,[])
-  sets.get(part.geometry).push({part,root})
+  const map=part.material?.map||null
+  const key=part.geometry.uuid+'|'+(map?map.uuid:'')+'|'+(part.material?.metalness>0.3?'m':'s')
+  if(!sets.has(key))sets.set(key,{geometry:part.geometry,sample:part.material,parts:[]})
+  sets.get(key).parts.push({part,root})
  })
  for(const root of roots)scene.remove(root)
  const updates=[]
- for(const [geometry,parts] of sets){
-  let mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),parts.length)
+ for(const {geometry,sample,parts} of sets.values()){
+  const mat=new T.MeshStandardMaterial({
+   map:sample?.map||null,
+   roughness:sample?.roughness??.7,
+   metalness:sample?.metalness??.05,
+  })
+  let mesh=new T.InstancedMesh(geometry,mat,parts.length)
   mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   parts.forEach(({part},i)=>mesh.setColorAt(i,part.material.color))

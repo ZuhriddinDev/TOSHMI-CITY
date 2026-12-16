@@ -2,6 +2,7 @@ node_modules/
 .single-block-test/
 .district-test/
 .test-build/
+.car-raw/
 *.blend1
 TOSHMI-CITY.zip
 blender-build.log

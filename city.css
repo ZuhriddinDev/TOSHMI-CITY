@@ -86,28 +86,52 @@ dialog nav button[aria-pressed=true],#mobile button.primary,#mobile button:hover
 #bindings .bind-row{padding:8px 2px;font-size:13.5px}
 #bindings .bind-row:last-child{border-bottom:0}
 #bindings kbd{white-space:nowrap;color:#daff84;font-size:11.5px}
-#mobile{width:376px;max-height:90vh;margin:auto 4vw auto auto;border:6px solid #2b3c49;border-radius:36px;padding:16px 18px 20px;color:white;background:linear-gradient(180deg,#0c2237,#071625)}
-#mobile:before{content:"";display:block;width:72px;height:6px;background:#030b12;margin:-4px auto 12px;border-radius:10px}
-#phoneBar{display:flex;justify-content:space-between;align-items:center;font:700 12px Arial;color:#b8d4e6;padding:0 4px 12px;border-bottom:1px solid #ffffff18;margin-bottom:12px}
-#mobile .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#mobile button{display:block;width:100%;margin:4px 0;padding:12px 10px;text-align:center}
-#mobile .app-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:15px 10px;border-radius:14px;font-size:13px}
-#mobile .app-tile span.ico{font-size:24px;line-height:1}
+#mobile{width:386px;max-height:90vh;margin:auto 3.5vw auto auto;border:6px solid #2b3c49;border-radius:40px;padding:16px 18px 22px;color:white;background:radial-gradient(ellipse at top right,#163856,#071422 68%);box-shadow:0 32px 96px #000c,inset 0 1px 0 #ffffff2a}
+#mobile:before{content:"";display:block;width:96px;height:18px;background:#02080f;margin:-4px auto 12px;border-radius:14px;border:1px solid #ffffff14}
+#phoneBar{display:flex;justify-content:space-between;align-items:center;font:700 12px Arial;color:#b8d4e6;padding:0 4px 10px;border-bottom:1px solid #ffffff18;margin-bottom:10px}
+#mobile .ph-hero{background:linear-gradient(135deg,#123656,#0a2035);border:1px solid #caff4244;border-radius:18px;padding:14px 15px;margin-bottom:10px;box-shadow:0 10px 26px #0005}
+#mobile .ph-hero-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}
+#mobile .ph-pill{background:#ffffff14;border:1px solid #ffffff24;padding:3px 9px;border-radius:999px;font:800 11px Arial;color:#dbeaf5}
+#mobile .ph-pill.live{background:#22c55e24;border-color:#22c55e66;color:#86efac}
+#mobile .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#mobile button{display:block;width:100%;margin:4px 0;padding:11px 10px;text-align:center;border-radius:12px}
+#mobile .app-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 10px;border-radius:16px;font:700 12.5px Arial;background:linear-gradient(145deg,#ffffff12,#ffffff06);border:1px solid #ffffff1f;transition:transform .14s ease,border-color .14s ease,background .14s ease}
+#mobile .app-tile:hover{transform:translateY(-2px);background:#caff42;color:#081c2c;border-color:#caff42}
+#mobile .app-tile span.ico{font-size:25px;line-height:1}
+#mobile .ph-close{margin-top:10px;background:#ffffff0d;font-weight:700}
 #mobile .app-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-#mobile .app-head h3{margin:0;font:800 18px Arial;color:#fff}
-#mobile .app-head button{width:auto;padding:7px 12px;margin:0;font-size:12px}
-#mobile strong{display:block;font-size:25px;color:#caff42;margin-bottom:6px}
+#mobile .app-head h3{margin:0;font:800 17px Arial;color:#fff}
+#mobile .app-head button{width:auto;padding:7px 11px;margin:0;font-size:12px}
+#mobile strong{display:block;font-size:24px;color:#caff42;margin-bottom:4px}
 #mobile button:hover strong{color:#092236}
 #mobile img,#mobile input,#mobile select{width:100%;border-radius:10px;margin:4px 0}
 #mobile p,#mobile li{font-size:13.5px;color:#e1eef6;line-height:1.5;overflow-wrap:anywhere}
-#mobile .card{background:#ffffff0b;border:1px solid #ffffff18;border-radius:12px;padding:10px 12px;margin:8px 0}
+#mobile .card{background:#ffffff0b;border:1px solid #ffffff18;border-radius:14px;padding:10px 12px;margin:8px 0}
 #mobile .muted{color:#9ab6c9;font-size:12px}
+#mobile .ph-chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px;cursor:pointer}
+#mobile .ph-chk input{width:18px;height:18px;min-width:auto;margin:0}
+#mobile .bank-card{background:linear-gradient(135deg,#0f4a7c 0%,#0b2b4a 55%,#143d52 100%);border:1px solid #38bdf866;border-radius:18px;padding:15px 16px;margin:8px 0;box-shadow:0 12px 30px #0006}
+#mobile .bc-top,#mobile .bc-bot{display:flex;justify-content:space-between;align-items:center;font:800 11px Arial;letter-spacing:1px;color:#b8ddf2}
+#mobile .bank-card strong{margin:10px 0 12px;font-size:26px;color:#caff42}
+#mobile .p2p-row{display:flex;gap:6px;align-items:center}
+#mobile .p2p-row input{flex:1;min-width:0}
+#mobile .p2p-row button{width:auto;white-space:nowrap;padding:10px 13px;margin:4px 0}
+#mobile .tx-list{display:flex;flex-direction:column;gap:6px;max-height:175px;overflow-y:auto;margin-top:8px}
+#mobile .tx-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff08;border:1px solid #ffffff14;border-radius:11px;padding:8px 11px;font-size:12.5px}
+#mobile .tx-row b{display:block;font-size:12.5px}
+#mobile .tx-row .pos{color:#4ade80;font-weight:800;white-space:nowrap}
+#mobile .tx-row .neg{color:#fb7185;font-weight:800;white-space:nowrap}
+#mobile .ach-bar{height:8px;background:#ffffff1a;border-radius:999px;overflow:hidden;margin-top:7px}
+#mobile .ach-bar div{height:100%;background:linear-gradient(90deg,#caff42,#38bdf8);border-radius:999px;transition:width .3s ease}
 #mobile #chatLog{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 #mobile .msg{background:#ffffff10;padding:8px 10px;border-radius:10px;font-size:13px}
 #mobile .msg.me{background:#caff4224;border:1px solid #caff4255;align-self:flex-end}
 #mobile .gal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#mobile .gal-item{background:#ffffff0a;border-radius:10px;padding:6px;text-align:center}
-#mobile .gal-item img{height:84px;object-fit:cover;cursor:pointer}
+#mobile .gal-item{background:#ffffff0a;border:1px solid #ffffff16;border-radius:12px;padding:6px;text-align:center}
+#mobile .gal-item img{height:86px;object-fit:cover;cursor:pointer;border-radius:8px}
+#mobile .gal-acts{display:flex;gap:5px;margin-top:4px}
+#mobile .gal-acts button{padding:6px;margin:0;font-size:12px}
+#mobile .gal-preview img{max-height:240px;object-fit:contain;background:#040d16;border-radius:12px;border:1px solid #ffffff22}
 #vehicleHud{position:absolute;right:3vw;bottom:9vh;background:#07192be6;border:1px solid #caff4255;border-radius:16px;padding:14px 20px;min-width:210px;text-align:right;backdrop-filter:blur(10px)}
 #vehicleHud .spd{font:900 34px/1 Arial;color:#caff42}
 #vehicleHud .spd small{font:700 13px Arial;color:#d6e7f2;margin-left:4px}

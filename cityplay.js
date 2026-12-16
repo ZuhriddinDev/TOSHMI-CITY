@@ -16,6 +16,10 @@ const cityState = {
  dronePos: null,
  droneVel: null,
  lastCarSync: 0,
+ carCamYaw: 0,
+ carCamPitch: .22,
+ carCamIdle: 0,
+ carCockpit: false,
 };
 
 function getTashkentTime() {
@@ -115,6 +119,8 @@ function setupAAAUI() {
    items: [
     ['E', 'Avtomobilga chiqish/tushish (1 moshinda 4 kishigacha!)'],
     ['L', 'Avtomobilni qulflash / ochish (🔒 / 🔓)'],
+    ['Sichqoncha', 'Mashina ichida / atrofida 360° qarash'],
+    ['V', 'Mashina kamerasi: Tashqi 360° / Salon ichidan qarash'],
     ['W / S', 'Gaz berish / Tormoz va orqaga yurish'],
     ['A / D', 'Rulni chapga va o‘ngga burish (ballonlar buriladi)'],
     ['Space', 'Qo‘l tormozi (keskin to‘xtash)'],
@@ -434,31 +440,8 @@ function buildTrafficAndCrosswalks() {
 }
 
 function buildTrafficVehicles() {
+ // Zero blocky 4-corner sedans! Keep only the 3 City Buses along major roads; all cars are real 3D .glb models.
  const roadLoops = D.roads.filter(([p, w]) => w >= 7 && p.length >= 4);
- const kinds = ['Cobalt', 'Gentra', 'Damas', 'Malibu', 'BYD'];
- const colors = {
-  Cobalt: [0xf2f4f7, 0xd8dde3, 0x2c343d],
-  Gentra: [0xffffff, 0x1a1e24, 0x5c6670],
-  Damas: [0xfafaf8, 0xeae8e0],
-  Malibu: [0x14181e, 0xf4f6f8, 0x2a3a4a],
-  BYD: [0x3b6588, 0xe8edf2, 0x232d38],
- };
-
- for (let i = 0; i < Math.min(18, roadLoops.length * 2); i++) {
-  const [pts] = roadLoops[i % roadLoops.length];
-  const worldPts = pts.map(([x, z]) => fromCity(x, z));
-  const kind = kinds[i % kinds.length];
-  const palette = colors[kind];
-  const mesh = buildVehicleMesh(kind, palette[i % palette.length]);
-  scene.add(mesh);
-  trafficCars.push({
-   mesh, pts: worldPts, seg: i % (worldPts.length - 1),
-   t: (i * .37) % 1, dir: i % 2 ? 1 : -1,
-   speed: 7.5 + (i % 4) * 1.8, kind,
-  });
- }
-
- // 3 City Buses along longest major roads
  const longRoads = [...roadLoops].sort((a, b) => b[0].length - a[0].length).slice(0, 3);
  longRoads.forEach(([pts], i) => {
   const worldPts = pts.map(([x, z]) => fromCity(x, z));
@@ -623,62 +606,120 @@ function exitInterior() {
 }
 
 // ============================================================================
-// 6. IN-GAME SMARTPHONE (`P` KEY) — 7 APPS
+// 6. IN-GAME SMARTPHONE (`P` KEY) — 8 AAA APPS
 // ============================================================================
+let cameraWatermark = true;
 function capturePhoto(alsoDownload = false) {
  r.render(scene, cam);
- const dataUrl = r.domElement.toDataURL('image/jpeg', 0.82);
- const now = new Date();
- const stamp = now.toTimeString().slice(0, 5);
- phoneData.photos.unshift({ url: dataUrl, time: stamp, place: document.getElementById('locationName')?.textContent?.replace(/M Xarita/g, '').trim() || 'TOSHMI CITY' });
+ const src = r.domElement;
+ const stamp = getTashkentTime().label;
+ const place = document.getElementById('locationName')?.textContent?.replace(/M Xarita.*$/g, '').replace(/TOSHMI CITY/g, '').trim() || 'TDTU Kampusi';
+ let dataUrl, dlUrl;
+ if (cameraWatermark) {
+  const c = document.createElement('canvas');
+  c.width = Math.min(1280, src.width || 1280);
+  c.height = Math.round(c.width * (src.height / Math.max(1, src.width)));
+  const ctx = c.getContext('2d');
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  const bh = Math.max(36, Math.round(c.height * 0.068));
+  ctx.fillStyle = 'rgba(6, 20, 34, 0.78)';
+  ctx.fillRect(0, c.height - bh, c.width, bh);
+  ctx.fillStyle = '#caff42';
+  ctx.fillRect(0, c.height - bh, c.width, 3);
+  ctx.font = `900 ${Math.round(bh * 0.44)}px Arial`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('TOSHMI CITY  ·  TDTU', 18, c.height - bh / 2);
+  ctx.fillStyle = '#e2f1fa';
+  ctx.font = `700 ${Math.round(bh * 0.36)}px Arial`;
+  ctx.textAlign = 'right';
+  ctx.fillText(`${place}  ·  ${stamp} (Toshkent)`, c.width - 18, c.height - bh / 2);
+  dataUrl = c.toDataURL('image/jpeg', 0.86);
+  if (alsoDownload) dlUrl = c.toDataURL('image/png');
+ } else {
+  dataUrl = src.toDataURL('image/jpeg', 0.85);
+  if (alsoDownload) dlUrl = src.toDataURL('image/png');
+ }
+ phoneData.photos.unshift({ url: dataUrl, time: stamp, place });
  if (phoneData.photos.length > 16) phoneData.photos.pop();
  savePhone();
- playClickSound(920, .06);
+ playClickSound(960, .05);
+ // Brief white camera shutter flash
+ const flash = document.createElement('div');
+ flash.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.65;pointer-events:none;z-index:99;transition:opacity .28s ease';
+ document.body.append(flash);
+ requestAnimationFrame(() => { flash.style.opacity = '0'; setTimeout(() => flash.remove(), 300); });
  if (alsoDownload) {
   const a = document.createElement('a');
-  a.download = 'Toshmi-' + Date.now() + '.png';
-  a.href = r.domElement.toDataURL();
+  a.download = 'Toshmi-TDTU-' + Date.now() + '.png';
+  a.href = dlUrl || dataUrl;
   a.click();
  }
- showToast('Surat Galereyaga saqlandi!');
+ showToast('📸 Surat Galereyaga saqlandi!');
  if (cityState.drone && typeof unlockAch === 'function') unlockAch('dronePhoto');
 }
 
 function addBankTx(text, amount) {
- const time = new Date().toTimeString().slice(0, 5);
+ const time = getTashkentTime().label;
  phoneData.balance += amount;
  phoneData.tx.unshift({ text, amount, time });
- if (phoneData.tx.length > 20) phoneData.tx.pop();
+ if (phoneData.tx.length > 24) phoneData.tx.pop();
  savePhone();
 }
 
-function summonTaxi(kind, destZone = null) {
- const spec = CAR_SPECS[kind];
- if (phoneData.balance < spec.price) {
+function findClearCurbNear(px, pz) {
+ // Pick nearest safe exterior road curb or unblocked ground spot (never inside building/stadium)
+ if (typeof CURB_PARKING_SPOTS !== 'undefined') {
+  let best = null, bestD = Infinity;
+  for (const s of CURB_PARKING_SPOTS) {
+   const d = Math.hypot(s[0] - px, s[1] - pz);
+   if (d < bestD) { bestD = d; best = s; }
+  }
+  if (best && bestD < 85) return [best[0], best[1], best[2]];
+ }
+ for (let dist = 4.5; dist <= 22; dist += 2.5) {
+  for (let a = 0; a < 8; a++) {
+   const ang = yaw + Math.PI + a * (Math.PI / 4);
+   const cx = px + Math.sin(ang) * dist, cz = pz + Math.cos(ang) * dist;
+   if (!blocked(cx, cz, 0)) return [cx, cz, yaw + Math.PI / 2];
+  }
+ }
+ return [14.34, 99.76, -1.328];
+}
+
+function summonTaxi(glbKey, destZone = null) {
+ const meta = (typeof GLB_CAR_CATALOG !== 'undefined' && GLB_CAR_CATALOG[glbKey]) || GLB_CAR_CATALOG?.malibu;
+ if (!meta) return false;
+ const price = meta.price || 18000;
+ if (phoneData.balance < price) {
   showToast('Bank hisobingizda mablag‘ yetarli emas!');
   return false;
  }
- addBankTx('Taksi (' + spec.label + ')', -spec.price);
+ addBankTx('Taksi (' + meta.label + ')', -price);
  if (destZone) {
   let [x, z, , f = 0] = destZone;
   if (destZone === zones[0]) z += 5.5;
+  if (cityState.interior) exitInterior();
   level = f;
   pos.set(x, heights[f] + 1.72, z);
   yaw = destZone[4] || 0; pitch = 0;
   closePhone();
-  showToast(spec.label + ' sizni ' + destZone[2] + ' ga olib keldi!');
+  showToast('🚕 ' + meta.label + ' sizni ' + destZone[2] + ' ga olib keldi!');
   return true;
  }
- // Spawn taxi right near player (outside)
- const spawnX = pos.x + Math.sin(yaw) * -4.2;
- const spawnZ = pos.z + Math.cos(yaw) * -4.2;
- const mesh = buildVehicleMesh(kind, 0xffd23f);
- mesh.position.set(spawnX, 0, spawnZ);
- mesh.rotation.y = yaw + Math.PI / 2;
- scene.add(mesh);
- cityVehicles.push({ kind, mesh, spec, x: spawnX, z: spawnZ, yaw: yaw + Math.PI / 2, isTaxi: true });
+ // Summon a REAL 3D .glb car (never a 4-corner boxy model!)
+ if (cityState.interior) exitInterior();
+ const [sx, sz, syaw] = findClearCurbNear(pos.x, pos.z);
+ const car = typeof createGLBCarObject === 'function'
+  ? createGLBCarObject({ id: 'taxi_' + Date.now(), key: glbKey, x: sx, z: sz, yaw: syaw, isTaxi: true })
+  : null;
+ if (car && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(car, true);
+ if (car) {
+  destination = [sx, sz, meta.label + ' (Taksi)', 0];
+  route();
+ }
  closePhone();
- showToast(spec.label + ' taksi yetib keldi! E tugmasi bilan mining.');
+ showToast(`🚕 ${meta.label} yo‘l chekkasiga yetib keldi! GPS ko‘rsatildi — E bilan mining.`);
  return true;
 }
 
@@ -706,26 +747,40 @@ function closePhone() {
  if (active && !large) r.domElement.requestPointerLock?.()?.catch?.(() => {});
 }
 
+let galleryPreviewIdx = -1;
+
 function renderPhoneApp(app) {
+ const tInfo = getTashkentTime();
  const clk = document.getElementById('phoneClock');
- if (clk) clk.textContent = getTashkentTime().label + ' · Toshkent';
+ if (clk) clk.textContent = `${tInfo.label} · Toshkent · ${activeSeasonName()}`;
  const root = document.getElementById('apps');
  if (!root) return;
+ const safe = typeof esc === 'function' ? esc : (s => String(s ?? ''));
 
  if (app === 'home') {
+  galleryPreviewIdx = -1;
+  const achDone = Object.keys(achState?.unlocked || {}).length;
+  const achTotal = ACH_LIST?.length || 8;
+  const mpTag = (typeof mpState !== 'undefined' && mpState.connected)
+   ? `<span class="ph-pill live">🟢 ${safe(mpState.room)} · ${mpState.count} talaba</span>`
+   : `<span class="ph-pill">TDTU · Talaba telefoni</span>`;
   root.innerHTML = `
-   <div class="card"><strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong><span class="muted">Toshkent davlat tibbiyot universiteti · Talaba telefoni</span></div>
-   <div class="grid">
-    <button class="app-tile" data-app="map"><span class="ico">🗺️</span>Xarita</button>
-    <button class="app-tile" data-app="camera"><span class="ico">📷</span>Kamera</button>
-    <button class="app-tile" data-app="bank"><span class="ico">💳</span>Bank</button>
-    <button class="app-tile" data-app="taxi"><span class="ico">🚕</span>Taksi</button>
-    <button class="app-tile" data-app="chat"><span class="ico">💬</span>Chat</button>
-    <button class="app-tile" data-app="uni"><span class="ico">🎓</span>Universitet</button>
-    <button class="app-tile" data-app="gallery"><span class="ico">🖼️</span>Galereya (${phoneData.photos.length})</button>
-    <button class="app-tile" data-app="ach"><span class="ico">🏆</span>Yutuqlar (${Object.keys(achState?.unlocked || {}).length}/${ACH_LIST?.length || 8})</button>
+   <div class="ph-hero">
+    <div class="ph-hero-top">${mpTag}<span class="muted">${tInfo.label}</span></div>
+    <strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong>
+    <span class="muted">Toshkent davlat tibbiyot universiteti</span>
    </div>
-   <button data-app="close" style="margin-top:8px">✖️ Yopish (P)</button>`;
+   <div class="grid">
+    <button class="app-tile t-map" data-app="map"><span class="ico">🗺️</span><span>Xarita</span></button>
+    <button class="app-tile t-cam" data-app="camera"><span class="ico">📷</span><span>Kamera</span></button>
+    <button class="app-tile t-bank" data-app="bank"><span class="ico">💳</span><span>Bank</span></button>
+    <button class="app-tile t-taxi" data-app="taxi"><span class="ico">🚕</span><span>Taksi</span></button>
+    <button class="app-tile t-chat" data-app="chat"><span class="ico">💬</span><span>Chat</span></button>
+    <button class="app-tile t-uni" data-app="uni"><span class="ico">🎓</span><span>Universitet</span></button>
+    <button class="app-tile t-gal" data-app="gallery"><span class="ico">🖼️</span><span>Galereya (${phoneData.photos.length})</span></button>
+    <button class="app-tile t-ach" data-app="ach"><span class="ico">🏆</span><span>Yutuqlar (${achDone}/${achTotal})</span></button>
+   </div>
+   <button class="ph-close" data-app="close">✖️ Telefonni yopish (P)</button>`;
   for (const b of root.querySelectorAll('button[data-app]')) {
    b.onclick = () => b.dataset.app === 'close' ? closePhone() : renderPhoneApp(b.dataset.app);
   }
@@ -735,73 +790,129 @@ function renderPhoneApp(app) {
  const head = (title) => `<div class="app-head"><h3>${title}</h3><button id="phoneHome">← Bosh ekran</button></div>`;
 
  if (app === 'map') {
-  const opts = zones.map((z, i) => `<option value="${i}">${z[2]}</option>`).join('');
-  root.innerHTML = head('Xarita · GPS') + `
-   <input id="pMapSearch" placeholder="Manzilni qidiring...">
+  const opts = zones.map((z, i) => `<option value="${i}">${safe(z[2])}</option>`).join('');
+  root.innerHTML = head('🗺️ Xarita · GPS') + `
+   <input id="pMapSearch" placeholder="Manzil, bino yoki auditoriya qidiring...">
    <select id="pMapList" size="6">${opts}</select>
-   <button class="primary" id="pMapGo">GPS yo‘lni ko‘rsatish</button>
-   <button id="pMapFull">Katta xaritani ochish (M)</button>`;
+   <button class="primary" id="pMapGo">📍 GPS yo‘lni ko‘rsatish</button>
+   <button id="pMapCar">🚗 Eng yaqin 3D mashinani topish</button>
+   <button id="pMapFull">🗺️ Katta xaritani ochish (M)</button>`;
   const search = document.getElementById('pMapSearch');
   const list = document.getElementById('pMapList');
   search.oninput = () => {
    const q = search.value.toLowerCase();
-   list.innerHTML = zones.map((z, i) => z[2].toLowerCase().includes(q) ? `<option value="${i}">${z[2]}</option>` : '').join('');
+   list.innerHTML = zones.map((z, i) => z[2].toLowerCase().includes(q) ? `<option value="${i}">${safe(z[2])}</option>` : '').join('');
    list.selectedIndex = 0;
   };
   document.getElementById('pMapGo').onclick = () => {
    const idx = Number(list.value);
    if (!Number.isNaN(idx) && zones[idx]) {
     destination = zones[idx]; route(); closePhone();
-    showToast('GPS yo‘l chizildi: ' + zones[idx][2]);
+    showToast('📍 GPS yo‘l chizildi: ' + zones[idx][2]);
    }
+  };
+  document.getElementById('pMapCar').onclick = () => {
+   const cars = cityVehicles.filter(c => c.glbKey && !c.locked);
+   if (!cars.length) { showToast('Bo‘sh mashina topilmadi'); return; }
+   const near = cars.reduce((a, b) => Math.hypot(pos.x - b.x, pos.z - b.z) < Math.hypot(pos.x - a.x, pos.z - a.z) ? b : a);
+   const dist = Math.round(Math.hypot(pos.x - near.x, pos.z - near.z));
+   destination = [near.x, near.z, near.spec.label, 0];
+   route(); closePhone();
+   showToast(`🚗 ${near.spec.label} · ${dist} m narida (GPS yo‘l chizildi)`);
   };
   document.getElementById('pMapFull').onclick = () => { closePhone(); toggleMap(true); };
  } else if (app === 'camera') {
-  root.innerHTML = head('Kamera') + `
-   <div class="card"><p>Joriy 3D ko‘rinishni suratga oling va Galereyaga saqlang.</p></div>
-   <button class="primary" id="pSnap">📸 Suratga olish</button>
+  root.innerHTML = head('📷 Kamera') + `
+   <div class="card">
+    <p>TDTU kampusi va Toshkent ko‘chalarini yuqori sifatda suratga oling.</p>
+    <label class="ph-chk"><input type="checkbox" id="pCamWm" ${cameraWatermark ? 'checked' : ''}> TDTU 2026 surat ramkasi</label>
+   </div>
+   <button class="primary" id="pSnap">📸 Suratga olish (Galereyaga)</button>
    <button id="pSnapSave">💾 Suratga olish va yuklab olish</button>
    <button id="pOpenGal">🖼️ Galereyani ochish (${phoneData.photos.length})</button>`;
+  document.getElementById('pCamWm').onchange = (e) => { cameraWatermark = e.target.checked; };
   document.getElementById('pSnap').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(false); openPhone('gallery'); }, 80); };
   document.getElementById('pSnapSave').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(true); openPhone('gallery'); }, 80); };
   document.getElementById('pOpenGal').onclick = () => renderPhoneApp('gallery');
  } else if (app === 'bank') {
-  const rows = phoneData.tx.slice(0, 8).map(t => `<div class="card"><b>${t.text}</b><br><span class="muted">${t.time} · ${t.amount > 0 ? '+' : ''}${t.amount.toLocaleString('uz-UZ')} so‘m</span></div>`).join('');
-  root.innerHTML = head('TOSHMI Bank') + `
-   <div class="card"><span class="muted">Asosiy karta · 8600 •••• 7710</span><strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong></div>
+  const onlinePeers = (typeof mpState !== 'undefined' && mpState.connected)
+   ? Array.from(mpState.players.values()).map(e => ({ id: e.state.id, label: `🟢 ${e.state.name} (${e.state.faculty})`, live: true }))
+   : [{ id: 'offline_jasur', label: 'Jasur (2-kurs · Davolash)', live: false }, { id: 'offline_madina', label: 'Madina (3-kurs · Pediatriya)', live: false }];
+  const peerOpts = onlinePeers.length
+   ? onlinePeers.map(p => `<option value="${safe(p.id)}">${safe(p.label)}</option>`).join('')
+   : '<option value="">Xonada boshqa talaba yo‘q</option>';
+  const holder = (typeof mpState !== 'undefined' && mpState.name) ? mpState.name.toUpperCase() : 'TDTU TALABA';
+  const rows = phoneData.tx.slice(0, 8).map(t =>
+   `<div class="tx-row"><div><b>${safe(t.text)}</b><span class="muted">${safe(t.time)}</span></div><span class="${t.amount >= 0 ? 'pos' : 'neg'}">${t.amount >= 0 ? '+' : ''}${t.amount.toLocaleString('uz-UZ')}</span></div>`
+  ).join('');
+  root.innerHTML = head('💳 TDTU Bank') + `
+   <div id="pBankCard" class="bank-card">
+    <div class="bc-top"><span>TDTU HUMO · TALABA</span><span>UZS</span></div>
+    <strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong>
+    <div class="bc-bot"><span>8600 •••• •••• 7710</span><span>${safe(holder)}</span></div>
+   </div>
    <button class="primary" id="pStipend">${phoneData.stipendClaimed ? 'Stipendiya olingan ✓' : '+ 100 000 so‘m Stipendiya olish'}</button>
-   ${rows}`;
+   <div class="card">
+    <span class="muted">Kursdoshga pul o‘tkazish (P2P)</span>
+    <select id="pBankTo">${peerOpts}</select>
+    <div class="p2p-row">
+     <input id="pBankAmt" type="number" min="1000" max="1000000" step="1000" value="10000" placeholder="Summa (so‘m)">
+     <button class="primary" id="pBankSend">O‘tkazish</button>
+    </div>
+   </div>
+   <div class="tx-list">${rows}</div>`;
   const stBtn = document.getElementById('pStipend');
   stBtn.disabled = phoneData.stipendClaimed;
   stBtn.onclick = () => {
    phoneData.stipendClaimed = true;
    addBankTx('TDTU oylik stipendiya', 100000);
-   showToast('+100 000 so‘m hisobingizga tushdi!');
+   showToast('💳 +100 000 so‘m hisobingizga tushdi!');
+   renderPhoneApp('bank');
+  };
+  document.getElementById('pBankSend').onclick = () => {
+   const toId = document.getElementById('pBankTo').value;
+   const amt = Math.floor(Number(document.getElementById('pBankAmt').value) || 0);
+   if (!toId) { showToast('Qabul qiluvchini tanlang'); return; }
+   if (amt < 1000 || amt > 1000000) { showToast('Summa 1 000 dan 1 000 000 so‘mgacha bo‘lsin'); return; }
+   if (phoneData.balance < amt) { showToast('Balansda mablag‘ yetarli emas!'); return; }
+   const peer = onlinePeers.find(p => p.id === toId);
+   addBankTx(`O‘tkazma → ${peer ? peer.label.replace('🟢 ', '') : 'Talaba'}`, -amt);
+   if (peer?.live && typeof mpState !== 'undefined' && mpState.ws?.readyState === 1) {
+    mpState.ws.send(JSON.stringify({ type: 'bank_transfer', to: toId, amount: amt }));
+   }
+   showToast(`💸 ${amt.toLocaleString('uz-UZ')} so‘m o‘tkazildi!`);
    renderPhoneApp('bank');
   };
  } else if (app === 'taxi') {
-  const carOpts = ['Cobalt', 'Gentra', 'Damas', 'Malibu', 'BYD'].map(k => `<option value="${k}">${CAR_SPECS[k].label} · ${CAR_SPECS[k].price.toLocaleString('uz-UZ')} so‘m</option>`).join('');
-  const destOpts = `<option value="-1">Shu yerga chaqirish (o‘zim haydayman)</option>` + zones.filter(z => !z[3]).map(z => `<option value="${zones.indexOf(z)}">${z[2]}</option>`).join('');
-  root.innerHTML = head('TOSHMI Taksi') + `
-   <div class="card"><span class="muted">Balans: ${phoneData.balance.toLocaleString('uz-UZ')} so‘m</span></div>
+  const keysList = typeof GLB_CAR_CATALOG !== 'undefined' ? Object.keys(GLB_CAR_CATALOG) : [];
+  const carOpts = keysList.map(k => {
+   const m = GLB_CAR_CATALOG[k];
+   return `<option value="${k}">${safe(m.label)} · ${(m.price || 18000).toLocaleString('uz-UZ')} so‘m</option>`;
+  }).join('');
+  const destOpts = `<option value="-1">🚗 Yo‘l chekkasiga chaqirish (o‘zim haydayman)</option>` + zones.filter(z => !z[3]).map(z => `<option value="${zones.indexOf(z)}">📍 ${safe(z[2])}</option>`).join('');
+  root.innerHTML = head('🚕 TOSHMI Taksi') + `
+   <div class="card"><span class="muted">Balans: <b style="color:#caff42">${phoneData.balance.toLocaleString('uz-UZ')} so‘m</b> · 13 ta real 3D GLB mashina</span></div>
+   <span class="muted">Avtomobil modelini tanlang</span>
    <select id="pTaxiCar">${carOpts}</select>
+   <span class="muted">Qayerga yetkazish</span>
    <select id="pTaxiDest">${destOpts}</select>
    <button class="primary" id="pTaxiCall">🚕 Taksi chaqirish</button>`;
   document.getElementById('pTaxiCall').onclick = () => {
-   const kind = document.getElementById('pTaxiCar').value;
+   const key = document.getElementById('pTaxiCar').value;
    const di = Number(document.getElementById('pTaxiDest').value);
-   summonTaxi(kind, di >= 0 ? zones[di] : null);
+   summonTaxi(key, di >= 0 ? zones[di] : null);
   };
  } else if (app === 'chat') {
-  const safe = typeof esc === 'function' ? esc : (s => String(s ?? ''));
   const mpBanner = (typeof mpState !== 'undefined' && mpState.connected)
    ? `<div class="card" style="border-color:#caff4266"><span style="color:#caff42;font-weight:800">🟢 JONLI CHAT · ${safe(mpState.room)} (${mpState.count} talaba)</span></div>`
    : `<div class="card"><span class="muted">Oflayn rejim · Onlayn chat uchun menyudan Multiplayer’ga kiring</span></div>`;
   const msgs = phoneData.chat.map(m => `<div class="msg ${m.me ? 'me' : ''}"><b>${safe(m.from)}</b><br>${safe(m.text)}</div>`).join('');
-  root.innerHTML = head('TDTU Chat') + mpBanner + `
+  root.innerHTML = head('💬 TDTU Chat') + mpBanner + `
    <div id="chatLog">${msgs}</div>
-   <input id="pChatIn" placeholder="Xabar yozing...">
-   <button class="primary" id="pChatSend">Yuborish</button>`;
+   <div class="p2p-row">
+    <input id="pChatIn" placeholder="Xabar yozing...">
+    <button class="primary" id="pChatSend">Yuborish</button>
+   </div>`;
   const log = document.getElementById('chatLog');
   log.scrollTop = log.scrollHeight;
   const inpEl = document.getElementById('pChatIn');
@@ -823,45 +934,96 @@ function renderPhoneApp(app) {
    const replies = [
     'Zo‘r! 1-korpus favvora oldida ko‘rishamiz.',
     'Tushunarli, hozir darsdan chiqib boraman!',
-    'Toshmi Kafeda choy ichamizmi?',
+    'Shifokor stadionida futbol o‘ynaymizmi?',
     'Anatomiya darsiga kechikmang, 102-xonada!',
-    '3-sonli TTJ oldidan avtobus kelyapti.',
+    '3-sonli TTJ oldida mashina kutib turibdi.',
    ];
    phoneData.chat.push({ from: 'Jasur (TDTU)', text: replies[phoneData.chat.length % replies.length], me: false });
-   if (phoneData.chat.length > 30) phoneData.chat.splice(0, phoneData.chat.length - 30);
+   if (phoneData.chat.length > 35) phoneData.chat.splice(0, phoneData.chat.length - 35);
    savePhone();
    renderPhoneApp('chat');
   };
   document.getElementById('pChatSend').onclick = send;
   inpEl.onkeydown = e => { if (e.key === 'Enter') send(); };
  } else if (app === 'uni') {
-  const list = SCHEDULE.map(([day, tm, room], i) => `
+  const list = SCHEDULE.map(([day, tm, room]) => `
    <div class="card"><b>${day} · ${tm}</b><br>${room}<button data-room="${room.slice(0, 3)}" style="margin-top:6px">📍 Yo‘lni ko‘rsatish</button></div>`).join('');
-  root.innerHTML = head('TDTU Jadval') + `<p class="muted">Toshkent davlat tibbiyot universiteti · 1-korpus</p>${list}`;
+  root.innerHTML = head('🎓 TDTU Jadval') + `
+   <div class="p2p-row" style="margin-bottom:6px">
+    <button id="pUniBell">🔔 Qo‘ng‘iroq</button>
+    <button class="primary" id="pUniTour">🎥 3D Ekskursiya</button>
+   </div>
+   <p class="muted">Toshkent davlat tibbiyot universiteti · 1-korpus</p>${list}`;
+  document.getElementById('pUniBell').onclick = () => { if (typeof playSchoolBell === 'function') playSchoolBell(); showToast('🔔 TDTU dars qo‘ng‘irog‘i chalindi!'); };
+  document.getElementById('pUniTour').onclick = () => { closePhone(); if (typeof startCampusTour === 'function') startCampusTour(); };
   for (const b of root.querySelectorAll('button[data-room]')) {
    b.onclick = () => {
     const target = zones.find(z => z[2].startsWith(b.dataset.room));
-    if (target) { destination = target; route(); closePhone(); showToast('GPS: ' + target[2]); }
+    if (target) { destination = target; route(); closePhone(); showToast('📍 GPS: ' + target[2]); }
    };
   }
  } else if (app === 'ach') {
   const code = (typeof prefs !== 'undefined' && prefs.lang) || 'uz';
-  const cards = (typeof ACH_LIST !== 'undefined' ? ACH_LIST : []).map(a => {
+  const list = typeof ACH_LIST !== 'undefined' ? ACH_LIST : [];
+  const doneCnt = list.filter(a => achState.unlocked[a.id]).length;
+  const pct = list.length ? Math.round((doneCnt / list.length) * 100) : 0;
+  const cards = list.map(a => {
    const done = !!achState.unlocked[a.id];
-   return `<div class="card" style="${done ? 'border-color:#caff4288' : 'opacity:.65'}"><b>${a.icon} ${a[code] || a.uz} ${done ? '✓' : '🔒'}</b><br><span class="muted">${a.desc}</span></div>`;
+   return `<div class="card" style="${done ? 'border-color:#caff4288;background:#caff4212' : 'opacity:.65'}"><b>${a.icon} ${a[code] || a.uz} ${done ? '✓' : '🔒'}</b><br><span class="muted">${a.desc}</span></div>`;
   }).join('');
-  root.innerHTML = head('🏆 Yutuqlar') + cards;
+  root.innerHTML = head('🏆 Yutuqlar') + `
+   <div class="card">
+    <div class="bc-top"><span>Jarayon</span><span style="color:#caff42;font-weight:800">${doneCnt}/${list.length} · ${pct}%</span></div>
+    <div class="ach-bar"><div style="width:${pct}%"></div></div>
+   </div>` + cards;
  } else if (app === 'gallery') {
-  const items = phoneData.photos.length
-   ? `<div class="gal-grid">${phoneData.photos.map((p, i) => `<div class="gal-item"><img src="${p.url}" data-i="${i}"><span class="muted">${p.time}</span><button data-dl="${i}">Yuklash</button></div>`).join('')}</div>`
-   : '<div class="card"><p>Hozircha suratlar yo‘q. Kamera ilovasi yoki F5 orqali suratga oling.</p></div>';
-  root.innerHTML = head('Galereya') + items;
-  for (const b of root.querySelectorAll('button[data-dl]')) {
-   b.onclick = () => {
-    const p = phoneData.photos[Number(b.dataset.dl)];
-    if (!p) return;
+  if (galleryPreviewIdx >= 0 && phoneData.photos[galleryPreviewIdx]) {
+   const p = phoneData.photos[galleryPreviewIdx];
+   root.innerHTML = head('🖼️ Surat ko‘rish') + `
+    <div class="gal-preview">
+     <img src="${p.url}">
+     <p class="muted">${safe(p.place || 'TDTU')} · ${safe(p.time)}</p>
+     <div class="p2p-row">
+      <button class="primary" id="pGalDl">💾 Yuklash</button>
+      <button id="pGalDel">🗑️ O‘chirish</button>
+     </div>
+     <button id="pGalBack">← Galereyaga qaytish</button>
+    </div>`;
+   document.getElementById('pGalDl').onclick = () => {
     const a = document.createElement('a'); a.download = 'Toshmi-' + p.time.replace(':', '') + '.jpg'; a.href = p.url; a.click();
    };
+   document.getElementById('pGalDel').onclick = () => {
+    phoneData.photos.splice(galleryPreviewIdx, 1);
+    galleryPreviewIdx = -1;
+    savePhone();
+    showToast('Surat o‘chirildi');
+    renderPhoneApp('gallery');
+   };
+   document.getElementById('pGalBack').onclick = () => { galleryPreviewIdx = -1; renderPhoneApp('gallery'); };
+  } else {
+   const items = phoneData.photos.length
+    ? `<div class="gal-grid">${phoneData.photos.map((p, i) => `<div class="gal-item"><img src="${p.url}" data-view="${i}" title="Kattalashtirish"><span class="muted">${safe(p.time)}</span><div class="gal-acts"><button data-dl="${i}">💾</button><button data-del="${i}">🗑️</button></div></div>`).join('')}</div>`
+    : '<div class="card"><p>Hozircha suratlar yo‘q. Kamera ilovasi yoki F5 orqali suratga oling.</p><button class="primary" id="pGoCam" style="margin-top:8px">📷 Kamerani ochish</button></div>';
+   root.innerHTML = head(`🖼️ Galereya (${phoneData.photos.length})`) + items;
+   const goCam = document.getElementById('pGoCam');
+   if (goCam) goCam.onclick = () => renderPhoneApp('camera');
+   for (const img of root.querySelectorAll('img[data-view]')) {
+    img.onclick = () => { galleryPreviewIdx = Number(img.dataset.view); renderPhoneApp('gallery'); };
+   }
+   for (const b of root.querySelectorAll('button[data-dl]')) {
+    b.onclick = () => {
+     const p = phoneData.photos[Number(b.dataset.dl)];
+     if (!p) return;
+     const a = document.createElement('a'); a.download = 'Toshmi-' + p.time.replace(':', '') + '.jpg'; a.href = p.url; a.click();
+    };
+   }
+   for (const b of root.querySelectorAll('button[data-del]')) {
+    b.onclick = () => {
+     phoneData.photos.splice(Number(b.dataset.del), 1);
+     savePhone();
+     renderPhoneApp('gallery');
+    };
+   }
   }
  }
 
@@ -990,10 +1152,14 @@ function cityPlayInteract() {
    cityState.seatIndex = 0;
    cityState.speed = 0;
    cityState.steer = 0;
+   cityState.carCamYaw = 0;
+   cityState.carCamPitch = .22;
+   cityState.carCamIdle = 0;
+   cityState.carCockpit = false;
    seated = false;
-   if (v.glbKey && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(v);
+   if (v.glbKey && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(v, true);
    if (typeof unlockAch === 'function') unlockAch('driver');
-   showToast(v.spec.label + ' boshqaruvidasiz (WASD · L qulflash · H signal · E tushish)');
+   showToast(v.spec.label + ' boshqaruvidasiz (Sichqoncha: 360° qarash · V: salon · L: qulflash · E: tushish)');
    return true;
   }
  }
@@ -1116,7 +1282,7 @@ function updateCityPlay(t, dt, light) {
 
  // 1. Traffic light cycle + distance culling for 60 FPS
  cityState.trafficPhase = t;
- const cx = cam.position.x, cz = cam.position.z, cullD2 = 185 * 185;
+ const cx = cam.position.x, cz = cam.position.z, cullD2 = 115 * 115, carCullD2 = 95 * 95;
  for (const sig of trafficSignals) {
   const near = (sig.x - cx) ** 2 + (sig.z - cz) ** 2 < cullD2;
   if (sig.group) sig.group.visible = near;
@@ -1152,7 +1318,7 @@ function updateCityPlay(t, dt, light) {
   if (near && b.mesh.userData?.headlights) for (const hl of b.mesh.userData.headlights) hl.visible = nightOn;
  }
  for (const v of cityVehicles) {
-  const near = v === cityState.vehicle || (v.x - cx) ** 2 + (v.z - cz) ** 2 < cullD2;
+  const near = v === cityState.vehicle || (v.x - cx) ** 2 + (v.z - cz) ** 2 < carCullD2;
   v.mesh.visible = near;
   if (near && v.mesh.userData?.headlights) for (const hl of v.mesh.userData.headlights) hl.visible = nightOn;
  }
@@ -1190,15 +1356,18 @@ function updateCityPlay(t, dt, light) {
  } else if (active && !large && !mobile.open && cityState.busRide) {
   const b = cityState.busRide;
   pos.set(b.mesh.position.x, 2.35, b.mesh.position.z);
+  const orbitYaw = b.mesh.rotation.y + cityState.carCamYaw;
+  const dist = 11.5;
+  const h = 3.2 + Math.sin(cityState.carCamPitch) * 4.5;
   cam.position.set(
-   b.mesh.position.x - Math.sin(b.mesh.rotation.y) * 11,
-   4.8,
-   b.mesh.position.z - Math.cos(b.mesh.rotation.y) * 11
+   b.mesh.position.x - Math.sin(orbitYaw) * dist * Math.cos(cityState.carCamPitch * .5),
+   Math.max(1.8, h),
+   b.mesh.position.z - Math.cos(orbitYaw) * dist * Math.cos(cityState.carCamPitch * .5)
   );
   cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);
   if (vHud) {
    vHud.hidden = false;
-   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">24<small>km/h</small></div><div class="vhint">E · Tushish</div>`;
+   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">24<small>km/h</small></div><div class="vhint">Sichqoncha: atrofga qarash · E · Tushish</div>`;
   }
  } else if (active && !large && !mobile.open && cityState.vehicle) {
   const v = cityState.vehicle;
@@ -1223,23 +1392,42 @@ function updateCityPlay(t, dt, light) {
    v.mesh.rotation.y = v.yaw;
    v.speed = cityState.speed; v.steer = cityState.steer;
 
-   if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1 && t - cityState.lastCarSync > .06) {
+   if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1 && t - cityState.lastCarSync > .075) {
     cityState.lastCarSync = t;
     mpState.ws.send(JSON.stringify({ type: 'car_drive', carId: v.id, x: +v.x.toFixed(3), z: +v.z.toFixed(3), yaw: +v.yaw.toFixed(3), speed: +v.speed.toFixed(2), steer: +v.steer.toFixed(2) }));
    }
   }
   pos.set(v.x, v.spec.twoWheel ? 1.65 : 1.55, v.z);
-  if (isDriver) yaw = v.yaw + Math.PI;
-  const dist = v.spec.twoWheel ? 3.8 : 6.8;
-  const height = v.spec.twoWheel ? 2.2 : 2.75;
-  cam.position.set(v.x - Math.sin(v.yaw) * dist, height, v.z - Math.cos(v.yaw) * dist);
-  cam.lookAt(v.x + Math.sin(v.yaw) * 4, 1.2, v.z + Math.cos(v.yaw) * 4);
+  cityState.carCamIdle += dt;
+  // Gentle auto-recenter only while driving forward after 3s of no mouse movement (never fights active mouse look!)
+  if (isDriver && !cityState.carCockpit && cityState.carCamIdle > 3.0 && cityState.speed > 2.5) {
+   cityState.carCamYaw = T.MathUtils.damp(cityState.carCamYaw, 0, 2.2, dt);
+   cityState.carCamPitch = T.MathUtils.damp(cityState.carCamPitch, .22, 2.0, dt);
+  }
+  if (cityState.carCockpit && !v.spec.twoWheel) {
+   // 1st-person inside-cabin free mouse look (driver & all 3 passengers)
+   const seatOffsets = [[-.38, 1.32, .15], [.38, 1.32, .15], [-.38, 1.32, -.68], [.38, 1.32, -.68]];
+   const [ox, oy, oz] = seatOffsets[Math.max(0, Math.min(3, cityState.seatIndex))] || seatOffsets[0];
+   const sinY = Math.sin(v.yaw), cosY = Math.cos(v.yaw);
+   cam.position.set(v.x + ox * cosY + oz * sinY, oy, v.z - ox * sinY + oz * cosY);
+   const lookYaw = v.yaw + Math.PI + cityState.carCamYaw;
+   const lookPitch = T.MathUtils.clamp(-cityState.carCamPitch, -.55, .65);
+   cam.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
+  } else {
+   // 3rd-person 360° free-orbit mouse camera around vehicle!
+   const orbitYaw = v.yaw + cityState.carCamYaw;
+   const dist = v.spec.twoWheel ? 3.8 : 6.8;
+   const horiz = dist * Math.cos(cityState.carCamPitch);
+   const height = Math.max(.9, (v.spec.twoWheel ? 1.35 : 1.45) + dist * Math.sin(cityState.carCamPitch));
+   cam.position.set(v.x - Math.sin(orbitYaw) * horiz, height, v.z - Math.cos(orbitYaw) * horiz);
+   cam.lookAt(v.x, v.spec.twoWheel ? 1.25 : 1.32, v.z);
+  }
   if (vHud) {
    vHud.hidden = false;
    const kmh = Math.round(Math.abs(v.speed || cityState.speed) * 3.6);
    const occ = v.glbKey ? Math.max(1, occCount(v)) : 1;
    const seatInfo = v.glbKey ? (isDriver ? ` · ${occ}/4 ${v.locked ? '🔒' : '🔓'}` : ` · Yo‘lovchi (${cityState.seatIndex + 1}/4)`) : '';
-   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space tormoz · L qulflash · H signal · ' : ''}E tushish</div>`;
+   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space · L qulflash · H signal · ' : ''}Sichqoncha 360° · V kamera · E tushish</div>`;
   }
  } else if (vHud) {
   vHud.hidden = true;

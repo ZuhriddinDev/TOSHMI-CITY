@@ -451,23 +451,55 @@ function updateFootball(dt) {
 // 6. 13 REAL .GLB CARS (car/), WHEEL SPIN/STEER RIG, LOCK (L), 4-SEAT MP
 // ============================================================================
 const GLB_CAR_CATALOG = {
- malibu:     { file: '2019_chevrolet_malibu_premier.glb', label: 'Chevrolet Malibu Premier', len: 4.92, maxSpeed: 31, engine: 'sedan', color: 0x1a1f28 },
- bmw_m8:     { file: '2020_bmw_m8.glb', label: 'BMW M8 Competition', len: 4.86, maxSpeed: 38, engine: 'v8', color: 0x1c2b44 },
- lc300:      { file: '2022_toyota_land_cruiser_300_vx.r.glb', label: 'Toyota Land Cruiser 300', len: 5.01, maxSpeed: 30, engine: 'v8', color: 0xf4f6f8 },
- byd_han:    { file: '2023_byd_han_dm-p.glb', label: 'BYD Han DM-p', len: 4.98, maxSpeed: 34, engine: 'ev', color: 0x2d4b66 },
- traverse:   { file: '2023_chevrolet_traverse_rs.glb', label: 'Chevrolet Traverse RS', len: 5.18, maxSpeed: 29, engine: 'sedan', color: 0x22272f },
- g63:        { file: '2025_mercedes-benz_g-class_amg_g_63.glb', label: 'Mercedes-AMG G 63', len: 4.87, maxSpeed: 33, engine: 'v8', color: 0x14171c },
- escalade:   { file: 'cadillac_escalade_premium.glb', label: 'Cadillac Escalade', len: 5.38, maxSpeed: 29, engine: 'v8', color: 0x161920 },
- spark:      { file: 'chevrolet_spark.glb', label: 'Chevrolet Spark', len: 3.74, maxSpeed: 24, engine: 'sedan', color: 0xe6edf2 },
- gentra:     { file: 'daewoo__gentra.glb', label: 'Daewoo Gentra', len: 4.52, maxSpeed: 26, engine: 'sedan', color: 0xf2f4f7 },
- k5:         { file: 'kia_optima_k5.glb', label: 'Kia K5 Optima', len: 4.90, maxSpeed: 31, engine: 'sedan', color: 0x3b4858 },
- e55:        { file: 'mersedes-benz_e55_w211.glb', label: 'Mercedes E55 AMG W211', len: 4.85, maxSpeed: 35, engine: 'v8', color: 0x252c35 },
- nexia2:     { file: 'nexia_2.glb', label: 'Chevrolet Nexia 2', len: 4.48, maxSpeed: 25, engine: 'sedan', color: 0xd9dde3 },
- porsche911: { file: 'porsche_911_gt3_rs.glb', label: 'Porsche 911 GT3 RS', len: 4.57, maxSpeed: 40, engine: 'sport', color: 0xd8322c },
+ malibu:     { file: '2019_chevrolet_malibu_premier.glb', label: 'Chevrolet Malibu Premier', len: 4.92, maxSpeed: 31, engine: 'sedan', price: 20000, color: 0x1a1f28 },
+ bmw_m8:     { file: '2020_bmw_m8.glb', label: 'BMW M8 Competition', len: 4.86, maxSpeed: 38, engine: 'v8', price: 35000, color: 0x1c2b44 },
+ lc300:      { file: '2022_toyota_land_cruiser_300_vx.r.glb', label: 'Toyota Land Cruiser 300', len: 5.01, maxSpeed: 30, engine: 'v8', price: 32000, color: 0xf4f6f8 },
+ byd_han:    { file: '2023_byd_han_dm-p.glb', label: 'BYD Han DM-p', len: 4.98, maxSpeed: 34, engine: 'ev', price: 24000, color: 0x2d4b66 },
+ traverse:   { file: '2023_chevrolet_traverse_rs.glb', label: 'Chevrolet Traverse RS', len: 5.18, maxSpeed: 29, engine: 'sedan', price: 26000, color: 0x22272f },
+ g63:        { file: '2025_mercedes-benz_g-class_amg_g_63.glb', label: 'Mercedes-AMG G 63', len: 4.87, maxSpeed: 33, engine: 'v8', price: 38000, color: 0x14171c },
+ escalade:   { file: 'cadillac_escalade_premium.glb', label: 'Cadillac Escalade', len: 5.38, maxSpeed: 29, engine: 'v8', price: 36000, color: 0x161920 },
+ spark:      { file: 'chevrolet_spark.glb', label: 'Chevrolet Spark', len: 3.74, maxSpeed: 24, engine: 'sedan', price: 10000, color: 0xe6edf2 },
+ gentra:     { file: 'daewoo__gentra.glb', label: 'Daewoo Gentra', len: 4.52, maxSpeed: 26, engine: 'sedan', price: 13000, color: 0xf2f4f7 },
+ k5:         { file: 'kia_optima_k5.glb', label: 'Kia K5 Optima', len: 4.90, maxSpeed: 31, engine: 'sedan', price: 22000, color: 0x3b4858 },
+ e55:        { file: 'mersedes-benz_e55_w211.glb', label: 'Mercedes E55 AMG W211', len: 4.85, maxSpeed: 35, engine: 'v8', price: 28000, color: 0x252c35 },
+ nexia2:     { file: 'nexia_2.glb', label: 'Chevrolet Nexia 2', len: 4.48, maxSpeed: 25, engine: 'sedan', price: 11000, color: 0xd9dde3 },
+ porsche911: { file: 'porsche_911_gt3_rs.glb', label: 'Porsche 911 GT3 RS', len: 4.57, maxSpeed: 40, engine: 'sport', price: 45000, color: 0xd8322c },
 };
 
 const glbCarCache = new Map();
 const glbCarLoading = new Set();
+
+let carShadowTex = null;
+function makeCarContactShadow(len = 4.9) {
+ if (!carShadowTex) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+  g.addColorStop(0, 'rgba(8,12,18,0.62)');
+  g.addColorStop(0.58, 'rgba(8,12,18,0.38)');
+  g.addColorStop(0.85, 'rgba(8,12,18,0.10)');
+  g.addColorStop(1, 'rgba(8,12,18,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  carShadowTex = new T.CanvasTexture(c);
+ }
+ const sh = new T.Mesh(
+  new T.PlaneGeometry(2.35, len + 0.55),
+  new T.MeshBasicMaterial({ map: carShadowTex, transparent: true, depthWrite: false, toneMapped: false })
+ );
+ sh.rotation.x = -Math.PI / 2;
+ sh.position.y = 0.036;
+ return sh;
+}
+
+const CURB_PARKING_SPOTS = [
+ [14.34, 99.76, -1.328], [-1.19, 103.61, -1.328], [-16.72, 107.46, -1.328],
+ [45.39, 92.05, -1.328], [-32.25, 111.32, -1.328], [27.76, 114.69, 1.817],
+ [-3.27, 122.5, 1.817], [-18.79, 126.41, 1.817], [65.86, 87.17, -1.343],
+ [65.27, 105.42, 1.825], [-61.78, 118.69, -1.322], [27.26, -635.7, -3.141],
+ [27.25, -651.7, -3.141], [14.91, -619.67, -0.036], [27.23, -667.7, -3.141],
+ [14.31, -598.48, -0.015], [14.29, -578.53, 0.019], [27.22, -683.7, -3.141],
+ [28.44, -564.59, -3.12], [27.21, -699.7, -3.141],
+];
 
 function setupCarWheelRig(root, targetLen) {
  root.updateMatrixWorld(true);
@@ -490,12 +522,48 @@ function setupCarWheelRig(root, targetLen) {
  root.position.y -= box.min.y;
  root.updateMatrixWorld(true);
 
- // Group real wheel/tire/rim meshes into 4 quadrant pivots (FL, FR, RL, RR) for spinning & front steering!
+ const wrapper = new T.Group();
+ wrapper.add(root);
+
+ // Zero-lag rendering: cars use soft ground contact shadows instead of expensive dynamic shadow-map redraws
+ root.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = false;
+  o.receiveShadow = true;
+  if (o.material && o.material.isMeshStandardMaterial) {
+   o.material.envMapIntensity = 1.15;
+  }
+ });
+
+ // 1) Prefer pre-baked optimized Wheel_FL/FR/RL/RR nodes from optimize-cars.cjs
+ const wheels = [];
+ const namedGroups = { FL: null, FR: null, RL: null, RR: null };
+ root.traverse(o => {
+  const m = /^Wheel_(FL|FR|RL|RR)$/i.exec(o.name || '');
+  if (m) namedGroups[m[1].toUpperCase()] = o;
+ });
+ const hasNamed = Object.values(namedGroups).some(Boolean);
+ if (hasNamed) {
+  for (const [q, node] of Object.entries(namedGroups)) {
+   if (!node) continue;
+   const wb = new T.Box3().setFromObject(node);
+   if (wb.isEmpty()) continue;
+   const wc = new T.Vector3(); wb.getCenter(wc);
+   const steerGrp = new T.Group(); steerGrp.position.copy(wc);
+   const spinGrp = new T.Group(); steerGrp.add(spinGrp);
+   wrapper.add(steerGrp);
+   wrapper.updateMatrixWorld(true);
+   spinGrp.attach(node);
+   wheels.push({ steerGrp, spinGrp, front: q.startsWith('F') });
+  }
+  return { wrapper, wheels };
+ }
+
+ // 2) Fallback quadrant detector for any ungrouped wheels
  const wheelMeshes = [];
  root.traverse(o => {
   if (!o.isMesh) return;
-  o.castShadow = true; o.receiveShadow = true;
-  let nm = (o.name || '') + ' ' + (o.parent?.name || '') + ' ' + (o.material?.name || '');
+  const nm = (o.name || '') + ' ' + (o.parent?.name || '') + ' ' + (o.material?.name || '');
   if (/wheel|tire|tyre|rim|ballon|koles/i.test(nm) && !/steer|door|mirror|body/i.test(nm)) {
    const mb = new T.Box3().setFromObject(o);
    const mc = new T.Vector3(), ms = new T.Vector3();
@@ -505,15 +573,11 @@ function setupCarWheelRig(root, targetLen) {
    }
   }
  });
-
- const wrapper = new T.Group();
- wrapper.add(root);
  const quadrants = { FL: [], FR: [], RL: [], RR: [] };
  for (const w of wheelMeshes) {
   const q = (w.cz >= 0 ? 'F' : 'R') + (w.cx >= 0 ? 'L' : 'R');
   quadrants[q].push(w);
  }
- const wheels = [];
  for (const [q, items] of Object.entries(quadrants)) {
   if (!items.length) continue;
   let cx = 0, cy = 0, cz = 0;
@@ -529,30 +593,76 @@ function setupCarWheelRig(root, targetLen) {
  return { wrapper, wheels };
 }
 
-function loadRealGLBForCar(car) {
+const glbLoader = typeof GLTFLoader !== 'undefined' ? new GLTFLoader() : null;
+const glbLoadQueue = [];
+let glbActiveLoads = 0;
+
+function pumpGLBQueue() {
+ while (glbActiveLoads < 2 && glbLoadQueue.length) {
+  const { url, key } = glbLoadQueue.shift();
+  if (glbCarCache.has(url)) continue;
+  glbActiveLoads++;
+  (glbLoader || new GLTFLoader()).loadAsync(url).then(gltf => {
+   glbCarCache.set(url, gltf.scene);
+   glbCarLoading.delete(url);
+   glbActiveLoads--;
+   for (const c of cityVehicles) if (c.glbKey === key && !c.glbLoaded) attachRealGLB(c, gltf.scene);
+   pumpGLBQueue();
+  }).catch(() => {
+   glbCarLoading.delete(url);
+   glbActiveLoads--;
+   pumpGLBQueue();
+  });
+ }
+}
+
+function attachRealGLB(car, template) {
+ if (!car || car.glbLoaded) return;
+ const meta = GLB_CAR_CATALOG[car.glbKey] || GLB_CAR_CATALOG.malibu;
+ car.glbLoaded = true;
+ const cloned = template.clone(true);
+ const { wrapper, wheels } = setupCarWheelRig(cloned, meta.len);
+ // Keep contact shadow child (index 0), replace any previous car model
+ while (car.mesh.children.length > 1) car.mesh.remove(car.mesh.children[1]);
+ car.mesh.add(wrapper);
+ car.wheels = wheels;
+}
+
+function loadRealGLBForCar(car, priority = false) {
  if (!car || car.glbLoaded || location.protocol === 'file:') return;
  const meta = GLB_CAR_CATALOG[car.glbKey];
  if (!meta) return;
  const url = 'car/' + meta.file;
-
- const applyScene = (template) => {
-  if (car.glbLoaded) return;
-  car.glbLoaded = true;
-  const cloned = template.clone(true);
-  const { wrapper, wheels } = setupCarWheelRig(cloned, meta.len);
-  while (car.mesh.children.length) car.mesh.remove(car.mesh.children[0]);
-  car.mesh.add(wrapper);
-  car.wheels = wheels;
- };
-
- if (glbCarCache.has(url)) { applyScene(glbCarCache.get(url)); return; }
+ if (glbCarCache.has(url)) { attachRealGLB(car, glbCarCache.get(url)); return; }
  if (glbCarLoading.has(url)) return;
  glbCarLoading.add(url);
- new GLTFLoader().loadAsync(url).then(gltf => {
-  glbCarCache.set(url, gltf.scene);
-  glbCarLoading.delete(url);
-  for (const c of cityVehicles) if (c.glbKey === car.glbKey) applyScene(gltf.scene);
- }).catch(() => { glbCarLoading.delete(url); });
+ if (priority) glbLoadQueue.unshift({ url, key: car.glbKey });
+ else glbLoadQueue.push({ url, key: car.glbKey });
+ pumpGLBQueue();
+}
+
+function createGLBCarObject(item) {
+ const meta = GLB_CAR_CATALOG[item.key] || GLB_CAR_CATALOG.malibu;
+ // NO blocky 4-corner proxy! Clean container with soft ground contact shadow until GLB finishes streaming.
+ const holder = new T.Group();
+ holder.add(makeCarContactShadow(meta.len));
+ holder.position.set(item.x, 0, item.z);
+ holder.rotation.y = item.yaw;
+ scene.add(holder);
+ const car = {
+  id: item.id,
+  glbKey: item.key,
+  kind: item.key,
+  mesh: holder,
+  spec: { label: meta.label, maxSpeed: meta.maxSpeed, engine: meta.engine, price: meta.price || 18000 },
+  x: item.x, z: item.z, yaw: item.yaw,
+  speed: item.speed || 0, steer: item.steer || 0,
+  locked: !!item.locked, owner: item.owner || null,
+  seats: Array.isArray(item.seats) ? item.seats.slice(0, 4) : [null, null, null, null],
+  wheels: [], glbLoaded: false, isTaxi: !!item.isTaxi,
+ };
+ cityVehicles.push(car);
+ return car;
 }
 
 function spawnRandomGLBCars(serverCars = null) {
@@ -561,42 +671,29 @@ function spawnRandomGLBCars(serverCars = null) {
   if (cityVehicles[i].glbKey) { scene.remove(cityVehicles[i].mesh); cityVehicles.splice(i, 1); }
  }
  const keysList = Object.keys(GLB_CAR_CATALOG);
- const defaultSpots = [
-  [-16, 70, 1.57], [-25, 70, 1.57], [16, 70, -1.57], [26, 70, -1.57], [36, 70, -1.57],
-  [-38, 70, 1.57], [46, 70, -1.57], [-50, 72, 1.57], [56, -618, 0], [68, -618, 3.14],
-  [-110, 42, .87], [-145, 55, .87], [90, 82, -.7],
- ];
- // Shuffle spots randomly on local play
- if (!serverCars) {
-  for (let i = defaultSpots.length - 1; i > 0; i--) {
-   const j = Math.floor(Math.random() * (i + 1));
-   [defaultSpots[i], defaultSpots[j]] = [defaultSpots[j], defaultSpots[i]];
+ let list = serverCars;
+ if (!list) {
+  const front = CURB_PARKING_SPOTS.slice(0, 11);
+  const dorm = CURB_PARKING_SPOTS.slice(11);
+  for (const arr of [front, dorm]) {
+   for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+   }
   }
+  const chosen = [...front.slice(0, 10), ...dorm.slice(0, 3)];
+  list = keysList.map((key, i) => ({
+   id: 'car_' + (i + 1), key, x: chosen[i][0], z: chosen[i][1], yaw: chosen[i][2],
+   speed: 0, steer: 0, locked: false, owner: null, seats: [null, null, null, null],
+  }));
  }
- const list = serverCars || keysList.map((key, i) => ({
-  id: 'car_' + (i + 1), key, x: defaultSpots[i][0], z: defaultSpots[i][1], yaw: defaultSpots[i][2],
-  speed: 0, steer: 0, locked: false, owner: null, seats: [null, null, null, null],
- }));
-
- for (const item of list) {
-  const meta = GLB_CAR_CATALOG[item.key] || GLB_CAR_CATALOG.malibu;
-  const proxy = buildVehicleMesh('Malibu', meta.color);
-  proxy.position.set(item.x, 0, item.z);
-  proxy.rotation.y = item.yaw;
-  scene.add(proxy);
-  cityVehicles.push({
-   id: item.id,
-   glbKey: item.key,
-   kind: item.key,
-   mesh: proxy,
-   spec: { label: meta.label, maxSpeed: meta.maxSpeed, engine: meta.engine, price: 15000 },
-   x: item.x, z: item.z, yaw: item.yaw,
-   speed: item.speed || 0, steer: item.steer || 0,
-   locked: !!item.locked, owner: item.owner || null,
-   seats: Array.isArray(item.seats) ? item.seats.slice(0, 4) : [null, null, null, null],
-   wheels: [], glbLoaded: false, isTaxi: false,
-  });
- }
+ const created = list.map(item => createGLBCarObject(item));
+ // Immediately preload the 4 closest GLB cars near Main Gate / Shifokor Street so real 3D cars appear fast without main-thread stalls!
+ created
+  .slice()
+  .sort((a, b) => Math.hypot(a.x, a.z - 80) - Math.hypot(b.x, b.z - 80))
+  .slice(0, 4)
+  .forEach(c => loadRealGLBForCar(c));
 }
 
 function getCarSeatOf(car, playerId) {
@@ -628,9 +725,11 @@ function applyServerCarUpdate(carData) {
  c.seats = carData.seats.slice(0, 4);
  const mySeat = getCarSeatOf(c, mpState.id);
  if (mySeat >= 0) {
+  const freshEnter = cityState.vehicle !== c;
   cityState.vehicle = c;
   cityState.seatIndex = mySeat;
-  loadRealGLBForCar(c);
+  if (freshEnter) { cityState.carCamYaw = 0; cityState.carCamPitch = .22; cityState.carCamIdle = 0; cityState.carCockpit = false; }
+  loadRealGLBForCar(c, true);
   if (mySeat === 0) unlockAch('driver');
  } else if (cityState.vehicle === c) {
   cityState.vehicle = null;
@@ -647,12 +746,12 @@ function applyServerCarState(msg) {
 }
 
 function updateGLBCarsAndAudio(t, dt) {
- // Lazy-load nearby GLB cars (within 60m) + animate real 3D wheels & remote cars!
+ // Stream real GLB cars within 95m + animate real 3D wheels & remote cars at 60 FPS!
  const cx = cam.position.x, cz = cam.position.z;
  for (const c of cityVehicles) {
   if (!c.glbKey) continue;
   const dist2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
-  if (!c.glbLoaded && dist2 < 60 * 60) loadRealGLBForCar(c);
+  if (!c.glbLoaded && dist2 < 95 * 95) loadRealGLBForCar(c, dist2 < 40 * 40);
 
   // Smooth remote interpolation when driven by another student
   if (c.targetX != null && !(cityState.vehicle === c && cityState.seatIndex === 0)) {

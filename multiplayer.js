@@ -218,77 +218,104 @@ function refreshAvatarTag(entry, emote = '') {
  entry.group.add(entry.tag);
 }
 
+let _mpAvatarGeos = null;
+function getMpAvatarGeos() {
+ if (_mpAvatarGeos) return _mpAvatarGeos;
+ const torsoPts = [[.68, .002], [.68, .212], [.84, .198], [1.07, .168], [1.26, .202], [1.37, .222], [1.43, .180], [1.46, .080], [1.46, .001]];
+ const torso = new T.LatheGeometry(torsoPts.map(([y, r]) => new T.Vector2(r, y)), 18, Math.PI, Math.PI * 2);
+ torso.computeVertexNormals();
+ const leg = new T.CylinderGeometry(.078, .056, .68, 14);
+ const arm = new T.CylinderGeometry(.064, .048, .56, 14);
+ const shoulder = new T.SphereGeometry(.076, 12, 10);
+ const hairCap = new T.SphereGeometry(.148, 20, 14, 0, Math.PI * 2, 0, Math.PI * .56);
+ const hairBack = new T.SphereGeometry(.11, 14, 10);
+ const neck = new T.CylinderGeometry(.056, .062, .14, 12);
+ const hand = new T.SphereGeometry(.044, 10, 8);
+ const shadow = new T.CircleGeometry(.34, 14);
+ _mpAvatarGeos = { torso, leg, arm, shoulder, hairCap, hairBack, neck, hand, shadow };
+ return _mpAvatarGeos;
+}
+
 function buildRemoteAvatar(p) {
  const g = new T.Group();
- const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, roughness: .58 });
- const shirtMat = new T.MeshStandardMaterial({ color: 0x1e3a5f, roughness: .7 });
- const skinMat = new T.MeshStandardMaterial({ color: 0xd6a17c, roughness: .72 });
- const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[p.hair] || MP_HAIRS.black, roughness: .82 });
- const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .78 });
- const shoeMat = new T.MeshStandardMaterial({ color: 0x1f242b, roughness: .6 });
- const soleMat = new T.MeshStandardMaterial({ color: 0xf1f5f9, roughness: .8 });
+ const geos = getMpAvatarGeos();
+ const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture() : null;
+ const coatTex = typeof getAAACoatTexture === 'function' ? getAAACoatTexture() : null;
+ const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.14, 20, 16, -Math.PI / 2, Math.PI * 2);
 
- // Tailored upper & lower torso, collar, TDTU ID badge & coat buttons
- const torso = new T.Mesh(new T.CylinderGeometry(.20, .235, .78, 14), coatMat);
- torso.scale.set(1, 1, .72); torso.position.y = 1.08; torso.castShadow = true; g.add(torso);
- const shirt = new T.Mesh(new T.BoxGeometry(.10, .18, .02), shirtMat);
- shirt.position.set(0, 1.38, .155); g.add(shirt);
- const neck = new T.Mesh(new T.CylinderGeometry(.058, .065, .14, 10), skinMat);
+ const coatMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, map: coatTex, roughness: .64 });
+ const coatSolidMat = new T.MeshStandardMaterial({ color: MP_COATS[p.coat] || MP_COATS.white, roughness: .64 });
+ const skinMat = new T.MeshStandardMaterial({ color: 0xe0b291, roughness: .72 });
+ const faceMat = new T.MeshStandardMaterial({ color: 0xe0b291, map: faceTex, roughness: .70 });
+ const hairMat = new T.MeshStandardMaterial({ color: MP_HAIRS[p.hair] || MP_HAIRS.black, roughness: .84 });
+ const pantsMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .76 });
+ const shoeMat = new T.MeshStandardMaterial({ color: 0x1e242c, roughness: .58 });
+ const soleMat = new T.MeshStandardMaterial({ color: 0xf4f7fa, roughness: .82 });
+
+ // Soft ground contact shadow (0 shadow-map cost -> 60 FPS even with 30 students!)
+ const sh = new T.Mesh(geos.shadow, new T.MeshBasicMaterial({ color: 0x101820, transparent: true, opacity: .28, depthWrite: false }));
+ sh.rotation.x = -Math.PI / 2; sh.position.y = .04; g.add(sh);
+
+ // Tailored medical coat torso + neck + sculpted AAA painted head
+ const torso = new T.Mesh(geos.torso, coatMat);
+ torso.scale.set(1, 1, .72); g.add(torso);
+ const neck = new T.Mesh(geos.neck, skinMat);
  neck.position.y = 1.49; g.add(neck);
- const head = new T.Mesh(new T.SphereGeometry(.142, 16, 14), skinMat);
- head.scale.set(.95, 1.06, 1.02); head.position.y = 1.63; head.castShadow = true; g.add(head);
- const hair = new T.Mesh(new T.SphereGeometry(.152, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), hairMat);
- hair.position.set(0, 1.65, -.01); g.add(hair);
- // Eyes, eyebrows, nose, ears, ID badge
- const whiteEye = new T.MeshBasicMaterial({ color: 0xffffff });
+ const head = new T.Mesh(headGeo, faceMat);
+ head.scale.set(.96, 1.08, 1.02); head.position.set(0, 1.635, .01); g.add(head);
+ const hair = new T.Mesh(geos.hairCap, hairMat);
+ hair.scale.set(1.02, 1.02, 1.06); hair.position.set(0, 1.662, -.008); g.add(hair);
+ const hairB = new T.Mesh(geos.hairBack, hairMat);
+ hairB.scale.set(1.0, .82, .72); hairB.position.set(0, 1.63, -.072); g.add(hairB);
  for (const sx of [-1, 1]) {
-  const eye = new T.Mesh(new T.SphereGeometry(.016, 8, 8), whiteEye); eye.position.set(sx * .042, 1.64, .128); g.add(eye);
-  const iris = new T.Mesh(new T.SphereGeometry(.009, 8, 8), hairMat); iris.position.set(sx * .042, 1.64, .139); g.add(iris);
-  const ear = new T.Mesh(new T.SphereGeometry(.024, 8, 8), skinMat); ear.position.set(sx * .134, 1.62, 0); g.add(ear);
-  const lapel = new T.Mesh(new T.BoxGeometry(.055, .21, .025), coatMat);
-  lapel.position.set(sx * .055, 1.36, .162); lapel.rotation.z = -sx * .35; g.add(lapel);
+  const ear = new T.Mesh(geos.hand, skinMat);
+  ear.scale.set(.32, .65, .36); ear.position.set(sx * .134, 1.622, 0); g.add(ear);
+  const shCap = new T.Mesh(geos.shoulder, coatSolidMat);
+  shCap.position.set(sx * .225, 1.365, 0); g.add(shCap);
  }
- const badge = new T.Mesh(new T.BoxGeometry(.075, .095, .016), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[p.faculty] || '#0ea5e9' }));
- badge.position.set(.105, 1.26, .152); g.add(badge);
+ // Faculty color badge over coat chest
+ const badge = new T.Mesh(new T.BoxGeometry(.072, .024, .014), new T.MeshBasicMaterial({ color: MP_FAC_COLORS[p.faculty] || '#0ea5e9' }));
+ badge.position.set(-.095, 1.29, .152); g.add(badge);
 
  // Optional 3D glasses
  if (p.glasses) {
-  const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .6, roughness: .2 });
-  for (const sx of [-.048, .048]) {
-   const lens = new T.Mesh(new T.BoxGeometry(.062, .038, .02), glMat);
-   lens.position.set(sx, 1.64, .142); g.add(lens);
+  const glMat = new T.MeshStandardMaterial({ color: 0x111827, metalness: .65, roughness: .2 });
+  for (const sx of [-.044, .044]) {
+   const lens = new T.Mesh(new T.BoxGeometry(.056, .034, .016), glMat);
+   lens.position.set(sx, 1.644, .142); g.add(lens);
   }
-  const bridge = new T.Mesh(new T.BoxGeometry(.04, .012, .02), glMat);
-  bridge.position.set(0, 1.645, .145); g.add(bridge);
+  const bridge = new T.Mesh(new T.BoxGeometry(.036, .01, .016), glMat);
+  bridge.position.set(0, 1.648, .145); g.add(bridge);
  }
 
  // Optional 3D stethoscope around neck
  if (p.steth) {
-  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .4 });
-  const ring = new T.Mesh(new T.TorusGeometry(.13, .018, 8, 16, Math.PI * 1.4), stMat);
+  const stMat = new T.MeshStandardMaterial({ color: 0x1e293b, roughness: .42 });
+  const ring = new T.Mesh(new T.TorusGeometry(.125, .015, 8, 16, Math.PI * 1.4), stMat);
   ring.position.set(0, 1.44, .03); ring.rotation.x = Math.PI / 2; ring.rotation.z = -.7; g.add(ring);
-  const bell = new T.Mesh(new T.CylinderGeometry(.032, .032, .018, 10), new T.MeshStandardMaterial({ color: 0xcbd5e1, metalness: .8, roughness: .2 }));
-  bell.position.set(.09, 1.24, .175); bell.rotation.x = Math.PI / 2; g.add(bell);
+  const bell = new T.Mesh(new T.CylinderGeometry(.028, .028, .016, 10), new T.MeshStandardMaterial({ color: 0xdbe4ec, metalness: .82, roughness: .2 }));
+  bell.position.set(.09, 1.24, .168); bell.rotation.x = Math.PI / 2; g.add(bell);
  }
 
  const limbs = [];
  for (const sx of [-1, 1]) {
   const legPiv = new T.Group();
-  legPiv.position.set(sx * .096, .74, 0);
-  const leg = new T.Mesh(new T.CylinderGeometry(.075, .058, .66, 12), pantsMat);
-  leg.position.y = -.33; leg.castShadow = true; legPiv.add(leg);
-  const shoe = new T.Mesh(new T.BoxGeometry(.11, .08, .23), shoeMat);
-  shoe.position.set(0, -.68, .04); legPiv.add(shoe);
-  const sole = new T.Mesh(new T.BoxGeometry(.114, .025, .236), soleMat);
-  sole.position.set(0, -.725, .04); legPiv.add(sole);
+  legPiv.position.set(sx * .094, .74, 0);
+  const leg = new T.Mesh(geos.leg, pantsMat);
+  leg.position.y = -.34; legPiv.add(leg);
+  const shoe = new T.Mesh(new T.BoxGeometry(.11, .078, .235), shoeMat);
+  shoe.position.set(0, -.685, .04); legPiv.add(shoe);
+  const sole = new T.Mesh(new T.BoxGeometry(.116, .025, .242), soleMat);
+  sole.position.set(0, -.728, .04); legPiv.add(sole);
   g.add(legPiv); limbs.push(legPiv);
 
   const armPiv = new T.Group();
-  armPiv.position.set(sx * .255, 1.38, 0);
-  const arm = new T.Mesh(new T.CylinderGeometry(.062, .048, .56, 12), coatMat);
-  arm.position.y = -.28; arm.castShadow = true; armPiv.add(arm);
-  const hand = new T.Mesh(new T.SphereGeometry(.046, 10, 8), skinMat);
-  hand.position.y = -.59; armPiv.add(hand);
+  armPiv.position.set(sx * .232, 1.36, 0);
+  armPiv.rotation.z = sx * .06;
+  const arm = new T.Mesh(geos.arm, coatSolidMat);
+  arm.position.y = -.28; armPiv.add(arm);
+  const hand = new T.Mesh(geos.hand, skinMat);
+  hand.position.y = -.58; armPiv.add(hand);
   g.add(armPiv); limbs.push(armPiv);
  }
 
@@ -691,6 +718,13 @@ function mpConnect(opts = {}) {
    applyRemoteBall(msg.football);
   } else if (msg.type === 'ball_goal' && typeof applyRemoteGoal === 'function') {
    applyRemoteGoal(msg);
+  } else if (msg.type === 'bank_received') {
+   const amt = Number(msg.amount) || 0;
+   if (amt > 0 && typeof addBankTx === 'function') {
+    addBankTx(`O‘tkazma: ${msg.fromName} (${msg.fromFaculty})`, amt);
+    showToast(`💳 +${amt.toLocaleString('uz-UZ')} so‘m · ${msg.fromName} sizga pul o‘tkazdi!`);
+    if (typeof mobile !== 'undefined' && mobile.open && document.getElementById('pBankCard')) renderPhoneApp('bank');
+   }
   } else if (msg.type === 'voice_state') {
    const entry = mpState.players.get(msg.id);
    if (entry) { entry.state.voice = !!msg.on; refreshAvatarTag(entry); }

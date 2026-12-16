@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -66,23 +67,32 @@ const CAR_KEYS = [
 ];
 
 function createRoomCars() {
-  // Deterministic pool of safe exterior coordinates (shuffled randomly per room)
+  // 20 verified real OSM roadside curb parking spots along Shifokor ko'cha & Shifokorlar 2-ko'chasi (>125m away from Shifokor Stadium)
   const spots = [
-    [-16, 70, 1.57], [-25, 70, 1.57], [16, 70, -1.57], [26, 70, -1.57], [36, 70, -1.57],
-    [-38, 70, 1.57], [46, 70, -1.57], [-50, 72, 1.57], [56, -618, 0], [68, -618, 3.14],
-    [-110, 42, 0.87], [-145, 55, 0.87], [90, 82, -0.7], [-82, 85, 0.7], [115, 22, 0],
-    [15, 92, 1.57], [-22, 92, -1.57], [84, -40, 0.5],
+    [14.34, 99.76, -1.328], [-1.19, 103.61, -1.328], [-16.72, 107.46, -1.328],
+    [45.39, 92.05, -1.328], [-32.25, 111.32, -1.328], [27.76, 114.69, 1.817],
+    [-3.27, 122.5, 1.817], [-18.79, 126.41, 1.817], [65.86, 87.17, -1.343],
+    [65.27, 105.42, 1.825], [-61.78, 118.69, -1.322], [27.26, -635.7, -3.141],
+    [27.25, -651.7, -3.141], [14.91, -619.67, -0.036], [27.23, -667.7, -3.141],
+    [14.31, -598.48, -0.015], [14.29, -578.53, 0.019], [27.22, -683.7, -3.141],
+    [28.44, -564.59, -3.12], [27.21, -699.7, -3.141],
   ];
-  for (let i = spots.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [spots[i], spots[j]] = [spots[j], spots[i]];
+  // Shuffle front campus curb spots (first 11) and dorm curb spots (last 9) separately so cars are always well-distributed along real curbs
+  const front = spots.slice(0, 11);
+  const dorm = spots.slice(11);
+  for (const arr of [front, dorm]) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
   }
+  const chosen = [...front.slice(0, 10), ...dorm.slice(0, 3)];
   return CAR_KEYS.map((key, i) => ({
     id: 'car_' + (i + 1),
     key,
-    x: spots[i][0],
-    z: spots[i][1],
-    yaw: spots[i][2],
+    x: chosen[i][0],
+    z: chosen[i][1],
+    yaw: chosen[i][2],
     speed: 0,
     steer: 0,
     locked: false,
@@ -216,12 +226,20 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME[ext] || 'application/octet-stream';
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    const compressible = ext === '.glb' || ext === '.js' || ext === '.css' || ext === '.html' || ext === '.json';
+    const useGzip = compressible && stat.size > 4096 && acceptEnc.includes('gzip') && req.method !== 'HEAD';
     const headers = {
       'Content-Type': contentType,
-      'Content-Length': stat.size,
       'Cache-Control': ext === '.html' ? 'no-cache' : ext === '.glb' ? 'public, max-age=86400' : 'public, max-age=3600',
     };
-
+    if (useGzip) {
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+      res.writeHead(200, headers);
+      return fs.createReadStream(fullPath).pipe(zlib.createGzip({ level: 5 })).pipe(res);
+    }
+    headers['Content-Length'] = stat.size;
     res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(fullPath).pipe(res);
@@ -487,6 +505,21 @@ wss.on('connection', (ws, req) => {
       fb.x = 0; fb.y = .3; fb.z = 0; fb.vx = 0; fb.vy = 0; fb.vz = 0;
       fb.scoreA = 0; fb.scoreB = 0;
       broadcast(roomId, { type: 'ball_state', football: fb });
+    } else if (msg.type === 'bank_transfer') {
+      if (now - limits.invite < 1000) return;
+      limits.invite = now;
+      const amount = Math.floor(Number(msg.amount) || 0);
+      if (amount < 1000 || amount > 1000000) return;
+      const target = room.players.get(String(msg.to || ''));
+      if (!target || target.ws.readyState !== 1) return;
+      target.ws.send(JSON.stringify({
+        type: 'bank_received',
+        fromId: id,
+        fromName: client.state.name,
+        fromFaculty: client.state.faculty,
+        amount,
+        time: tashkentClock(),
+      }));
     } else if (msg.type === 'voice_state') {
       client.state.voice = !!msg.on;
       broadcast(roomId, { type: 'voice_state', id, on: client.state.voice }, id);
