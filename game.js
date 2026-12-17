@@ -152,7 +152,7 @@ let active=false,large=false,yaw=0,pitch=.15,keys={},pos=new T.Vector3(fx,1.72,f
 const moveVel=new T.Vector3()
 let walkBob=0
 let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",sound:true,season:"Bahor",volume:80,lang:"uz",touch:"auto"}
-try{Object.assign(prefs,JSON.parse(localStorage.toshmi))}catch{}
+try{Object.assign(prefs,JSON.parse(gameStore.toshmi))}catch{}
 function apply(){
 weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;if(typeof lang!=='undefined')lang.value=prefs.lang||'uz';if(typeof touchMode!=='undefined')touchMode.value=prefs.touch||'auto';renderScale=1;renderMs=16.7
 sun.shadow.mapSize.setScalar(+quality.value>=1.5?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
@@ -165,7 +165,7 @@ resize()}
 apply()
 settings.onclick=()=>{apply();options.showModal()}
 done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz',touch:typeof touchMode!=='undefined'?touchMode.value:'auto'}
-try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
+try{gameStore.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){
 large=on;navigatorPanel.hidden=!on;if(typeof mapTools!=='undefined')mapTools.hidden=!on;keys={};help.hidden=on
@@ -176,7 +176,7 @@ map.width=map.height=on?1400:410
 hint.hidden=!on;hint.textContent='M   ·   Yopish'}
 function start(){
 if(options.open||guide.open||mpModal.open||!campusRoot)return
-startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
+account.resume();startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){pauseGame()}
@@ -184,7 +184,7 @@ play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFull
 const anyModalOpen=()=>campus.dlg.open||large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
 document.onpointerlockchange=()=>{if(document.pointerLockElement&&anyModalOpen()){document.exitPointerLock();return}if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onblur=()=>{if(active&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
-onkeydown=e=>{if(pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
+onkeydown=e=>{if(campus.dlg.open||pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
 if(typeof quizModal!=='undefined'&&quizModal.open){if(e.code==='Escape'){e.preventDefault();zakovat.close()}return}
 if(typeof anatomyModal!=='undefined'&&anatomyModal.open){if(e.code==='Escape'){e.preventDefault();anatomyAtlas.close()}return}
 if(tabBoard.open){if(e.code==='Tab'||e.code==='Escape'){e.preventDefault();toggleTabBoard(false)}return}
@@ -511,7 +511,7 @@ async function bootGame(){
  label.textContent='Sahna tayyorlanmoqda…';life=makeLife()
  r.shadowMap.needsUpdate=true
  frame()
- play.onclick=start;play.disabled=false;label.textContent='Boshlash'
+ play.onclick=start;play.disabled=false;label.textContent=tcSession?.profile.position?.x!=null?'Davom ettirish':'Boshlash'
  document.body.dataset.ready='yes'
  loadStatus.textContent=online?'Kampus modeli yuklanmoqda…':'Kampus tayyor'
  if(!online)return

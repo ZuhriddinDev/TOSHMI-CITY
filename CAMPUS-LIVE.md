@@ -19,13 +19,15 @@ Google orqali kirish uchun Google Cloud'dagi Web client sozlamalarida JavaScript
 
 F6 → Stadion orqali bir xonadagi o‘yinchilar bir xil sport turini tanlaydi. Qo‘shilish uchun 7 soniya, musobaqaga 20 soniya beriladi. Sprint va velosipedda chap va o‘ngni navbat bilan bosing. Basketbol, stol tennisi va bowlingda belgi markazga kelganda zarba bering. Anatomiya duelida lotincha nomga mos javobni tanlang. 3D futbol maydonida kuchli zarba uchun to‘pga yaqinlashib Space bosing.
 
-Multiplayer xonasida F6 → Hisob orqali ro‘yxatdan o‘ting. Tashqi serverda HTTPS va WSS ishlating. `TOSHMI_DATA` uchun sayt papkasidan tashqaridagi, faqat server jarayoni kira oladigan doimiy disk yo‘lini belgilang. Aks holda fayllar foydalanuvchining uy papkasidagi .toshmi-city-data ichiga yoziladi va vaqtinchalik server almashtirilganda yo‘qolishi mumkin.
+Bosh menyudan Google yoki login va parol orqali kiring. Birinchi profilda mahalliy progressni import qilish uchun oldingi brauzerda tegishli belgini tanlang. O‘yinchi nomi bilan saqlang va personajni sozlang. Mehmon profili shu brauzerda alohida qoladi. Eslab qolish 30 kun, oddiy sessiya ko‘pi bilan bir kun. Boshqa qurilmada yangi login oldingi sessiyani bekor qiladi.
 
-`TOSHMI_ADMIN_ID` moderator hisobining to‘liq UUID qiymatiga teng bo‘lsin. Ommaviy profilning qisqa raqami yetarli emas. Hisob fayllarini Git yoki saytga qo‘ymang. .bak fayli faqat oldingi saqlangan nusxani saqlaydi. Alohida avtomatik zaxiralash talab qilinadi.
+Render xizmatida DATABASE_URL PostgreSQL ulanish manziliga sozlanadi. Ulanish satrini Git yoki mijoz kodiga yozmang. /api/storage bazaning ulanishini tekshiradi. PostgreSQL ishlatilmasa TOSHMI_DATA ni sayt papkasidan tashqaridagi doimiy diskka sozlang. TOSHMI_ADMIN_ID uchun to‘liq UUID kerak.
 
-Profilning bir qismi serverda saqlanadi. Xona aloqalari va o‘yin stollari vaqtinchalik. Balans va rivojlanish ma’lumotlari to‘liq server nazoratida emas. Haqiqiy pul ishlatmang.
+Profil avtomatik saqlanadi. Oldingi yozuv PostgreSQL jadvalining previous ustunida qoladi. Mustaqil zaxiralashni baza provayderida sozlang. Mahalliy yuklab olingan JSON nusxada profil ma’lumoti bor, uni ommaga bermang. Balans o‘yin uchun, u to‘liq server nazoratida emas.
 
 ## Tekshirish
+
+- node identity-check.cjs akkaunt va mahalliy importni Edge orqali tekshiradi. node storage-check.cjs PostgreSQL so‘rovlarini PGlite ichida sinaydi.
 
 - `node community-check.cjs` ikki mijozning xabarlari, sovg‘a, guruh, o‘rindiq, shaxmat, shashka va profilni tekshiradi.
 - `node campus-check.cjs` Edge orqali menyu, effektlar, telefon, xarid, mikroskop, takroriy lavha va avtobusni tekshiradi.

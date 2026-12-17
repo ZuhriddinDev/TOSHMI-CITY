@@ -7,8 +7,8 @@ const campus=(()=>{
  const friends=new Set(),blocked=new Set(),muted=new Set(),messages=[],pending=new Map()
  let call='',party=false,items=[],feed=[],current='',peer='',step=0,gesture=null,seats={},epoch=0,offset=0
  let profile={id:crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase(),xp:0,time:0,medals:[],bag:[],banner:0}
- try{Object.assign(profile,JSON.parse(localStorage.tcProfile||'{}'))}catch{}
- function save(){try{localStorage.tcProfile=JSON.stringify(profile)}catch{}}
+ try{Object.assign(profile,JSON.parse(gameStore.tcProfile||'{}'))}catch{}
+ function save(){try{gameStore.tcProfile=JSON.stringify(profile)}catch{}}
  function reward(title,xp=25){
   if(profile.medals.includes(title))return
   profile.medals.push(title);profile.xp+=xp;save();showToast('🏅 '+title+' · +'+xp+' XP')
@@ -132,7 +132,7 @@ const campus=(()=>{
    case 'end':call='';showToast('Aloqa tugadi');if(current==='contacts')contacts();break
    case 'accepted':
     items=m.items
-    if(m.action==='friend'){friends.add(m.from);reward('Birinchi do‘st')}
+    if(m.action==='friend'){friends.add(m.from);account.contact(m.accountId,m.name);reward('Birinchi do‘st')}
     if(m.action==='party')party=true
     if(m.action==='call'){call=m.from;showToast('☎ '+m.name+' · N ni bosib gapiring');end();break}
     if(['shake','hug','selfie'].includes(m.action)){

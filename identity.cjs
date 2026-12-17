@@ -1,0 +1,91 @@
+const crypto=require('node:crypto'),store=require('./storage.cjs'),accounts=require('./accounts.cjs')
+const fs=require('node:fs/promises')
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex')
+const rates=new Map(),locks=new Set()
+const clean=s=>typeof s==='string'?s.replace(/[<>&"\x00-\x1f]/g,'').trim().slice(0,54):''
+function fields(obj){
+ const out={}
+ for(const [key,v] of Object.entries(obj||{}).slice(0,80)){
+  if(!/^[a-zA-Z0-9_-]{1,40}$/.test(key)||key in Object.prototype)continue
+  if(typeof v==='string')out[key]=clean(v)
+  if(typeof v==='boolean'||Number.isFinite(v))out[key]=v
+ }
+ return out
+}
+function profile(src){
+ const p=accounts.safeProfile(src)
+ p.medals=p.medals.map(clean)
+ for(const key of ['identity','look','settings','opts','position','grades','unlocked','floors','garage'])p[key]=fields(src?.[key])
+ for(const key of ['bag','contacts'])p[key]=Array.isArray(src?.[key])?src[key].map(clean).filter(Boolean).slice(0,100):[]
+ p.balance=Math.round(Math.min(1e10,Math.max(0,Number(src?.balance??250000)||0)))
+ p.stipend=!!src?.stipend
+ return p
+}
+async function session(req){
+ const match=req.headers.cookie?.match(/(?:^|;\s*)tc_login=([a-z0-9_-]{4,80})\.([a-f0-9]{64})(?:;|$)/)
+ if(!match)return null
+ const user=match[1],rec=await store.read(user).catch(e=>{if(e.code!=='ENOENT')throw e})
+ if(!rec?.session||rec.session.until<Date.now()||rec.session.hash!==hash(match[2]))return null
+ return {user,rec}
+}
+function view({user,rec}){
+ return {id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:!!process.env.TOSHMI_ADMIN_ID&&rec.id===process.env.TOSHMI_ADMIN_ID}
+}
+async function page(req,res,file){
+ res.setHeader('Cache-Control','private, no-store')
+ res.setHeader('Content-Type','text/html; charset=utf-8')
+ try{
+  const who=await session(req)
+  const json=JSON.stringify(who?view(who):null).replace(/</g,'\\u003c')
+  res.end((await fs.readFile(file,'utf8')).replace('/*ACCOUNT*/null',()=>json))
+ }catch{res.statusCode=503;res.end('Hisobni yuklab bo‘lmadi. Sahifani yangilang.')}
+}
+async function api(req,res){
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('Content-Type','application/json')
+ const reply=(data,status=200)=>{res.statusCode=status;res.end(JSON.stringify(data))}
+ const fail=(error,status=400)=>reply({error},status)
+ let locked
+ try{
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return fail('Ruxsat yo‘q',403)
+  let body=''
+  req.setEncoding('utf8')
+  for await(const chunk of req){body+=chunk;if(body.length>48000)return fail('Ma’lumot juda katta',413)}
+  const msg=JSON.parse(body)
+  const cookie=(value,age)=>res.setHeader('Set-Cookie','tc_login='+value+'; HttpOnly; SameSite=Lax; Path=/'+(process.env.RENDER||req.headers.origin.startsWith('https:')?'; Secure':'')+(age==null?'':'; Max-Age='+age))
+  if(['logout','save'].includes(msg.op)){
+   const who=await session(req)
+   if(msg.op==='logout')cookie('',0)
+   if(!who||who.rec.id!==msg.id)return fail('Hisob o‘zgardi. Qayta kiring.',401)
+   const {user,rec}=who
+   if(locks.has(user))return fail('Biroz kuting',409)
+   locks.add(user);locked=user
+   if(msg.op==='logout')delete rec.session
+   else rec.profile=profile(msg.profile)
+   await store.update(user,rec,msg.op==='save')
+   return reply({ok:true})
+  }
+  if(!['login','create','google'].includes(msg.op))return fail('Noma’lum amal')
+  const addr=process.env.RENDER?req.headers['x-forwarded-for']?.split(',').at(-1):req.socket.remoteAddress
+  if(!rates.has(addr)){rates.set(addr,0);setTimeout(()=>rates.delete(addr),60000).unref()}
+  rates.set(addr,rates.get(addr)+1)
+  if(rates.get(addr)>15)return fail('Bir daqiqa kuting',429)
+  let result
+  const c={ws:{readyState:1,send:s=>{result=JSON.parse(s)}}}
+  await accounts.handle(c,msg)
+  const user=c.user
+  accounts.close(c)
+  if(!user)return fail(result?.error||'Kirish amalga oshmadi',401)
+  if(locks.has(user))return fail('Biroz kuting',409)
+  locks.add(user);locked=user
+  const rec=await store.read(user),token=crypto.randomBytes(32).toString('hex')
+  const ttl=msg.remember?2592000:86400
+  rec.session={hash:hash(token),until:Date.now()+ttl*1000}
+  rec.last=rec.login||null;rec.login=Date.now()
+  await store.update(user,rec)
+  cookie(user+'.'+token,msg.remember?ttl:null)
+  reply({ok:true})
+ }catch{fail('Hisobga ulanishda xato. Qayta urinib ko‘ring.',503)}
+ finally{if(locked)locks.delete(locked)}
+}
+module.exports={page,api,session}

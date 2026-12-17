@@ -337,9 +337,21 @@ function isAllowedOrigin(origin, host) {
   return false;
 }
 
-const server = http.createServer((req, res) => {
+const identity=require('./identity.cjs')
+const server = http.createServer(async (req, res) => {
   setSecurityHeaders(res);
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath
+  try{urlPath=decodeURIComponent((req.url||'/').split('?')[0])}catch{res.writeHead(400);return res.end()}
+  if(urlPath==='/api/account')return identity.api(req,res)
+  if(urlPath==='/api/storage'){
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Content-Type','application/json')
+    try{return res.end(JSON.stringify({storage:await require('./storage.cjs').status()}))}
+    catch{res.statusCode=503;return res.end('{"storage":"unavailable"}')}
+  }
+  if((urlPath==='/'||urlPath==='/index.html')&&req.method==='GET'){
+    return identity.page(req,res,path.join(ROOT,'index.html'))
+  }
 
   if(urlPath==='/api/config'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
@@ -512,7 +524,15 @@ wss.on('connection', (ws, req) => {
         ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
 
-      room.players.set(id, { ws, state });
+      const connected={ws,state}
+      room.players.set(id,connected)
+      identity.session(req).then(session=>{
+        if(!session)return
+        connected.accountId=session.rec.id
+        connected.moderator=!!process.env.TOSHMI_ADMIN_ID&&session.rec.id===process.env.TOSHMI_ADMIN_ID
+        state.accountId=connected.accountId
+        broadcast(roomId,{type:'account_online',id,accountId:connected.accountId})
+      }).catch(()=>{})
 
       ws.send(JSON.stringify({
         type: 'welcome',

@@ -6,6 +6,7 @@ assert.equal(binary.toString('ascii',0,4),'glTF')
 assert.ok(binary.equals(Buffer.from(fs.readFileSync(path.join(root,'campus-offline.js'),'utf8').split('"')[1],'base64')))
 const server=http.createServer((req,res)=>{
  if(req.url==='/health'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"ok":true}')}
+ if(req.url==='/api/config'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"google":""}')}
  if(req.url==='/api/online'){res.writeHead(200,{'Content-Type':'application/json'});return res.end('{"online":0,"rooms":[{"name":"TDTU-Asosiy","count":0,"max":30,"locked":false}]}')}
  const cleanUrl=req.url.split('?')[0].replace(/^\/+/,'')
  const rel=/^(car|bus)\//.test(cleanUrl)?cleanUrl:path.basename(cleanUrl)
@@ -28,6 +29,7 @@ const server=http.createServer((req,res)=>{
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,500))}})
  async function load(url){
   await p.goto(url)
+  if(await p.locator('#rememberMe').count())await p.getByText('Mehmon sifatida o‘ynash').click()
   await p.waitForSelector('body[data-ready=yes]',{timeout:60000})
   const paths=await p.evaluate(()=>({
    city:streetPlants.length,campus:trees.length,

@@ -1,3 +1,10 @@
+#loginButton{color:#0a2032;background:#cdff43;border:none;padding:11px 18px;border-radius:12px;font:800 15px Arial;cursor:pointer;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#campusPanel.identity{background:radial-gradient(ellipse at 97% 0%,#194663,transparent 54%),#091d30;padding:clamp(18px,3vw,34px)}
+#campusPanel.identity button:not(header button),#campusPanel.identity input:not([type=checkbox]),#campusPanel select{display:block;width:100%;margin:9px 0}
+#campusPanel select{background:#132e43;color:white;border:1px solid #ffffff44;padding:12px;border-radius:12px}
+#campusPanel.identity>button:first-of-type{background:#caff42;color:#0b2031}
+#campusPanel.identity .studentId{padding:22px 14px;color:white;font-weight:900;border-radius:13px}
+.googleSlot{display:flex;justify-content:center}
 #campusPanel{width:min(460px,94vw);max-height:89dvh;box-sizing:border-box;background:linear-gradient(145deg,#12314a,#081a2a 65%);border:1px solid #ffffff30;color:#eaf7fa;padding:24px;border-radius:24px;box-shadow:0 20px 70px #0008;overflow:auto;font:15px/1.5 Arial}
 #campusPanel::backdrop{background:#05122188;backdrop-filter:blur(5px)}
 #campusPanel header{position:static;display:flex;align-items:center;justify-content:space-between;margin:0;width:auto}

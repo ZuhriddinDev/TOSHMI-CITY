@@ -73,14 +73,14 @@ const ACH_LIST = [
 
 const achState = { unlocked: {}, floors: {} };
 try {
- const saved = JSON.parse(localStorage.toshmi_ach || 'null');
+ const saved = JSON.parse(gameStore.toshmi_ach || 'null');
  if (saved) Object.assign(achState, saved);
 } catch {}
 
 function unlockAch(id) {
  if (achState.unlocked[id]) return;
  achState.unlocked[id] = Date.now();
- try { localStorage.toshmi_ach = JSON.stringify(achState); } catch {}
+ try { gameStore.toshmi_ach = JSON.stringify(achState); } catch {}
  const def = ACH_LIST.find(a => a.id === id);
  if (def && typeof showToast === 'function') {
   const code = (typeof prefs !== 'undefined' && def[prefs.lang]) ? prefs.lang : 'uz';

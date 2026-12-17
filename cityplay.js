@@ -54,14 +54,14 @@ let phoneData = {
  photos: [],
 };
 try {
- const saved = JSON.parse(localStorage.toshmi_phone || 'null');
+ const saved = JSON.parse(gameStore.toshmi_phone || 'null');
  if (saved && typeof saved.balance === 'number') Object.assign(phoneData, saved);
 } catch {}
 
 function savePhone() {
  try {
   const copy = { ...phoneData, photos: phoneData.photos.slice(0, 12) };
-  localStorage.toshmi_phone = JSON.stringify(copy);
+  gameStore.toshmi_phone = JSON.stringify(copy);
  } catch {}
 }
 
@@ -202,7 +202,7 @@ function setupAAAUI() {
  const resetBtn = document.getElementById('resetSettings');
  if (resetBtn) resetBtn.onclick = () => {
   Object.assign(prefs, DEFAULT_PREFS);
-  try { localStorage.toshmi = JSON.stringify(prefs); } catch {}
+  try { gameStore.toshmi = JSON.stringify(prefs); } catch {}
   apply();
   syncOutputs();
   showToast('Sozlamalar asl holatiga qaytarildi');
@@ -1153,6 +1153,7 @@ function cityPlayInteract(transportOnly=false) {
     return true;
    }
    cityState.vehicle = v;
+   if(v.glbKey)account.car(v.glbKey,v.spec?.label)
    cityState.seatIndex = 0;
    cityState.speed = 0;
    cityState.steer = 0;

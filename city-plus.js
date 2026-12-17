@@ -114,13 +114,13 @@ const cityPlus=(()=>{
 
  const el=id=>document.getElementById(id)
  let profile={},hero=null,stepPhase=0,lastHello=-20
- try{profile=JSON.parse(localStorage.tcLook||'{}')}catch{}
+ try{profile=JSON.parse(gameStore.tcLook||'{}')}catch{}
  function look(){
   return {style:+el('cut').value,cm:+el('heightCM').value,build:+el('bodySize').value,fit:el('fit').value,bag:el('pack').checked,watch:el('watch').checked}
  }
  function saveLook(){
   profile={...look(),gender:mpGender.value,hair:mpHair.value,coat:mpCoat.value,glasses:mpGlasses.checked,steth:mpSteth.checked}
-  try{localStorage.tcLook=JSON.stringify(profile)}catch{}
+  try{gameStore.tcLook=JSON.stringify(profile)}catch{}
   if(hero){scene.remove(hero);hero=null}
  }
  function dress(g,limbs,cfg,top,back,hair,skin,torso){
@@ -491,7 +491,7 @@ const cityPlus=(()=>{
   chip.onclick=()=>{
    const input=el('lang');input.selectedIndex=(input.selectedIndex+1)%input.options.length
    prefs.lang=input.value;applyLanguage();chip.textContent=input.value.toUpperCase()
-   try{localStorage.toshmi=JSON.stringify(prefs)}catch{}
+   try{gameStore.toshmi=JSON.stringify(prefs)}catch{}
   }
   done.addEventListener('click',()=>chip.textContent=(prefs.lang||'uz').toUpperCase())
   const title=mpModal.querySelector('h2'),onlineTitle=title.textContent

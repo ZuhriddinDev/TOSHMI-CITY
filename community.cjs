@@ -134,7 +134,7 @@ function handle(room,id,msg,now){
    if(i<0)return error(c,'Sovg‘a mavjud emas')
    s.items.push(...a.social.items.splice(i,1))
   }
-  for(const [peer,from,who] of [[c,q.from,a],[a,id,c]])send(peer,{op:'accepted',action:q.action,from,name:who.state.name,items:peer.social.items,car:q.car})
+  for(const [peer,from,who] of [[c,q.from,a],[a,id,c]])send(peer,{op:'accepted',action:q.action,from,accountId:who.accountId,name:who.state.name,items:peer.social.items,car:q.car})
   return
  }
  if(!other||to===id)return error(c,'O‘yinchi topilmadi')

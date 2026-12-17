@@ -54,7 +54,7 @@ function esc(s) {
 }
 
 try {
- const saved = JSON.parse(localStorage.toshmi_mp || 'null');
+ const saved = JSON.parse(gameStore.toshmi_mp || 'null');
  if (saved) {
   Object.assign(mpState, {
    name: saved.name || 'Talaba',
@@ -400,7 +400,7 @@ function removeRemotePlayer(id) {
 }
 
 function clearRemotePlayers() {
- campus.clear();account.reset()
+ campus.clear()
  for (const id of [...mpState.players.keys()]) removeRemotePlayer(id);
 }
 
@@ -764,7 +764,7 @@ function mpConnect(opts = {},retry=0) {
  mpState.password = String(opts.password || '').trim().slice(0, 32);
 
  try {
-  localStorage.toshmi_mp = JSON.stringify({
+  gameStore.toshmi_mp = JSON.stringify({
    name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
    ...cityPlus.look(), coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth, room: mpState.room,
   });
@@ -803,7 +803,12 @@ function mpConnect(opts = {},retry=0) {
   }
 
   if(msg.type==='campus')return campus.onMessage(msg)
-  if(msg.type==='account')return account.receive(msg)
+  if(msg.type==='account_online'){
+   const entry=mpState.players.get(msg.id)
+   if(entry)entry.state.accountId=msg.accountId
+   return
+  }
+  if(msg.type==='account')return
   if (msg.type === 'welcome') {
    retry=0
    mpState.connected = true;

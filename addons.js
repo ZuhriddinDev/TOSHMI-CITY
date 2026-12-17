@@ -427,6 +427,7 @@ const zakovat = (() => {
     };
     if (typeof redrawLiveBlackboard === 'function') redrawLiveBlackboard();
    }
+   account.grade('Zakovat',state.correct)
    if (state.correct >= 7) {
     if (typeof addBankTx === 'function') addBankTx('TDTU Zakovat bonusi (401-zal)', 50000);
     if (typeof unlockAch === 'function') unlockAch('quizChamp');
@@ -528,6 +529,7 @@ const zakovat = (() => {
    state.leaderboard = msg.leaderboard || state.leaderboard;
    if (modalEl()?.open) render(msg.correctIndex);
   } else if (msg.type === 'quiz_end') {
+   account.grade('Zakovat',state.correct)
    state.teams=msg.teams||[]
    if(state.teams[0]?.ids.includes(mpState.id))campus.reward('Fakultet kubogi',100)
    clearInterval(state.tickId);
@@ -940,6 +942,7 @@ const anatomyAtlas = (() => {
    quizIdx++;
    if (quizIdx >= quizList.length) {
     curMode = 'explore';
+    account.grade('Anatomiya',Math.round(100*quizScore/quizList.length))
     if (quizScore >= 5) {
      if (typeof addBankTx === 'function') addBankTx('102 Anatomiya 3D test bonusi', 30000);
      if (typeof unlockAch === 'function') unlockAch('anatomyPro');

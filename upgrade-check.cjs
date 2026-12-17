@@ -9,6 +9,7 @@ const port=38763,server=require('child_process').spawn(process.execPath,['server
   p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/webgl/i.test(m.text())){errors.push(m.text());console.error(m.text().slice(0,190))}})
   await p.goto('http://localhost:'+port)
+  if(await p.locator('#rememberMe').count())await p.getByText('Mehmon sifatida o‘ynash').click()
   await p.waitForSelector('body[data-ready=yes]')
   await p.click('#play')
   return p
