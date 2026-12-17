@@ -1,0 +1,41 @@
+<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TOSHMI · Boshqaruv</title>
+<style>body{margin:5vw auto;max-width:1020px;padding:0 16px;background:#071825;color:#eaf5ff;font:16px system-ui}h1,a{color:#cbff46}button,select,input{color:inherit;background:#18384c;padding:10px;margin:4px;border:1px solid #416277;border-radius:10px}button:hover{cursor:pointer;color:#cbff46}canvas{display:block;width:100%;background:#102839;margin:1rem 0;border-radius:18px}p{white-space:pre-wrap}small{color:#b4c7d4}</style>
+<a href="/">TOSHMI CITY</a><h1>Server boshqaruvi</h1>
+<select id="rooms"></select><select id="players"></select><label><input id="follow" type="checkbox">Kuzatish</label>
+<p id="summary"></p><canvas id="grid" width="960" height="360"></canvas>
+<input id="message" placeholder="E’lon yoki ogohlantirish" maxlength="300">
+<button data-op="announce">Xonaga e’lon</button><button data-op="warn">Ogohlantirish</button><button data-op="mute">Chatni 10 daqiqaga yopish</button><button data-op="kick">Chiqarish</button><button data-op="ban">Hisobni 24 soatga bloklash</button>
+<br><select id="weather"><option value="clear">Ochiq</option><option value="rain">Yomg‘ir</option><option value="snow">Qor</option></select>
+<select id="period"><option value="auto">Avto</option><option value="day">Kun</option><option value="night">Tun</option></select><button data-op="climate">Qo‘llash</button>
+<p id="feedback"></p><h2>Shikoyatlar</h2><p id="reports"></p><h2>Amallar</h2><small>Server qayta ishga tushganda vaqtinchalik bloklar va jurnal tozalanadi.</small><p id="historyList"></p>
+<script>
+const get=id=>document.getElementById(id)
+function list(el,items){
+ const k=JSON.stringify(items)
+ if(el.dataset.items===k)return
+ const old=el.value;el.dataset.items=k;el.replaceChildren(...items.map(([name,id])=>new Option(name,id)))
+ if(items.some(i=>i[1]===old))el.value=old
+}
+async function refresh(op){
+ try{
+ const res=await fetch('/api/admin',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,room:get('rooms').value,id:get('players').value,text:get('message').value,weather:get('weather').value,period:get('period').value})}:{})
+ if(!res.ok)throw Error('Amal bajarilmadi · '+res.status)
+ if(op)get('feedback').textContent='Bajarildi'
+ const data=await res.json()
+ list(get('rooms'),data.rooms.map(r=>[r.name,r.name]))
+ const room=data.rooms.find(r=>r.name===get('rooms').value),ps=room?.players||[]
+ list(get('players'),ps.map(p=>[p.name+' #'+p.id,p.id]))
+ get('summary').textContent=data.rooms.length+' xona · '+ps.length+' o‘yinchi shu xonada'
+ const focus=ps.find(p=>p.id===get('players').value),track=get('follow').checked&&focus,scale=track?4:.15
+ const g=get('grid').getContext('2d');g.clearRect(0,0,960,360);g.font='15px Arial'
+ for(const p of ps){
+ const x=480+(p.x-(track?focus.x:0))*scale,y=180+(p.z-(track?focus.z:0))*scale
+ g.fillStyle=p===focus?'#caff42':'#f7fdff';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.fillText(p.name+' · '+(p.level+1),x+10,y)
+ }
+ get('reports').textContent=room?.reports.map(r=>r.by+' → '+r.target+' · '+r.text).join('\n')||'—'
+ get('historyList').textContent=data.audit.map(a=>new Date(a.at).toLocaleTimeString()+' · '+a.by+' · '+a.op+' · '+(a.target||a.room)).join('\n')
+ }catch(e){get('feedback').textContent=e.message}
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{if(confirm(b.textContent+'?'))refresh(b.dataset.op)}
+refresh();setInterval(()=>refresh(),2500)
+</script></html>

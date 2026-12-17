@@ -5,6 +5,7 @@ const db=new PGlite()
 require('pg').Pool=class {
  on(){}
  async query(sql,params){
+  if(sql.includes(';'))return db.exec(sql)
   const result=await db.query(sql,params)
   return {rows:result.rows,rowCount:result.affectedRows||result.rows.length}
  }
@@ -13,6 +14,11 @@ process.env.DATABASE_URL='local-test'
 const store=require('./storage.cjs')
 ;(async()=>{
  await store.create('demo',{id:'test',profile:{xp:10}})
+ const a=require('node:crypto').randomUUID(),b=require('node:crypto').randomUUID()
+ assert.equal(await store.letter(a,b,'no'),false)
+ await store.link(a,b);assert.deepEqual(await store.friends(b),[a])
+ assert.equal(await store.letter(a,b,'hello'),true)
+ assert.equal((await store.inbox(b))[0].body,'hello')
  const first=await store.read('demo'),stale=await store.read('demo')
  first.profile.xp=27
  await store.update('demo',first,true)
@@ -21,5 +27,6 @@ const store=require('./storage.cjs')
  await assert.rejects(store.create('demo',first),{code:'EEXIST'})
  const result=await db.query("SELECT previous FROM tc_accounts WHERE login='demo'")
  assert.equal(result.rows[0].previous.profile.xp,10)
+ assert.equal((await db.query('SELECT profile FROM tc_daily')).rows[0].profile.xp,27)
  console.log('Postgres create, save, previous snapshot, conflict and duplicate checks OK')
 })().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>db.close())

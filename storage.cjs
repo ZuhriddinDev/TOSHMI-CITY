@@ -2,6 +2,13 @@ const fs=require('node:fs/promises'),path=require('node:path')
 const root=path.resolve(process.env.TOSHMI_DATA||path.join(require('node:os').homedir(),'.toshmi-city-data'))
 const pool=process.env.DATABASE_URL?new (require('pg').Pool)({connectionString:process.env.DATABASE_URL,enableChannelBinding:true,max:4,connectionTimeoutMillis:12000}):null
 pool?.on('error',()=>console.error('Database connection interrupted'))
+let snapshots
+async function snapshot(user,profile){
+ snapshots??=pool.query('CREATE TABLE IF NOT EXISTS tc_daily (login text, day date DEFAULT current_date, profile jsonb NOT NULL, PRIMARY KEY(login,day))').catch(e=>{snapshots=null;throw e})
+ await snapshots
+ const created=await pool.query('INSERT INTO tc_daily(login,profile) VALUES($1,$2) ON CONFLICT DO NOTHING',[user,profile])
+ if(created.rowCount)await pool.query("DELETE FROM tc_daily WHERE login=$1 AND day < current_date - 6",[user])
+}
 let initialized
 async function ready(){
  if(pool){
@@ -35,6 +42,7 @@ async function update(name,data,backup=false){
  if(pool){
   const result=await pool.query("UPDATE tc_accounts SET previous=CASE WHEN $3 THEN data ELSE previous END,data=$2,updated=now() WHERE login=$1 AND coalesce((data->>'rev')::int,0)=$4",[name,data,backup,rev])
   if(!result.rowCount)throw Error('Conflict')
+  if(backup&&data.profile)await snapshot(name,data.profile).catch(()=>console.error('Profile snapshot unavailable'))
  }else{
   const p=file(name)
   if(backup)await fs.copyFile(p,p+'.bak')
@@ -48,4 +56,31 @@ async function status(){
  await pool.query('SELECT 1 FROM tc_accounts LIMIT 0')
  return 'postgres'
 }
-module.exports={read,create,update,status,persistent:!!pool||!!process.env.TOSHMI_DATA}
+let socialReady
+async function social(){
+ if(!pool)throw Error('PostgreSQL kerak')
+ await ready()
+ socialReady??=pool.query('CREATE TABLE IF NOT EXISTS tc_friends (person uuid,friend uuid,PRIMARY KEY(person,friend));CREATE TABLE IF NOT EXISTS tc_inbox (id bigserial PRIMARY KEY,recipient uuid,sender uuid,body text,sent timestamptz DEFAULT now());CREATE INDEX IF NOT EXISTS tc_inbox_recipient ON tc_inbox(recipient,id)').catch(e=>{socialReady=null;throw e})
+ await socialReady
+}
+async function link(a,b){
+ if(!pool||!a||!b||a===b)return
+ await social()
+ await pool.query('INSERT INTO tc_friends VALUES ($1,$2),($2,$1) ON CONFLICT DO NOTHING',[a,b])
+}
+async function inbox(a){
+ await social()
+ return (await pool.query('SELECT sender,body,sent FROM tc_inbox WHERE recipient=$1 ORDER BY id DESC LIMIT 30',[a])).rows
+}
+async function letter(a,b,body){
+ await social()
+ const result=await pool.query('INSERT INTO tc_inbox(recipient,sender,body) SELECT friend,person,$3 FROM tc_friends WHERE person=$1 AND friend=$2',[a,b,body])
+ if(!result.rowCount)return false
+ await pool.query('DELETE FROM tc_inbox WHERE recipient=$1 AND id IN (SELECT id FROM tc_inbox WHERE recipient=$1 ORDER BY id DESC OFFSET 100)',[b])
+ return true
+}
+async function friends(id){
+ await social()
+ return (await pool.query('SELECT friend FROM tc_friends WHERE person=$1',[id])).rows.map(r=>r.friend)
+}
+module.exports={friends,link,inbox,letter,read,create,update,status,persistent:!!pool||!!process.env.TOSHMI_DATA}

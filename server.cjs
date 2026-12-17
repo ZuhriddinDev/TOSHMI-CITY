@@ -35,9 +35,12 @@ const GENDERS = new Set(['male', 'female']);
 const ALLOWED_EMOTES = new Set(['👋', '👏', '👍', '📚', '☕', '📸']);
 
 // roomId -> { passSalt, passHash, players: Map<id,{ws,state}>, notices: [], blackboard: {} }
+const online=require('./campus-online.cjs')
+for(const icon of '😃 😁 😂 🤔 😴 🥳 😮 😢 🫡 👌 🤝 🫶 🎉 💪 🏆 🌷 🩺 🕺 🤗 🙏 ✌️ 💡 ⚽ 🚕 🍕 🎶 🎓 🚌 ❤️ 🤫'.split(' '))ALLOWED_EMOTES.add(icon)
 const rooms = new Map();
 setInterval(()=>{
  for(const [id,{football:f}] of rooms){
+  online.tick(rooms.get(id),Date.now())
   if(!f.kicked)continue
   for(let i=0;i<3;i++){
    f.vy-=.3;f.x+=f.vx/60;f.z+=f.vz/60;f.y+=f.vy/60
@@ -342,6 +345,27 @@ const server = http.createServer(async (req, res) => {
   setSecurityHeaders(res);
   let urlPath
   try{urlPath=decodeURIComponent((req.url||'/').split('?')[0])}catch{res.writeHead(400);return res.end()}
+  if(urlPath==='/api/friends'){
+    res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json')
+    try{
+     const who=await identity.session(req)
+     if(!who){res.statusCode=401;return res.end('[]')}
+     const ids=new Set(await require('./storage.cjs').friends(who.rec.id))
+     const live=[]
+     for(const [room,r] of rooms)if(!r.passHash)for(const p of r.players.values()){
+      if(ids.has(p.accountId))live.push({room,id:p.accountId,name:p.state.name})
+     }
+     return res.end(JSON.stringify(live))
+    }catch{res.statusCode=503;return res.end('[]')}
+  }
+  if(urlPath==='/api/admin')return online.admin(req,res,rooms)
+  if(urlPath==='/admin'||urlPath==='/admin.html'){
+    const auth=await identity.session(req).catch(()=>null)
+    res.setHeader('Cache-Control','private,no-store')
+    if(!online.isAdmin(auth?.rec)){res.writeHead(403);return res.end('Administrator huquqi kerak')}
+    res.setHeader('Content-Type','text/html; charset=utf-8')
+    return fs.createReadStream(path.join(ROOT,'admin.html')).pipe(res)
+  }
   if(urlPath==='/api/account')return identity.api(req,res)
   if(urlPath==='/api/storage'){
     res.setHeader('Cache-Control','no-store')
@@ -499,7 +523,8 @@ wss.on('connection', (ws, req) => {
         slot,
         name: cleanText(msg.name, 20, 'Talaba-' + id),
         gender,
-        style: Math.floor(clampNum(+msg.style,0,23,0)), cm:clampNum(+msg.cm,154,198,176),build:clampNum(+msg.build,80,128,100),bag:!!msg.bag,watch:!!msg.watch,fit:['suit','casual','sport'].includes(msg.fit)?msg.fit:'coat',
+        ...Object.fromEntries(Object.entries({face:2,iris:3,nose:2,lip:2,brow:2,beard:3,trousers:3,shoes:2,walkStyle:2}).map(([k,n])=>[k,Math.floor(clampNum(+msg[k],0,n,0))])),
+        style: Math.floor(clampNum(+msg.style,0,31,0)), cm:clampNum(+msg.cm,154,198,176),build:clampNum(+msg.build,80,128,100),bag:!!msg.bag,watch:!!msg.watch,fit:['suit','casual','sport'].includes(msg.fit)?msg.fit:'coat',
         course,
         faculty,
         coat,
@@ -524,12 +549,14 @@ wss.on('connection', (ws, req) => {
         ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
 
-      const connected={ws,state}
+      const connected={ws,state,wallet:250000}
       room.players.set(id,connected)
       identity.session(req).then(session=>{
         if(!session)return
         connected.accountId=session.rec.id
-        connected.moderator=!!process.env.TOSHMI_ADMIN_ID&&session.rec.id===process.env.TOSHMI_ADMIN_ID
+        if(online.banned(connected.accountId))return ws.close(4003,'Ban')
+        connected.moderator=online.isAdmin(session.rec)
+        connected.wallet=session.rec.profile?.balance??250000
         state.accountId=connected.accountId
         broadcast(roomId,{type:'account_online',id,accountId:connected.accountId})
       }).catch(()=>{})
@@ -547,7 +574,7 @@ wss.on('connection', (ws, req) => {
         cars: room.cars,
         football: room.football,
       }));
-      community.init(room,id)
+      community.init(room,id);online.sync(room)
       broadcast(roomId, { type: 'join', player: state, count: room.players.size }, id);
       return;
     }
@@ -557,6 +584,8 @@ wss.on('connection', (ws, req) => {
     const client = room.players.get(id);
     if (!client) return;
 
+    if(client.mutedUntil>now&&!['state','ping_req','car_drive','car_exit','ball_kick'].includes(msg.type))return
+    if(msg.type==='live')return online.handle(room,id,msg,now)
     if(msg.type==='campus')return community.handle(room,id,msg,now)
     if(msg.type==='account')return void accounts.handle(client,msg)
     if (msg.type === 'state') {
@@ -682,6 +711,8 @@ wss.on('connection', (ws, req) => {
       limits.drive = now;
       const car = room.cars.find(c => c.id === String(msg.carId || ''));
       if (!car || car.seats[0] !== id) return;
+      if(car.lastDrive&&Math.hypot(msg.x-car.x,msg.z-car.z)>4+65*Math.min(2,(now-car.lastDrive)/1000))return
+      car.lastDrive=now
       car.x = clampNum(Number(msg.x), -900, 1700, car.x);
       car.z = clampNum(Number(msg.z), -1450, 900, car.z);
       car.yaw = clampNum(Number(msg.yaw), -100, 100, car.yaw);
@@ -689,6 +720,7 @@ wss.on('connection', (ws, req) => {
       car.steer = clampNum(Number(msg.steer), -1, 1, 0);
       broadcast(roomId, { type: 'car_state', id: car.id, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed, steer: car.steer }, id);
     } else if (msg.type === 'ball_kick') {
+      if(room.live?.until>now&&!Object.values(room.live.team).some(t=>t.includes(id)))return
       const fb=room.football, p=client.state, angle=.8731084729970024
       const x=p.x*Math.cos(angle)-p.z*Math.sin(angle)+130.5
       const z=p.x*Math.sin(angle)+p.z*Math.cos(angle)+120
@@ -703,7 +735,15 @@ wss.on('connection', (ws, req) => {
       const amount = Math.floor(Number(msg.amount) || 0);
       if (amount < 1000 || amount > 1000000) return;
       const target = room.players.get(String(msg.to || ''));
-      if (!target || target.ws.readyState !== 1) return;
+      if (!target || target===client || target.ws.readyState!==1 || !Number.isSafeInteger(amount)||amount>client.wallet){
+        ws.send(JSON.stringify({type:'live',op:'note',text:'O‘tkazma rad etildi'}));return
+      }
+      if(msg.code!=null){
+        if(!target.bill||target.bill.code!==msg.code||target.bill.amount!==amount||target.bill.expires<now)return
+        delete target.bill
+      }
+      client.wallet-=amount;target.wallet+=amount
+      ws.send(JSON.stringify({type:'live',op:'debit',amount}))
       target.ws.send(JSON.stringify({
         type: 'bank_received',
         fromId: id,
@@ -790,7 +830,7 @@ wss.on('connection', (ws, req) => {
           broadcast(roomId, { type: 'car_update', car });
         }
       }
-      accounts.close(room.players.get(id));community.leave(room,id)
+      accounts.close(room.players.get(id));online.leave(room,id);community.leave(room,id)
       room.players.delete(id);
       if (room.players.size === 0) {
         if (room.quiz?.timer) clearTimeout(room.quiz.timer);

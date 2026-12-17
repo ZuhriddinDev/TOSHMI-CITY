@@ -391,7 +391,7 @@ for(let i=0;i<400;i++){
 let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
 dummy.position.set(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.025+.019*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
-drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();cinema.camera(dt);cityLife.tick(t,dt);visuals.effects(t);visuals.render();captureFrame();cinema.sample()}else cityPlus.menu(t);requestAnimationFrame(frame)}
+drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();cinema.camera(dt);cityLife.tick(t,dt);student.tick(dt,cityPlus.rpm);visuals.effects(t);visuals.render();captureFrame();cinema.sample()}else cityPlus.menu(t);requestAnimationFrame(frame)}
 // Existing gameplay primitives provide a playable campus without any model request.
 function localCampus(){
  const root=new T.Group()

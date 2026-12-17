@@ -58,6 +58,7 @@ const campus=(()=>{
  function chat(id){
   peer=id
   panel(id?mpState.players.get(id)?.state.name||'Xabar':'Guruh suhbati','messages')
+  if(id)student.voiceBox(id)
   for(const m of messages.filter(m=>id?m.op==='dm'&&m.from===id:m.op==='group').slice(-10))line(m.name+' · '+m.text)
   input('Xabar yozing',text=>send(id?'dm':'group',{to:id,text}))
   button('Kontaktlar',contacts)

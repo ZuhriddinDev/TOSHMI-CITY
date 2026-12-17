@@ -105,7 +105,7 @@ const cityPlus=(()=>{
   nextNote=music.currentTime+.39
   const ctx=listener?.state==='running'?listener:music
   const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
-  osc.frequency.value=[220,329.63,440,493.88,392,329.63,293.66,246.94][beat++%8]
+  osc.frequency.value=[220,329.63,440,493.88,392,329.63,293.66,246.94][beat++%8]*([1,.75,1.25][cityLife.opts.track]||1)
   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.035*(prefs.volume||1)/100,t+.05);gain.gain.exponentialRampToValueAtTime(.0001,t+1.5)
   osc.connect(gain).connect(ctx===listener?cinema.output(ctx):ctx.destination);osc.start();osc.stop(t+1.6)
  }
@@ -115,11 +115,12 @@ const cityPlus=(()=>{
  const el=id=>document.getElementById(id)
  let profile={},hero=null,stepPhase=0,lastHello=-20
  try{profile=JSON.parse(gameStore.tcLook||'{}')}catch{}
+ const custom={face:['Yuz','Oval','Keng','Ingichka'],iris:['Ko‘z','Jigarrang','Yashil','Moviy','Qora'],nose:['Burun','Tabiiy','Kichik','Keng'],lip:['Lab','Tabiiy','Yupqa','To‘liq'],brow:['Qosh','Tabiiy','Yupqa','Qalin'],beard:['Soqol','Yo‘q','Yengil','Qalin','Mo‘ylov'],trousers:['Shim','To‘q','Ko‘k','Qumrang','Oq'],shoes:['Oyoq kiyim','Qora','Oq','Jigarrang'],walkStyle:['Yurish','Tabiiy','Bosiq','Shahdam']}
  function look(){
-  return {style:+el('cut').value,cm:+el('heightCM').value,build:+el('bodySize').value,fit:el('fit').value,bag:el('pack').checked,watch:el('watch').checked}
+  return {...Object.fromEntries(Object.keys(custom).map(k=>[k,+(el('edit-'+k)?.value||0)])),style:+el('cut').value,cm:+el('heightCM').value,build:+el('bodySize').value,fit:el('fit').value,bag:el('pack').checked,watch:el('watch').checked}
  }
  function saveLook(){
-  profile={...look(),gender:mpGender.value,hair:mpHair.value,coat:mpCoat.value,glasses:mpGlasses.checked,steth:mpSteth.checked}
+  profile={...look(),name:mpName.value,faculty:mpFaculty.value,gender:mpGender.value,hair:mpHair.value,coat:mpCoat.value,glasses:mpGlasses.checked,steth:mpSteth.checked}
   try{gameStore.tcLook=JSON.stringify(profile)}catch{}
   if(hero){scene.remove(hero);hero=null}
  }
@@ -183,7 +184,7 @@ const cityPlus=(()=>{
   hero.rotation.y=yaw+Math.PI+(moving?0:.12*Math.sin(t*.83))
   animatePerson(hero,t)
   const speed=moveVel.length()
-  stepPhase+=dt*speed*2
+  stepPhase+=dt*speed*([2,1.62,2.4][profile.walkStyle]||2)
   hero.userData.cell.visible=mobile.open
   const m=hero.userData.motion
   m.breath=T.MathUtils.damp(m.breath||0,speed>5?1:0,speed>5?3:.48,dt)
@@ -332,6 +333,7 @@ const cityPlus=(()=>{
   return true
  }
  function drive(v,dt,gas,turn){
+  gas=student.drive(v,dt,gas)
   const s=cityState,w=v.spec.twoWheel,mass=masses[v.glbKey]||1500,max=v.spec.maxSpeed||28
   const wet=prefs.weather==='rain'||prefs.weather==='snow'||cityState.wetness>.4,traction=cityLife.road(v,dt,gas),grip=traction.grip
   const vel=s.speed,abs=Math.abs(vel)
@@ -502,7 +504,17 @@ const cityPlus=(()=>{
   }
   restore()
   const names=['Klassik','To‘lqin','Yon taroq','Sport','Tekis','Hajmli','Jingalak','Tugun']
-  for(let i=0;i<24;i++)el('cut').add(new Option(names[i%8]+' · '+['qisqa','o‘rta','uzun'][Math.floor(i/8)],i))
+  const fields=document.createElement('div')
+  fields.className='tcDetails'
+  el('heightCM').parentElement.parentElement.after(fields)
+  for(const [key,[label,...choices]] of Object.entries(custom)){
+   const l=document.createElement('label'),select=document.createElement('select')
+   select.id='edit-'+key
+   choices.forEach((title,i)=>select.add(new Option(title,i)))
+   select.value=profile[key]||0;select.onchange=updateLobbyPreview
+   l.append(label,select);fields.append(l)
+  }
+  for(let i=0;i<32;i++)el('cut').add(new Option(names[i%8]+' · '+['qisqa','o‘rta','uzun','juda uzun'][Math.floor(i/8)],i))
   for(const [id,k] of Object.entries({cut:'style',heightCM:'cm',bodySize:'build',fit:'fit',watch:'watch',pack:'bag'})){
    const input=el(id)
    if(profile[k]!=null)input[input.type==='checkbox'?'checked':'value']=profile[k]
@@ -517,6 +529,6 @@ const cityPlus=(()=>{
   el('saveStyle').onclick=()=>{saveLook();mpModal.close()}
   el('mpJoin').addEventListener('click',saveLook,true)
  }
- return {menu,tune,setup,look,dress,player,citizens,key,drive,camera,dashboard,raised,drivingPath,vehicleLOD,get carRoute(){return carRoute}}
+ return {get rpm(){return car.rpm},menu,tune,setup,look,dress,player,citizens,key,drive,camera,dashboard,raised,drivingPath,vehicleLOD,get carRoute(){return carRoute}}
 })()
 // Driver instruments are drawn in a second WebGL pass, independent of GLB interiors.

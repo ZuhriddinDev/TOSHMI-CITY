@@ -47,7 +47,7 @@ const account=(()=>{
   if(playing&&!ride&&!cityState.vehicle&&!cityState.busRide&&!cityState.drone&&!cityState.interior&&Number.isInteger(level)&&!blocked(pos.x,pos.z,level)){
    p.position={x:pos.x,z:pos.z,f:level,yaw}
   }
-  data.position=p.position
+  data.delivery=profile.delivery;data.position=p.position
   return data
  }
  let saving,lastSave=''
@@ -82,6 +82,7 @@ const account=(()=>{
    dlg.append(select);return select
   }
   const faculty=choice('mpFaculty',p.identity.faculty),course=choice('mpCourse',p.identity.course)
+  const group=input('text','Guruh',p.identity.group||'');group.maxLength=16
   const avatar=document.createElement('select')
   avatar.setAttribute('aria-label','Avatar')
   for(const icon of ['🎓','🩺','🥼','🔬','⚽','🎮','📷'])avatar.add(new Option(icon+'  Avatar',icon))
@@ -90,7 +91,7 @@ const account=(()=>{
   result()
   button('Profilni saqlash',async()=>{
    if(!nick.value.trim()||!full.value.trim())return status('Ism va o‘yinchi nomini kiriting.')
-   p.identity={avatar:avatar.value,full:full.value.trim(),name:nick.value.trim(),faculty:faculty.value,course:course.value}
+   p.identity={group:group.value.trim(),avatar:avatar.value,full:full.value.trim(),name:nick.value.trim(),faculty:faculty.value,course:course.value}
    if(legacy?.checked){
     legacy.disabled=true
     const old=read('tcProfile'),phone=read('toshmi_phone'),ach=read('toshmi_ach')
@@ -113,6 +114,8 @@ const account=(()=>{
   dlg.classList.add('identity')
   if(ses){
    const i=p.identity
+   button('Hisob UUID',()=>line(ses.id))
+   if(ses.moderator)button('Server boshqaruvi',()=>window.open('/admin','_blank','noopener'))
    const card=line((i.avatar||'🎓')+'  '+(i.name||ses.user)+' · ID '+profile.id,'studentId')
    card.style.background=['#164769','#255943','#663569'][profile.banner]||'#164769'
    line([i.full,i.faculty,i.course].filter(Boolean).join(' · '))

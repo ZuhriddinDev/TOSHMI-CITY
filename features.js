@@ -303,6 +303,7 @@ function applyRemoteBall(fb) {
 }
 
 function applyRemoteGoal(msg) {
+ queueMicrotask(()=>student.goal(msg))
  if (msg.football) applyRemoteBall(msg.football);
  if(msg.football?.kicker===mpState.id)unlockAch('goal')
  redrawScoreboard();
@@ -334,7 +335,7 @@ function updateFootball(dt) {
     redrawScoreboard();
     showToast(`${tStr('goalMsg')} ${football.scoreA} : ${football.scoreB}`);
    }
-   unlockAch('goal');
+   cinema.bookmark();unlockAch('goal');
    football.lx = 0; football.y = .3; football.lz = 0; football.vx = football.vy = football.vz = 0;
   } else {
    football.lz = Math.sign(football.lz) * 52; football.vz *= -.7;
@@ -352,12 +353,25 @@ function updateFootball(dt) {
  if (active && !level && !cityState.vehicle && !cityState.drone && football.kickCooldown <= 0) {
   const [px, pz] = worldToPitch(pos.x, pos.z);
   const dx = football.lx - px, dz = football.lz - pz, d = Math.hypot(dx, dz);
-  if (d < 1.35 && football.y<2.2) {
+  const match=student.state,team=match.team&&Object.values(match.team).find(ids=>ids.includes(mpState.id))
+  const keeper=team?.[0]===mpState.id&&Math.abs(pz)>43&&Math.abs(px)<8
+  if(online&&match.until>match.time&&!team)return
+  if (d < (keeper?2.3:1.35) && football.y<2.2) {
    const strong = !!(keys.Space || keys.KeyF);
    const pwr = strong ? 18 : (keys.ShiftLeft || keys.ShiftRight ? 11.5 : 7.5);
    const nx = d > .05 ? dx / d : Math.sin(yaw - D.angle);
    const nz = d > .05 ? dz / d : Math.cos(yaw - D.angle);
    football.vx = nx * pwr; football.vz = nz * pwr; football.vy = strong ? 5.8 : 1.6;
+   if(keys.KeyQ&&team){
+    const options=team.map(id=>mpState.players.get(id)?.state).filter(Boolean).map(s=>worldToPitch(s.x,s.z)).sort((a,b)=>Math.hypot(a[0]-px,a[1]-pz)-Math.hypot(b[0]-px,b[1]-pz))
+    if(options.length){
+     const [tx,tz]=options[0],vx=tx-football.lx,vz=tz-football.lz,len=Math.hypot(vx,vz)||1
+     const k=Math.min(17,Math.max(5,len*1.3))/len
+     football.vx=vx*k;football.vz=vz*k;football.vy=2.1
+    }
+   }else if(keys.KeyE){
+    football.vx=-nz*4;football.vz=nx*4;football.vy=.6
+   }
    football.kickCooldown = .18;
    playFootstep('asphalt');
    if (typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
@@ -671,6 +685,7 @@ function prepareGLBCarTemplate(rawScene, meta, key) {
     m.envMapIntensity = 0.22;
     return m;
    }
+   if(/paint|body|carp|exterior|karos|lacquer/i.test(nm))m.userData.carPaint=true
    // Smooth glossy showroom automotive clearcoat paint
    if (m.transmission > 0) m.transmission = 0;
    m.metalness = Math.min(m.metalness ?? 0.26, 0.34);

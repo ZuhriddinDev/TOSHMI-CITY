@@ -41,6 +41,7 @@ const MP_FAC_COLORS = {
 const MP_COATS = { white: 0xf1f4f7, blue: 0x2b7cb3, navy: 0x1d344c, green: 0x1f855b };
 const MP_HAIRS = { black: 0x1c1816, brown: 0x5c3a21, blonde: 0xc29b57 };
 const MP_EMOTES = [
+ ...'😃 Xursand|😁 Tabassum|😂 Kulgi|🤔 O‘y|😴 Uyqu|🥳 Bayram|😮 Hayrat|😢 Xafa|🫡 Hurmat|👌 Zo‘r|🤝 Kelishdik|🫶 Mehr|🎉 Tabrik|💪 Kuch|🏆 G‘alaba|🌷 Gul|🩺 Tibbiyot|🕺 Raqs|🤗 Quchoq|🙏 Rahmat|✌️ Tinchlik|💡 Fikr|⚽ Futbol|🚕 Taksi|🍕 Tamaddi|🎶 Musiqa|🎓 Bitiruv|🚌 Avtobus|❤️ Yurak|🤫 Sokin'.split('|').map(v=>v.split(' ')),
  ['👋', 'Salom'],
  ['👏', 'Qarsak'],
  ['👍', 'Zo‘r'],
@@ -185,7 +186,7 @@ function makeNameSprite(p, emote = '') {
  const ctx = c.getContext('2d');
  ctx.clearRect(0, 0, 512, 148);
  const prefix = p.voice ? '🎙️ ' : p.typing ? '💬 ... ' : emote ? emote + ' ' : '';
- const line1 = prefix + p.name;
+ const line1 = prefix + p.name+(p.id?'  #'+String(p.accountId||p.id).slice(0,6):'');
  const line2 = `${p.faculty} · ${p.course}`;
  ctx.font = '800 32px Arial';
  const w1 = ctx.measureText(line1).width;
@@ -252,7 +253,7 @@ function buildAAACharacterMesh(cfg, withShadow = false) {
  const g = new T.Group();
  const geos = getMpAvatarGeos();
  const fem = cfg.gender === 'female';
- const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture(fem ? 'female' : 'male') : null;
+ const faceTex = typeof getAAAFaceTexture === 'function' ? getAAAFaceTexture(fem ? 'female' : 'male',cfg) : null;
  const coatTex = typeof getAAACoatTexture === 'function' ? getAAACoatTexture() : null;
  const headGeo = typeof getAAAHeadGeo === 'function' ? getAAAHeadGeo() : new T.SphereGeometry(.134, 24, 18, -Math.PI / 2, Math.PI * 2);
 
@@ -281,7 +282,7 @@ function buildAAACharacterMesh(cfg, withShadow = false) {
  const neck = new T.Mesh(geos.neck, skinMat);
  neck.position.y = 1.495; g.add(neck);
  const head = new T.Mesh(headGeo, faceMat);
- head.scale.set(.94, 1.06, 1.00); head.position.set(0, 1.635, .010); g.add(head);
+ head.scale.set([.94,1.04,.86][cfg.face]||.94, 1.06, 1.00); head.position.set(0, 1.635, .010); g.add(head);
 
  // Distinct AAA Male vs Female Hairstyles (positioned cleanly above eyes!)
  const hairTop = new T.Mesh(geos.hairCap, hairMat);
@@ -364,6 +365,17 @@ function buildAAACharacterMesh(cfg, withShadow = false) {
  }
 
  if (fem) g.scale.setScalar(.95);
+ if(cfg.trousers)pantsMat.color.setHex([0,0x324b76,0xb59678,0xeae8df][cfg.trousers])
+ if(cfg.shoes)shoeMat.color.setHex([0,0xf8f8f5,0x6c3922][cfg.shoes])
+ if(cfg.fit!=='sport'&&cfg.fit!=='casual'){
+  const card=document.createElement('canvas');card.width=256;card.height=112
+  const ctx=card.getContext('2d');ctx.fillStyle='#f4f8ff';ctx.fillRect(0,0,256,112);ctx.fillStyle='#084078'
+  ctx.font='bold 38px Arial';ctx.fillText(cfg.name||mpState.name||'Talaba',8,44,238)
+  ctx.font='31px Arial';ctx.fillText(cfg.faculty||mpState.faculty||'TDTU',8,92,238)
+  const map=new T.CanvasTexture(card);map.colorSpace=T.SRGBColorSpace
+  const badge=new T.Mesh(new T.PlaneGeometry(.139,.061),new T.MeshBasicMaterial({map}))
+  badge.position.set(.095,1.3,.155);g.add(badge)
+ }
  cityPlus.dress(g,limbs,cfg,hairTop,hairBack,hairMat,skinMat,torso);
  return { group: g, limbs, shadowMesh };
 }
@@ -400,7 +412,7 @@ function removeRemotePlayer(id) {
 }
 
 function clearRemotePlayers() {
- campus.clear()
+ campus.clear();student.reset()
  for (const id of [...mpState.players.keys()]) removeRemotePlayer(id);
 }
 
@@ -803,6 +815,7 @@ function mpConnect(opts = {},retry=0) {
   }
 
   if(msg.type==='campus')return campus.onMessage(msg)
+  if(msg.type==='live')return student.receive(msg)
   if(msg.type==='account_online'){
    const entry=mpState.players.get(msg.id)
    if(entry)entry.state.accountId=msg.accountId
@@ -1192,7 +1205,7 @@ function updateLobbyPreview() {
  initLobby3DPreview();
  if (!lobbyPreview.scene) return;
  if (lobbyPreview.avatar) lobbyPreview.scene.remove(lobbyPreview.avatar);
- lobbyPreview.avatar = buildAAACharacterMesh({ ...cityPlus.look(), gender, faculty, coat, hair, glasses, steth }, false).group;
+ lobbyPreview.avatar = buildAAACharacterMesh({ ...cityPlus.look(), name, gender, faculty, coat, hair, glasses, steth }, false).group;
  lobbyPreview.avatar.rotation.y = lobbyPreview.rotY;
  lobbyPreview.scene.add(lobbyPreview.avatar);
 }

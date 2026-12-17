@@ -866,9 +866,9 @@ function renderPhoneApp(app) {
    if (amt < 1000 || amt > 1000000) { showToast('Summa 1 000 dan 1 000 000 so‘mgacha bo‘lsin'); return; }
    if (phoneData.balance < amt) { showToast('Balansda mablag‘ yetarli emas!'); return; }
    const peer = onlinePeers.find(p => p.id === toId);
-   addBankTx(`O‘tkazma → ${peer ? peer.label.replace('🟢 ', '') : 'Talaba'}`, -amt);
+   if(!peer?.live)addBankTx(`O‘tkazma → ${peer ? peer.label.replace('🟢 ', '') : 'Talaba'}`, -amt);
    if (peer?.live && typeof mpState !== 'undefined' && mpState.ws?.readyState === 1) {
-    mpState.ws.send(JSON.stringify({ type: 'bank_transfer', to: toId, amount: amt }));
+    mpState.ws.send(JSON.stringify({ type: 'bank_transfer', to: toId, amount: amt }));return;
    }
    showToast(`💸 ${amt.toLocaleString('uz-UZ')} so‘m o‘tkazildi!`);
    renderPhoneApp('bank');

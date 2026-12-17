@@ -17,6 +17,16 @@ function profile(src){
  p.medals=p.medals.map(clean)
  for(const key of ['identity','look','settings','opts','position','grades','unlocked','floors','garage'])p[key]=fields(src?.[key])
  for(const key of ['bag','contacts'])p[key]=Array.isArray(src?.[key])?src[key].map(clean).filter(Boolean).slice(0,100):[]
+ if(Array.isArray(src?.delivery?.items)&&Number.isFinite(src.delivery.at))p.delivery={items:src.delivery.items.slice(0,12).map(clean),at:src.delivery.at}
+ p.cars={}
+ for(const [k,car] of Object.entries(src?.cars||{}).slice(0,20)){
+  if(!/^[a-z0-9_]{1,25}$/.test(k)||k in Object.prototype)continue
+  const d=fields(car)
+  if(!/^#[0-9a-f]{6}$/i.test(d.color))delete d.color
+  if(!/^[0-9]{2}[A-Z][0-9]{3}[A-Z]{2}$/.test(d.plate))delete d.plate
+  d.energy=Number.isFinite(d.energy)?Math.min(100,Math.max(0,d.energy)):100
+  p.cars[k]=d
+ }
  p.balance=Math.round(Math.min(1e10,Math.max(0,Number(src?.balance??250000)||0)))
  p.stipend=!!src?.stipend
  return p

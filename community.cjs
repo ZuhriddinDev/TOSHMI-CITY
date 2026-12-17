@@ -127,7 +127,7 @@ function handle(room,id,msg,now){
    if(s.call||a.social.call)return error(c,'Band')
    s.call=q.from;a.social.call=id
   }
-  if(q.action==='friend'){s.friends.add(q.from);a.social.friends.add(id)}
+  if(q.action==='friend'){require('./storage.cjs').link(c.accountId,a.accountId).catch(()=>error(c,'Kontaktni saqlab bo‘lmadi'));s.friends.add(q.from);a.social.friends.add(id)}
   if(q.action==='party'){a.social.group??=crypto.randomUUID();s.group=a.social.group}
   if(q.action==='gift'){
    const i=a.social.items.indexOf(q.item)

@@ -61,10 +61,16 @@ const cinema=(()=>{
    while(history.length>301||now-history[0].now>30000)history.shift()
   },'image/jpeg',.78)
  }
- function replay(){
+ let goalFrames=[]
+ function bookmark(){
+  const cutoff=performance.now()-6500
+  goalFrames=history.filter(f=>f.now>cutoff)
+ }
+ function replay(source=history){
+  if(!Array.isArray(source))source=history
   panel('Replay · F10','replay')
-  if(history.length<2){line('F9 menyusida yozuv xotirasini yoqing va biroz sayr qiling.');button('Kinostudiya',controls);return}
-  const frames=history.slice(),start=frames[0].now,length=frames.at(-1).now-start
+  if(source.length<2){line('F9 menyusida yozuv xotirasini yoqing va biroz sayr qiling.');button('Kinostudiya',controls);return}
+  const frames=source.slice(),start=frames[0].now,length=frames.at(-1).now-start
   const img=new Image(),seek=document.createElement('input')
   seek.type='range';seek.min=0;seek.max=length;seek.value=0;dlg.append(img,seek)
   const d=row()
@@ -85,6 +91,6 @@ const cinema=(()=>{
   if(!active||anyModalOpen()||e.repeat)return
   if(e.code==='F9'||e.code==='F10'){e.preventDefault();e.code==='F9'?controls():replay()}
  })
- function reset(){mode='';path=null;history.length=0}
- return {controls,camera,output,audio,sample,reset,get replayReady(){return history.length>=2}}
+ function reset(){mode='';path=null;history.length=0;goalFrames=[]}
+ return {bookmark,goalReplay:()=>replay(goalFrames),controls,camera,output,audio,sample,reset,get replayReady(){return history.length>=2}}
 })()

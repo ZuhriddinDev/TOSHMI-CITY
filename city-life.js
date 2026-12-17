@@ -77,6 +77,7 @@ const cityLife=(()=>{
  }
  const stats=document.createElement('output');stats.id='cityStats';document.body.append(stats)
  const settings=[
+  ['rays','Quyosh nurlari'],['wet','Nam yo‘l akslari'],
   ['mist','Balandlik tumani'],['grain','Kino donadorligi'],['vignette','Kadr chetlarini qoraytirish'],
   ['ao','Kontakt soyalari'],['bloom','Yorug?lik tarqalishi'],['dof','Fokus chuqurligi'],['blur','Harakat xiraligi'],['grade','Kino ranglari'],['leaves','Kuzgi barglar'],['traces','Qadam va shina izlari'],
   ['events','Tasodifiy voqealar'],['speech','Bekatlarni e’lon qilish'],['motion','Kamera tebranishi'],
@@ -113,7 +114,7 @@ const cityLife=(()=>{
   const d=row('tiles')
   button(opts.radio?'TOSHMI Radio · ◼':'TOSHMI Radio · ▶',()=>{opts.radio=!opts.radio;save();home()},d)
   button('T-Camera',()=>{end();openPhone('camera')},d)
-  for(const [name,fn] of [['ID karta',campus.card],['Kontaktlar',campus.contacts],['T-Gram',campus.gram],['116 · Transport',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
+  for(const [name,fn] of [['ID karta',campus.card],['T-Contacts',student.social],['T-Chat',campus.contacts],['T-University',student.hall],['T-Music',student.music],['T-Taxi',student.taxi],['T-Pay',student.pay],['T-Map',()=>{end();openPhone('map')}],['Albom',student.album],['Festival',student.festival],['T-Gram',campus.gram],['116 · Transport',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
  }
  function gps(x,z,name,f=0){
   destination=[x,z,name,f];route();end();showToast(name+' · GPS')
@@ -126,7 +127,7 @@ const cityLife=(()=>{
  function garage(){
   panel('T-Garage','garage')
   for(const c of cityVehicles.filter(c=>c.glbKey).sort((a,b)=>Math.hypot(pos.x-a.x,pos.z-a.z)-Math.hypot(pos.x-b.x,pos.z-b.z))){
-   button(c.spec.label+' · '+driveType(c)+' · '+Math.round(Math.hypot(pos.x-c.x,pos.z-c.z))+' m',()=>gps(c.x,c.z,c.spec.label))
+   button(c.spec.label+' · '+driveType(c)+' · '+Math.round(Math.hypot(pos.x-c.x,pos.z-c.z))+' m',()=>student.carPanel(c))
   }
  }
  function room(){
@@ -138,11 +139,25 @@ const cityLife=(()=>{
  function shop(kind){
   const catalog=kind==='food'?[['Osh',27000],['Somsa',9000],['Non',4000],['Shashlik',19000]]:kind==='pharmacy'?[['Niqob',2000],['Bint',6000],['Termometr',21000]]:[['Daftar',5000],['Kitob',29000],['Soat',42000],['Sumka',61000]]
   const cart=[]
+  const foodDelivery=kind==='food'&&profile.delivery
   panel(kind==='food'?'T-Food':kind==='pharmacy'?'Dorixona':'T-Market','shop')
+  if(foodDelivery){
+   line('Buyurtma · '+foodDelivery.items.join(', '))
+   button('Yetkazishni tekshirish',()=>{
+    if(!profile.delivery)return
+    if(Date.now()<foodDelivery.at)return line(Math.ceil((foodDelivery.at-Date.now())/1000)+' s qoldi')
+    profile.bag.push(...foodDelivery.items);delete profile.delivery;save();shop('food')
+   })
+  }
   const total=line('Savat bo‘sh'),sum=()=>cart.reduce((a,b)=>a+b[1],0)
   function update(){total.textContent=cart.map(c=>c[0]).join(', ')+' · '+sum()+' so‘m'}
   for(const item of catalog)button(item[0]+'　+ '+item[1],()=>{if(cart.length<12)cart.push(item);update()})
   button('Oxirgisini olib tashlash',()=>{cart.pop();update()})
+  if(kind==='food'&&!foodDelivery)button('Yetkazish · 45 s · +3 000',()=>{
+   if(!cart.length||profile.delivery||sum()+3000>phoneData.balance)return line('Savat yoki balansni tekshiring')
+   addBankTx('T-Food',-sum()-3000)
+   profile.delivery={items:cart.map(c=>c[0]),at:Date.now()+45000};save();shop('food')
+  })
   button('Kassa · T-Pay',()=>{
    if(!cart.length||sum()>phoneData.balance)return line('Savat yoki balansni tekshiring')
    addBankTx(cart.map(c=>c[0]).join(', '),-sum())
@@ -259,6 +274,8 @@ const cityLife=(()=>{
  }
  function stadium(){
   panel('Shifokor stadioni','stadium')
+  button('Futbol · 1v1 / 3v3 / 5v5',student.match)
+  for(const [title,kind] of [['Basketbol','basket'],['Stol tennisi','tennis'],['Bilyard','pool']])button(title+' · 3D mashq',()=>practice.start(kind))
   for(const [kind,title] of Object.entries(sports))button(title+' ? 20 s',()=>{
    if(!mpState.connected)return line('Multiplayer xonasiga kiring.')
    match=null;panel(title,'sport-'+kind);campus.send('sport',{kind,cmd:'join'})

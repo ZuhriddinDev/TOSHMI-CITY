@@ -18,10 +18,10 @@ env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(Math.ma
 tone.connect(env).connect(cinema.output(ac));tone.start();tone.stop(now+.18)},4300)}
 // Reusable AAA procedural 1024x512 CanvasTextures for Male & Female faces + tailored TDTU medical coats
 const _aaaFaceTexMap={male:null,female:null};let _aaaCoatTex=null,_aaaHeadGeo=null
-function getAAAFaceTexture(gender='male'){
- const key=gender==='female'?'female':'male'
+function getAAAFaceTexture(gender='male',cfg={}){
+ const fem=gender==='female'
+ const key=[gender,cfg.iris,cfg.brow,cfg.lip,cfg.nose,cfg.beard].join('-')
  if(_aaaFaceTexMap[key])return _aaaFaceTexMap[key]
- const fem=key==='female'
  const c=document.createElement('canvas');c.width=1024;c.height=512
  const g=c.getContext('2d')
  // Smooth luminous skin base (neutral warm-ivory so material color tints naturally!)
@@ -48,7 +48,7 @@ function getAAAFaceTexture(gender='male'){
   g.fillStyle='#fcfdff';g.beginPath();g.ellipse(ex,ey,27,fem?16:14,0,0,Math.PI*2);g.fill()
   // Deep gradient iris
   const ir=g.createRadialGradient(ex,ey-2,2,ex,ey,fem?12.5:11)
-  ir.addColorStop(0,fem?'#638385':'#906040');ir.addColorStop(0.7,'#2c1a10');ir.addColorStop(1,'#140c08')
+  ir.addColorStop(0,['#906040','#60ae7c','#569fee','#1a181b'][cfg.iris]||(fem?'#638385':'#906040'));ir.addColorStop(0.7,'#2c1a10');ir.addColorStop(1,'#140c08')
   g.fillStyle=ir;g.beginPath();g.arc(ex,ey,fem?12.5:11,0,Math.PI*2);g.fill()
   // Pupil + dual catchlights
   g.fillStyle='#0c0908';g.beginPath();g.arc(ex,ey,fem?6.2:5.5,0,Math.PI*2);g.fill()
@@ -61,13 +61,23 @@ function getAAAFaceTexture(gender='male'){
   g.strokeStyle='rgba(120,82,66,0.35)';g.lineWidth=2.2
   g.beginPath();g.moveTo(ex-18,ey+9);g.quadraticCurveTo(ex,ey+14,ex+18,ey+9);g.stroke()
   // Sculpted natural eyebrows
-  g.strokeStyle='#241812';g.lineWidth=fem?6.8:9.5
+  g.strokeStyle='#241812';g.lineWidth=[fem?6.8:9.5,4,13][cfg.brow]||(fem?6.8:9.5)
   g.beginPath();g.moveTo(ex-sx*28,ey-26);g.quadraticCurveTo(ex,ey-(fem?39:35),ex+sx*28,ey-(fem?23:25));g.stroke()
  }
+ g.save();g.translate(512,320);g.scale([1,.76,1.33][cfg.nose]||1,1);g.translate(-512,-320)
  // Sculpted nose bridge highlight & soft tip shadow
  g.fillStyle='rgba(255,255,255,0.26)';g.beginPath();g.ellipse(512,300,5,18,0,0,Math.PI*2);g.fill()
  g.fillStyle='rgba(155,108,86,0.26)';g.beginPath();g.ellipse(512,324,14,7,0,0,Math.PI*2);g.fill()
  g.fillStyle='rgba(122,78,60,0.30)';g.beginPath();g.arc(504,326,3.2,0,Math.PI*2);g.arc(520,326,3.2,0,Math.PI*2);g.fill()
+ g.restore()
+ if(cfg.beard){
+  g.fillStyle=cfg.beard===1?'#27171155':'#281e1ae0'
+  if(cfg.beard!==3){
+   g.beginPath();g.moveTo(374,305);g.quadraticCurveTo(512,483,650,305);g.lineTo(623,477);g.lineTo(402,477);g.fill()
+  }
+  g.beginPath();g.ellipse(512,348,42,8,0,0,Math.PI*2);g.fill()
+ }
+ g.save();g.translate(512,364);g.scale(1,[1,.6,1.36][cfg.lip]||1);g.translate(-512,-364)
  // Natural friendly lips
  g.fillStyle=fem?'#d46672':'#bc7366'
  g.beginPath()
@@ -80,6 +90,8 @@ function getAAAFaceTexture(gender='male'){
  g.beginPath();g.moveTo(478,365);g.quadraticCurveTo(512,373,546,365);g.stroke()
  g.fillStyle='rgba(255,255,255,0.30)';g.beginPath();g.ellipse(512,372,11,3,0,0,Math.PI*2);g.fill()
  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=4
+ g.restore()
+ if(Object.keys(_aaaFaceTexMap).length>=32)delete _aaaFaceTexMap[Object.keys(_aaaFaceTexMap)[0]]
  _aaaFaceTexMap[key]=tx
  return tx
 }

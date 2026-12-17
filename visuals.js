@@ -5,13 +5,13 @@ const visuals=(()=>{
   const uniforms={
    colorTex:{value:target.texture},zTex:{value:target.depthTexture},pixel:{value:new T.Vector2()},
    prev:{value:new T.Matrix4()},inv:{value:new T.Matrix4()},nearFar:{value:new T.Vector2(cam.near,cam.far)},
-   ao:{value:false},bloom:{value:false},dof:{value:false},blur:{value:false},focus:{value:8},grade:{value:false},mist:{value:false},vignette:{value:false},grain:{value:false},time:{value:0}
+   ao:{value:false},bloom:{value:false},dof:{value:false},blur:{value:false},focus:{value:8},grade:{value:false},sunUV:{value:new T.Vector3()},rays:{value:false},wet:{value:false},mist:{value:false},vignette:{value:false},grain:{value:false},time:{value:0}
   }
   const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
    vertexShader:`varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`
     uniform sampler2D colorTex,zTex;
-    uniform bool ao,bloom,dof,blur,grade,mist,vignette,grain;uniform float time;
+    uniform vec3 sunUV;uniform bool wet,rays;uniform bool ao,bloom,dof,blur,grade,mist,vignette,grain;uniform float time;
     uniform mat4 prev,inv;
     uniform float focus;
     uniform vec2 pixel,nearFar;
@@ -48,6 +48,25 @@ const visuals=(()=>{
       float fog=(1.-exp(-.009*z))*exp(-max(0.,p.y)*.09);
       base=mix(base,vec3(.55,.62,.7),fog*.52);
      }
+     if(rays&&sunUV.z>0.){
+      vec2 diff=sunUV.xy-uv0;
+      float beam=0.;
+      for(int i=1;i<=16;i++){
+       vec2 q=uv0+diff*float(i)*.058;
+       beam+=step(.9994,texture2D(zTex,q).x);
+      }
+      base+=vec3(1.,.77,.43)*beam*.016*exp(-4.5*length(diff))*sunUV.z;
+     }
+     if(wet&&z<75.){
+      vec4 wpos=inv*vec4(uv0*2.-1.,d*2.-1.,1.);
+      vec3 ground=wpos.xyz/wpos.w;
+      if(abs(ground.y)<.10){
+       vec2 samplePos=vec2(uv0.x,1.-uv0.y+.003*sin(ground.z*16.+time));
+       vec3 reflection=texture2D(colorTex,samplePos).rgb;
+       float wetMask=.55+.22*sin(ground.x*1.2)+.2*sin(ground.z*.9);
+       base=mix(base*.82,reflection,clamp(wetMask*.24,.01,.24));
+      }
+     }
      if(vignette)base*=1.-.31*smoothstep(.22,.71,length(uv0-.5));
      if(grain)base*=1.+.046*(fract(sin(dot(gl_FragCoord.xy+time,vec2(12.9898,78.233)))*43758.5453)-.5);
      gl_FragColor=vec4(base,1.);
@@ -60,7 +79,7 @@ const visuals=(()=>{
  }
  function render(){
   const o=cityLife.opts
-  if(!(o.ao||o.bloom||o.dof||o.blur||o.grade||o.mist||o.vignette||o.grain)){
+  if(!(o.wet||o.rays||o.ao||o.bloom||o.dof||o.blur||o.grade||o.mist||o.vignette||o.grain)){
    if(pass){pass.target.dispose();pass.world.children[0].material.dispose();pass.world.children[0].geometry.dispose();pass=null}
    r.render(scene,cam);return
   }
@@ -70,6 +89,10 @@ const visuals=(()=>{
   if(w<1||h<1)return
   target.setSize(w,h)
   for(const key of ['ao','bloom','dof','grade','blur','mist','vignette','grain'])u[key].value=!!o[key]
+  u.rays.value=!!o.rays
+  u.wet.value=!!o.wet&&(prefs.weather==='rain'||cityLife.rain)
+  const ndc=u.sunUV.value.copy(sun.position).sub(sun.target.position).normalize().multiplyScalar(100).add(cam.position).project(cam)
+  ndc.set(ndc.x*.5+.5,ndc.y*.5+.5,ndc.z<1&&ndc.z>0&&Math.abs(ndc.x)<1&&Math.abs(ndc.y)<1?Math.min(1,sun.intensity*.55):0)
   u.time.value=performance.now()*.001;u.focus.value=o.focus||8;u.pixel.value.set(1/w,1/h)
   r.setRenderTarget(target)
   try{r.render(scene,cam)}finally{r.setRenderTarget(null)}
