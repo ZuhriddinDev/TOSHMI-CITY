@@ -21,14 +21,14 @@ const account=(()=>{
  async function googleLogin(slot){
   try{
    const {google:id}=await (await fetch('/api/config')).json()
-   if(!id||!slot.isConnected)return
+   if(!id||!slot.isConnected||!dlg.open)return
    if(!gis)gis=new Promise((ok,fail)=>{
     const s=document.createElement('script')
     s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=fail;document.head.append(s)
    })
    await gis
-   if(!slot.isConnected)return
-   google.accounts.id.initialize({client_id:id,callback:r=>{if(slot.isConnected)send('google',{token:r.credential})}})
+   if(!slot.isConnected||!dlg.open)return
+   google.accounts.id.initialize({client_id:id,callback:r=>{if(slot.isConnected&&dlg.open)send('google',{token:r.credential})}})
    google.accounts.id.renderButton(slot,{theme:'filled_blue',size:'large'})
   }catch{gis=null;slot.textContent='Google orqali kirish hozir mavjud emas'}
  }
@@ -156,7 +156,9 @@ const account=(()=>{
    button('Mehmon sifatida o‘ynash',end);return
   }
   line('Akkauntga kiring yoki yangi profil yarating.')
-  const slot=document.createElement('div');slot.className='googleSlot';dlg.append(slot);googleLogin(slot)
+  const slot=document.createElement('div');slot.className='googleSlot';dlg.append(slot)
+  dlg.addEventListener('close',()=>slot.remove(),{once:true})
+  googleLogin(slot)
   const name=input('text','Login · 4–24 belgi'),pwd=input('password','Parol · kamida 10 belgi')
   name.autocomplete='username';pwd.autocomplete='current-password'
   check('Meni eslab qol · 30 kun',false).id='rememberMe'

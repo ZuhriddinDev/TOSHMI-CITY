@@ -19,6 +19,7 @@ const campus=(()=>{
  }
  function end(){
   if(!dlg.open)return
+  dlg.querySelector('.googleSlot')?.remove()
   dlg.close();current='';keys={}
   requestAnimationFrame(()=>{
    if(active&&!anyModalOpen()&&!mobileTouch.shouldEnable())r.domElement.requestPointerLock?.()?.catch(()=>{})
