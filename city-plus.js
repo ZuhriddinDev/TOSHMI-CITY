@@ -100,13 +100,14 @@ const cityPlus=(()=>{
   view.lookAt(-4,4,-22);r.render(title,view)
  }
  function tune(){
-  if(!prefs.sound||!prefs.volume||document.hidden||(active&&(!car.radio||!cityState.vehicle)))return
+  if(!prefs.sound||!prefs.volume||document.hidden||(active&&!cityLife.opts.radio&&(!car.radio||!cityState.vehicle)))return
   if(!music||music.state!=='running'||music.currentTime<nextNote)return
   nextNote=music.currentTime+.39
-  const osc=music.createOscillator(),gain=music.createGain(),t=music.currentTime
+  const ctx=listener?.state==='running'?listener:music
+  const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime
   osc.frequency.value=[220,329.63,440,493.88,392,329.63,293.66,246.94][beat++%8]
   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.035*(prefs.volume||1)/100,t+.05);gain.gain.exponentialRampToValueAtTime(.0001,t+1.5)
-  osc.connect(gain).connect(music.destination);osc.start();osc.stop(t+1.6)
+  osc.connect(gain).connect(ctx===listener?cinema.output(ctx):ctx.destination);osc.start();osc.stop(t+1.6)
  }
  function unlock(){if(window.AudioContext&&prefs.sound){music??=new AudioContext();if(music.state==='suspended')music.resume().catch(()=>{})}}
  document.addEventListener('pointerdown',unlock);document.addEventListener('keydown',unlock)
@@ -156,7 +157,17 @@ const cityPlus=(()=>{
  }
  function animatePerson(g,t){
   const m=g.userData.motion;if(!m)return
-  m.locks.rotation.z=.028*Math.sin(t*2.8)
+  const dt=Math.min(.033,Math.max(0,t-(m.lastTime??t)))
+  m.lastTime=t
+  const speed=g===hero?Math.min(9,moveVel.length()):0
+  const wind=Math.sin(t*2.8+g.id)+.4*Math.sin(t*6)
+  m.flutter??=0;m.velocity??=0
+  m.velocity+=dt*(wind*(2+speed*.45)-90*m.flutter-11*m.velocity)
+  m.flutter+=dt*m.velocity
+  m.locks.rotation.z=m.flutter
+  m.locks.rotation.x=-speed*.011+m.flutter*.4
+  m.torso.rotation.x=T.MathUtils.damp(m.torso.rotation.x,.013*speed,6,dt)
+  m.torso.scale.z=1+Math.abs(m.flutter)*.4
   m.torso.scale.y=1+.003*Math.sin(t*2.6)
   for(const lid of m.lids)lid.scale.y=t%4.35<.13?.014:.0001
  }
@@ -174,9 +185,17 @@ const cityPlus=(()=>{
   const speed=moveVel.length()
   stepPhase+=dt*speed*2
   hero.userData.cell.visible=mobile.open
+  const m=hero.userData.motion
+  m.breath=T.MathUtils.damp(m.breath||0,speed>5?1:0,speed>5?3:.48,dt)
+  m.torso.scale.y+=.012*m.breath*Math.sin(t*7)
+  m.torso.rotation.z=.012*Math.sin(t*3)*Math.min(1,speed/4)
+  if(campus.gesture){const target=mpState.players.get(campus.gesture.who)?.group;if(target)hero.rotation.y=Math.atan2(target.position.x-pos.x,target.position.z-pos.z)}
   hero.userData.motion.limbs.forEach((l,j)=>{
    let a=Math.sin(stepPhase)*(j===0||j===3?1:-1)*Math.min(.83,speed*.131)
    if(seated&&j%2===0)a=-1.33
+   if(prefs.weather==='rain'&&j===1&&!seated)a=-2.62
+   if(campus.gesture?.kind==='shake'&&j===3)a=-1.15+.13*Math.sin(t*12)
+   if(campus.gesture?.kind==='hug'&&j%2)a=-1.55
    if(mobile.open&&j===3)a=-1.96
    l.rotation.x=T.MathUtils.damp(l.rotation.x,a,13,dt)
    if(j%2===0)l.position.y=.77+(stairBase!=null?.15*Math.max(0,-a):0)
@@ -314,7 +333,7 @@ const cityPlus=(()=>{
  }
  function drive(v,dt,gas,turn){
   const s=cityState,w=v.spec.twoWheel,mass=masses[v.glbKey]||1500,max=v.spec.maxSpeed||28
-  const wet=prefs.weather==='rain'||prefs.weather==='snow'||cityState.wetness>.4,grip=wet?.68:1
+  const wet=prefs.weather==='rain'||prefs.weather==='snow'||cityState.wetness>.4,traction=cityLife.road(v,dt,gas),grip=traction.grip
   const vel=s.speed,abs=Math.abs(vel)
   if(!car.manual)car.gear=Math.min(6,1+Math.floor(6*abs/max))
   const cap=car.manual?max*car.gear/6:max
@@ -322,14 +341,14 @@ const cityPlus=(()=>{
   s.steer=T.MathUtils.damp(s.steer,turn,8,dt)
   const stopping=vel*gas<0
   const thrust=w?6:Math.min(13,5.7*(max/28)**2*1580/mass+2.1)
-  if(keys.Space||stopping)s.speed=Math.sign(vel)*Math.max(0,abs-dt*(keys.Space?18:13)*grip)
+  if(keys.Space||stopping)s.speed=Math.sign(vel)*Math.max(0,abs-dt*(keys.Space?18:13*traction.brake)*grip)
   else if(gas&&(car.engine||w)){
    const limit=gas<0?max*.31:cap
-   s.speed+=dt*gas*(abs<limit?thrust*grip*(1-.38*abs/max):-1.8)
+   s.speed+=dt*gas*(abs<limit?thrust*traction.power*grip*(1-.38*abs/max):-1.8)
   }else s.speed=Math.sign(vel)*Math.max(0,abs-dt*(.94+.002*abs*abs))
   const angle=s.steer*Math.min(1,abs/3.4)*Math.sign(vel)*(w?2.15:1.69)/(1+abs*.035)
   v.yaw+=angle*dt*(keys.Space?1.25:grip)
-  car.slide=T.MathUtils.damp(car.slide,angle*abs*(keys.Space?.37:wet?.13:.018),grip*6,dt)
+  car.slide=T.MathUtils.damp(car.slide,angle*abs*(keys.Space?.37:(wet?.13:.018)*(cityLife.opts.esp?.72:1.65)),grip*6,dt)
   const sn=Math.sin(v.yaw),cs=Math.cos(v.yaw)
   const x=v.x+(sn*s.speed-cs*car.slide)*dt,z=v.z+(cs*s.speed+sn*car.slide)*dt
   const len=(GLB_CAR_CATALOG[v.glbKey]?.len||2)*.38
@@ -355,7 +374,7 @@ const cityPlus=(()=>{
   cam.fov=T.MathUtils.damp(cam.fov,target,5,dt);cam.updateProjectionMatrix()
  }
  function dashboard(){
-  return (car.engine?car.rpm+' RPM':'OFF')+' · '+(cityState.speed<0?'R':(car.manual?'M':'D')+car.gear)+' · '+(car.belt?'Kamar ✓':'Kamar –')+(car.beam?' · ☀':'')+(car.radio?' · ♫':'')+([' ‹','',' ›',' ‹ ›'][car.turn+1]||'')
+  return (cityState.vehicle?.roadInfo?cityState.vehicle.roadInfo+' · ':'')+(car.engine?car.rpm+' RPM':'OFF')+' · '+(cityState.speed<0?'R':(car.manual?'M':'D')+car.gear)+' · '+(car.belt?'Kamar ✓':'Kamar –')+(car.beam?' · ☀':'')+(car.radio?' · ♫':'')+([' ‹','',' ›',' ‹ ›'][car.turn+1]||'')
  }
  let lastCar=null,openedAt=0
  function camera(){

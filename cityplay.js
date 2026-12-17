@@ -103,6 +103,7 @@ function setupAAAUI() {
     ['Sichqoncha', 'Atrofga qarash (yoki chap tugmani bosib surish)'],
     ['V', '1-shaxs / 3-shaxs kamerani almashtirish'],
     ['F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
+    ['F6','Campus Live · transport, profil va sozlamalar'],['Alt','Yaqin o‘yinchi bilan muloqot'],['F9 / F10','Kinostudiya / Replay'],
     ['F5', 'Suratga olish (PNG yuklash + Galereyaga saqlash)'],
    ],
   },
@@ -598,7 +599,7 @@ function exitInterior() {
 // ============================================================================
 let cameraWatermark = true;
 function capturePhoto(alsoDownload = false) {
- r.render(scene, cam);
+ visuals.render();
  const src = r.domElement;
  const stamp = getTashkentTime().label;
  const place = document.getElementById('locationName')?.textContent?.replace(/M Xarita.*$/g, '').replace(/TOSHMI CITY/g, '').trim() || 'TDTU Kampusi';
@@ -745,6 +746,7 @@ function renderPhoneApp(app) {
  if (!root) return;
  const safe = typeof esc === 'function' ? esc : (s => String(s ?? ''));
 
+ if(app==='campus'){mobile.close();cityLife.home();return}
  if (app === 'home') {
   galleryPreviewIdx = -1;
   const achDone = Object.keys(achState?.unlocked || {}).length;
@@ -753,7 +755,7 @@ function renderPhoneApp(app) {
    ? `<span class="ph-pill live">🟢 ${safe(mpState.room)} · ${mpState.count} talaba</span>`
    : `<span class="ph-pill">TDTU · Talaba telefoni</span>`;
   root.innerHTML = `
-   <div class="ph-hero">
+   <button class="campusLaunch" data-app="campus">Campus Live · TOSHMI OS　↗</button><div class="ph-hero">
     <div class="ph-hero-top">${mpTag}<span class="muted">${tInfo.label}</span></div>
     <strong>${phoneData.balance.toLocaleString('uz-UZ')} so‘m</strong>
     <span class="muted">Toshkent davlat tibbiyot universiteti</span>
@@ -1038,7 +1040,7 @@ function initCityAudio() {
  function band(freq, q) {
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = buf; src.loop = true; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-  src.connect(f).connect(g).connect(ac.destination); src.start();
+  src.connect(f).connect(g).connect(cinema.output(ac)); src.start();
   return g.gain;
  }
  trafficGain = band(180, 1.2);
@@ -1051,7 +1053,7 @@ function playClickSound(freq = 440, dur = .12) {
  osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, now);
  const v = .08 * ((prefs.volume ?? 80) / 100);
  g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(.0001, now + dur);
- osc.connect(g).connect(ac.destination); osc.start(); osc.stop(now + dur);
+ osc.connect(g).connect(cinema.output(ac)); osc.start(); osc.stop(now + dur);
 }
 
 // ============================================================================
@@ -1086,6 +1088,7 @@ function cityPlayInteract(transportOnly=false) {
   if (pos.z > 2.2 && Math.abs(pos.x - 1600) < 2.2) { exitInterior(); return true; }
   if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) {
    const s = cityState.interior;
+   if(['market','dorixona','kafe'].includes(s.id)){cityLife.shop(s.id==='dorixona'?'pharmacy':s.id==='kafe'?'food':'market');return true}
    if (s.price > 0) {
     if (phoneData.balance < s.price) { showToast('Mablag‘ yetarli emas!'); return true; }
     addBankTx(s.name + ' · ' + s.item, -s.price);
@@ -1101,7 +1104,7 @@ function cityPlayInteract(transportOnly=false) {
  // 2. Exit current vehicle or bus
  if (cityState.busRide) {
   const b = cityState.busRide;
-  cityState.busRide = null;
+  cityState.busRide = null;cityLife.unseat();
   const a=b.mesh.rotation.y
   pos.set(b.mesh.position.x-3.5*Math.cos(a),1.72,b.mesh.position.z+3.5*Math.sin(a))
   showToast('Avtobusdan tushdingiz');
@@ -1130,7 +1133,7 @@ function cityPlayInteract(transportOnly=false) {
  if (!level) {
   const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
   if (bus&&!(transportOnly&&parked())) {
-   cityState.busRide = bus;
+   cityState.busRide = bus;cityLife.board();
    seated = false;
    showToast(bus.label + ' ga chiqdingiz (tushish: F yoki E)');
    return true;
@@ -1382,12 +1385,12 @@ function updateCityPlay(t, dt, light) {
    Math.max(1.8, h),
    b.mesh.position.z - Math.cos(orbitYaw) * dist * Math.cos(cityState.carCamPitch * .5)
   );
-  cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);
+  cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);cityLife.seatCamera(b,dt);
   if (vHud) {
    vHud.hidden = false;
-   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">24<small>km/h</small></div><div class="vhint">Sichqoncha: atrofga qarash · E · Tushish</div>`;
+   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">${Math.round(b.speed*3.6)}<small>km/h</small></div><div class="vhint">Sichqoncha: atrofga qarash · E · Tushish</div>`;
   }
- } else if (active && !large && !mobile.open && cityState.vehicle) {
+ } else if (active && !large && !mobile.open && !campus.dlg.open && cityState.vehicle) {
   const v = cityState.vehicle;
   const isDriver = cityState.seatIndex <= 0;
   if (isDriver) {

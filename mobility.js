@@ -135,7 +135,7 @@ const transit=(()=>{
   })
  }
  function update(b,dt){
-  if(!b.path)return
+  if(!b.path||cityLife.syncBus(b))return
   const m=b.mesh,now=performance.now(),gap=(stops[b.next].s-b.s+b.length)%b.length
   const p=b.path.getPointAt(b.s/b.length),v=b.path.getTangentAt(b.s/b.length)
   function ahead(x,z){
@@ -143,11 +143,14 @@ const transit=(()=>{
    return d>0&&d<8.5+b.speed*b.speed/7&&Math.abs(dx*v.z-dz*v.x)<1.89
   }
   const obstacle=(!level&&!cityState.busRide&&ahead(pos.x,pos.z))||cityVehicles.some(c=>ahead(c.x,c.z))||trafficCars.some(c=>ahead(c.mesh.position.x,c.mesh.position.z))
-  const goal=obstacle||now<b.until?0:Math.min(10,Math.sqrt(5*gap))
+  const limit=cityLife.driver?(keys.KeyS||keys.Space?0:keys.KeyW?12:Math.max(0,b.speed-dt)):10
+  const goal=obstacle||now<b.until?0:Math.min(limit,Math.sqrt(5*gap))
   b.speed+=T.MathUtils.clamp(goal-b.speed,-dt*4,dt*1.9)
   const step=Math.min(gap,b.speed*dt)
   b.s=(b.s+step)%b.length
-  if(step>=gap){b.speed=0;b.until=now+7000;b.next=(b.next+1)%stops.length}
+  if(step>=gap){b.speed=0;b.until=now+7000;b.next=(b.next+1)%stops.length
+   if(cityLife.driver){addBankTx('116 · Qatnov',2500);showToast('Bekat · +2 500 so‘m')}
+  }
   m.position.copy(b.path.getPointAt(b.s/b.length));m.rotation.y=Math.atan2(v.x,v.z)
   if(b.lamp)b.lamp.visible=goal<b.speed||now<b.until
   for(const w of b.wheels)w.spinGrp.rotation.x+=step/w.radius

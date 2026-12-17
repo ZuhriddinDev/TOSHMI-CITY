@@ -1,0 +1,91 @@
+const assert=require('node:assert/strict'),WebSocket=require('ws'),fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'toshmi-'))
+const s=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,TOSHMI_DATA:dir,PORT:'38765'}})
+s.stderr.pipe(process.stderr)
+const clients=[]
+async function join(name){
+ const ws=new WebSocket('ws://localhost:38765/ws'),queue=[]
+ clients.push(ws)
+ ws.on('message',raw=>queue.push(JSON.parse(raw)))
+ const send=(op,data={})=>ws.send(JSON.stringify({type:'campus',op,...data}))
+ const wait=async match=>{
+  for(let n=0;n<150;n++){
+   const i=queue.findIndex(m=>typeof match==='function'?match(m):m.op===match)
+   if(i!==-1)return queue.splice(i,1)[0]
+   await new Promise(r=>setTimeout(r,20))
+  }
+  throw Error('timeout '+String(match))
+ }
+ await new Promise((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)})
+ send('',{type:'join',name,room:'TEST',x:1,z:35})
+ const {id}=await wait(m=>m.type==='welcome')
+ await wait('init')
+ return {send,wait,id}
+}
+;(async()=>{
+ await new Promise(resolve=>s.stdout.once('data',resolve))
+ const a=await join('Ali'),b=await join('Lola')
+ for(const action of ['friend','gift','party','call']){
+  a.send('request',{to:b.id,action,item:'Kitob'})
+  const q=await b.wait('request')
+  b.send('answer',{key:q.key,accept:true})
+  const msg=await a.wait('accepted')
+  assert.equal(msg.action,action)
+  if(action==='gift')assert.deepEqual(msg.items,['Daftar','Gul'])
+ }
+ a.send('dm',{text:'salom',to:b.id});assert.equal((await b.wait('dm')).text,'salom')
+ a.send('group',{text:'sayr'});assert.equal((await b.wait('group')).text,'sayr')
+ a.send('seat',{seat:4});await b.wait(m=>m.seats?.[4]===a.id)
+ b.send('seat',{seat:4});assert.equal((await b.wait('error')).text,'Joy band')
+ b.send('end');await a.wait('end')
+ a.send('post',{text:'TDTU'});const post=(await b.wait('post')).post
+ b.send('like',{key:post.key});await a.wait(m=>m.post?.likes?.includes(b.id))
+ console.log('Social, gift, groups, seats, feed OK')
+ for(const kind of ['chess','draughts']){
+  const game=(c,cmd,data={})=>c.send('table',{kind,cmd,...data})
+  await new Promise(r=>setTimeout(r,1100))
+  game(a,'sit');await a.wait(m=>m.op==='table'&&m.kind===kind)
+  game(b,'sit')
+  const start=await a.wait(m=>m.op==='table'&&m.players.length===2)
+  const [from,to]=start.moves[0]
+  game(a,'move',{from,to})
+  const next=await a.wait(m=>m.op==='table'&&m.kind===kind&&m.turn===1)
+  assert.ok(next.board[to]&&!next.board[from])
+  console.log(kind,'turn sync OK')
+ }
+ const angle=.8731084729970024
+ a.send('',{type:'ball_goal',team:'A'})
+ a.send('',{type:'ball_kick',vx:0,vy:1.6,vz:10})
+ const state={type:'state',x:-130.5*Math.cos(angle)-120*Math.sin(angle),z:-120*Math.cos(angle)+130.5*Math.sin(angle),level:0}
+ a.send('',state)
+ a.send('',{type:'ball_kick',vx:0,vy:1.6,vz:-18})
+ const kick=await b.wait(m=>m.type==='ball_state')
+ assert.equal(kick.football.scoreA,0);assert.equal(kick.football.vz,-18)
+ await b.wait(m=>m.type==='ball_state'&&m.football.z<0)
+ console.log('Server football and invalid goal rejection OK')
+ for(const kind of ['cycle','basket','bowling','anatomy','tennis','run']){
+  a.send('sport',{kind,cmd:'join'})
+  await a.wait(m=>m.op==='sport'&&m.kind===kind)
+  b.send('sport',{kind,cmd:'join'})
+  await b.wait(m=>m.op==='sport'&&m.kind===kind&&m.players.length===2)
+ }
+ await new Promise(r=>setTimeout(r,7100))
+ a.send('sport',{kind:'run',key:0})
+ await b.wait(m=>m.op==='sport'&&m.kind==='run'&&m.players[0].score===1)
+ console.log('6 stadium lobbies and live sprint OK')
+ const credentials={type:'account',user:'demo01',password:require('node:crypto').randomUUID()}
+ a.send('create',credentials)
+ const created=await a.wait(m=>m.type==='account');assert.equal(created.user,'demo01')
+ await new Promise(r=>setTimeout(r,2600))
+ a.send('save',{type:'account',profile:{xp:75}});await a.wait(m=>m.saved)
+ a.send('logout',{type:'account'});await a.wait(m=>m.logout)
+ b.send('login',credentials)
+ const login=await b.wait(m=>m.type==='account')
+ assert.equal(login.id,created.id);assert.equal(login.profile.xp,75)
+ console.log('Registration, save, logout, login and ID OK')
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
+ for(const ws of clients)ws.close()
+ s.kill()
+ for(const f of ['demo01.json','demo01.json.bak','demo01.json.tmp'])fs.rmSync(path.join(dir,f),{force:true})
+ fs.rmdirSync(dir)
+})

@@ -128,7 +128,7 @@ function playFootstep(surface) {
   osc.frequency.exponentialRampToValueAtTime(140, now + .045);
   g.gain.setValueAtTime(.055 * v, now);
   g.gain.exponentialRampToValueAtTime(.0001, now + .055);
-  osc.connect(g).connect(ac.destination); osc.start(now); osc.stop(now + .06);
+  osc.connect(g).connect(cinema.output(ac)); osc.start(now); osc.stop(now + .06);
  } else if (surface === 'asphalt') {
   const osc = ac.createOscillator(), g = ac.createGain();
   osc.type = 'sine';
@@ -136,7 +136,7 @@ function playFootstep(surface) {
   osc.frequency.exponentialRampToValueAtTime(52, now + .06);
   g.gain.setValueAtTime(.075 * v, now);
   g.gain.exponentialRampToValueAtTime(.0001, now + .07);
-  osc.connect(g).connect(ac.destination); osc.start(now); osc.stop(now + .075);
+  osc.connect(g).connect(cinema.output(ac)); osc.start(now); osc.stop(now + .075);
  } else {
   // Soft grass swish
   const len = Math.floor(ac.sampleRate * .07);
@@ -145,7 +145,7 @@ function playFootstep(surface) {
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1600; f.Q.value = .9;
   g.gain.setValueAtTime(.055 * v, now); g.gain.exponentialRampToValueAtTime(.0001, now + .07);
-  src.connect(f).connect(g).connect(ac.destination); src.start(now);
+  src.connect(f).connect(g).connect(cinema.output(ac)); src.start(now);
  }
 }
 
@@ -158,7 +158,7 @@ function playLiftDing() {
   osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now + delay);
   g.gain.setValueAtTime(.07 * v, now + delay);
   g.gain.exponentialRampToValueAtTime(.0001, now + delay + .55);
-  osc.connect(g).connect(ac.destination);
+  osc.connect(g).connect(cinema.output(ac));
   osc.start(now + delay); osc.stop(now + delay + .6);
  }
 }
@@ -172,7 +172,7 @@ function playSchoolBell() {
   const osc = ac.createOscillator(), g = ac.createGain();
   osc.type = 'triangle'; osc.frequency.setValueAtTime(i % 2 ? 1174 : 880, t0);
   g.gain.setValueAtTime(.045 * v, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + .15);
-  osc.connect(g).connect(ac.destination); osc.start(t0); osc.stop(t0 + .16);
+  osc.connect(g).connect(cinema.output(ac)); osc.start(t0); osc.stop(t0 + .16);
  }
 }
 
@@ -185,7 +185,7 @@ function playCarLockSound(locked) {
   const osc = ac.createOscillator(), g = ac.createGain();
   osc.type = 'square'; osc.frequency.setValueAtTime(locked ? 1950 : 1480, now + d);
   g.gain.setValueAtTime(.045 * v, now + d); g.gain.exponentialRampToValueAtTime(.0001, now + d + .08);
-  osc.connect(g).connect(ac.destination); osc.start(now + d); osc.stop(now + d + .09);
+  osc.connect(g).connect(cinema.output(ac)); osc.start(now + d); osc.stop(now + d + .09);
  }
 }
 
@@ -198,7 +198,7 @@ function updateEngineAudio(car, speed, handbrake) {
   engFilter = ac.createBiquadFilter(); engGain = ac.createGain();
   engOsc1.type = 'sawtooth'; engOsc2.type = 'triangle';
   engFilter.type = 'lowpass'; engFilter.frequency.value = 260; engGain.gain.value = 0;
-  engOsc1.connect(engFilter); engOsc2.connect(engFilter); engFilter.connect(engGain).connect(ac.destination);
+  engOsc1.connect(engFilter); engOsc2.connect(engFilter); engFilter.connect(engGain).connect(cinema.output(ac));
   engOsc1.start(); engOsc2.start();
  }
  if (!car || car.spec?.twoWheel || !v) {
@@ -304,6 +304,7 @@ function applyRemoteBall(fb) {
 
 function applyRemoteGoal(msg) {
  if (msg.football) applyRemoteBall(msg.football);
+ if(msg.football?.kicker===mpState.id)unlockAch('goal')
  redrawScoreboard();
  showToast(`${tStr('goalMsg')} ${msg.scorer || 'Talaba'} (${msg.team === 'A' ? 'Ko‘k' : 'Qizil'} jamoa) · ${football.scoreA}:${football.scoreB}`);
 }
@@ -311,6 +312,8 @@ function applyRemoteGoal(msg) {
 function updateFootball(dt) {
  if (!football.mesh) return;
  football.kickCooldown = Math.max(0, football.kickCooldown - dt);
+ const online=typeof mpState!=='undefined'&&mpState.connected
+ if(!online){
  football.vy -= 18 * dt;
  football.lx += football.vx * dt;
  football.y += football.vy * dt;
@@ -326,9 +329,7 @@ function updateFootball(dt) {
  if (Math.abs(football.lz) > 52) {
   if (Math.abs(football.lx) < 3.9 && football.y < 2.5) {
    const team = football.lz < 0 ? 'A' : 'B';
-   if (typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
-    mpState.ws.send(JSON.stringify({ type: 'ball_goal', team }));
-   } else {
+   {
     if (team === 'A') football.scoreA++; else football.scoreB++;
     redrawScoreboard();
     showToast(`${tStr('goalMsg')} ${football.scoreA} : ${football.scoreB}`);
@@ -340,6 +341,7 @@ function updateFootball(dt) {
   }
  }
 
+ }
  const [wx, wz] = pitchToWorld(football.lx, football.lz);
  football.mesh.position.set(wx, football.y, wz);
  football.mesh.rotation.x += football.vz * dt * 2.8;
@@ -350,7 +352,7 @@ function updateFootball(dt) {
  if (active && !level && !cityState.vehicle && !cityState.drone && football.kickCooldown <= 0) {
   const [px, pz] = worldToPitch(pos.x, pos.z);
   const dx = football.lx - px, dz = football.lz - pz, d = Math.hypot(dx, dz);
-  if (d < 1.35) {
+  if (d < 1.35 && football.y<2.2) {
    const strong = !!(keys.Space || keys.KeyF);
    const pwr = strong ? 18 : (keys.ShiftLeft || keys.ShiftRight ? 11.5 : 7.5);
    const nx = d > .05 ? dx / d : Math.sin(yaw - D.angle);

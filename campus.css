@@ -1,0 +1,47 @@
+#campusPanel{width:min(460px,94vw);max-height:89dvh;box-sizing:border-box;background:linear-gradient(145deg,#12314a,#081a2a 65%);border:1px solid #ffffff30;color:#eaf7fa;padding:24px;border-radius:24px;box-shadow:0 20px 70px #0008;overflow:auto;font:15px/1.5 Arial}
+#campusPanel::backdrop{background:#05122188;backdrop-filter:blur(5px)}
+#campusPanel header{position:static;display:flex;align-items:center;justify-content:space-between;margin:0;width:auto}
+#campusPanel small,#campusPanel .accent{color:#caff42;font-weight:800;letter-spacing:.09em}
+#campusPanel h2{font:900 28px Arial;margin:8px 0 18px}
+#campusPanel p{overflow-wrap:anywhere;color:#c2d6e8}
+#campusPanel button,#campusPanel input{background:#ffffff0c;color:#eff9ff;font:700 14px Arial;border:1px solid #ffffff23;border-radius:13px;padding:13px;cursor:pointer;min-width:0;box-sizing:border-box}
+#campusPanel>button,#campusPanel>input{width:100%;margin:4px 0}
+#campusPanel button:hover,#campusPanel button:focus-visible{background:#caff42;color:#0b2136}
+#campusPanel button:disabled{opacity:.4}
+#campusPanel header button{padding:6px 13px;font-size:20px}
+#campusPanel label{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff20}
+#campusPanel input{accent-color:#caff42}
+#campusPanel input[type=checkbox]{width:20px;height:20px}
+#campusPanel canvas,#campusPanel img{display:block;width:100%;border-radius:15px}
+.campusRow{display:flex;gap:7px;margin:10px 0}
+.campusRow>*{flex:1}
+.campusRow.tiles,.campusRow.seats{display:grid;grid-template-columns:repeat(2,1fr)}
+.campusRow.seats{grid-template-columns:repeat(6,1fr)}
+#campusPanel .board{width:min(100%,48vh);margin:auto;display:grid;grid-template-columns:repeat(8,1fr);gap:0}
+#campusPanel .board button{padding:0;border:0;margin:0;border-radius:0;aspect-ratio:1;display:grid;place-items:center;font:clamp(17px,4.4vmin,34px)/1 "Segoe UI Symbol",serif;color:#071727;background:#dce7df}
+#campusPanel .board .dark{background:#7093a1}
+#campusPanel .board .chosen{background:#f7b666}
+#campusPanel .board .possible{background:#caff42}
+#campusPanel .tiles button{min-height:58px;background:linear-gradient(100deg,#164367,#1a3348);text-align:left}
+#campusPanel .tiles button:hover{color:#caff42;border-color:#caff42}
+#campusPanel.socialWheel{width:min(630px,97vw);text-align:center;background:radial-gradient(#0d2438e6,#041328b8);padding:10px}
+#campusPanel .wheel{position:relative;height:min(66vh,90vw,490px);margin:0}
+#campusPanel .wheel button{position:absolute;top:calc(50% + var(--y)*40%);left:calc(50% + var(--x)*39%);transform:translate(-50%,-50%);white-space:pre-line;font-size:clamp(10px,1.6vmin,14px);width:21%;padding:8px 2px;line-height:1.55}
+.studentID{white-space:pre-line;line-height:1.85;border-radius:18px;background:linear-gradient(115deg,var(--color),#0614209c),url(banner.jpg) center/cover;padding:24px;font-weight:bold}
+#campusAlerts,#cityStats{position:fixed;top:13%;right:4%;z-index:12;color:#caff42;background:#061627de;border-radius:14px;font:bold 14px Arial;pointer-events:none}
+#cityStats{top:auto;bottom:12%;right:3%}
+#campusAlerts:not(:empty),#cityStats:not(:empty){padding:9px 16px}
+.cleanFilm #campusAlerts,.cleanFilm #cityStats{display:none}
+.bigCampus #campusPanel,.bigCampus #campusPanel button{font-size:18px}
+.strongCampus #campusPanel button{border-color:white}
+#campusPanel h2:before{display:none}
+#campusPanel header{inset:auto;transform:none;height:auto;flex-flow:row nowrap}
+#campusPanel header button{width:36px;color:#d6ff72}
+#campusPanel .tiles button{min-height:46px;padding:10px 13px}
+@media(max-height:780px){
+ #campusPanel{padding:16px 20px}
+ #campusPanel h2{margin:2px 0 6px;font-size:25px}
+ #campusPanel p{margin:6px 0}
+ #campusPanel .tiles button{min-height:38px}
+}
+#mobile .campusLaunch{display:flex;width:100%;background:#caff42;color:#112834;margin:12px 0;justify-content:center;font-weight:900}

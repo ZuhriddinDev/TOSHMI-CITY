@@ -181,8 +181,8 @@ cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){pauseGame()}
 play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.()?.catch?.(()=>{})
-const anyModalOpen=()=>large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
+const anyModalOpen=()=>campus.dlg.open||large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
+document.onpointerlockchange=()=>{if(document.pointerLockElement&&anyModalOpen()){document.exitPointerLock();return}if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onblur=()=>{if(active&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onkeydown=e=>{if(pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
 if(typeof quizModal!=='undefined'&&quizModal.open){if(e.code==='Escape'){e.preventDefault();zakovat.close()}return}
@@ -363,7 +363,7 @@ else walkBob=0
 const targetFov=prefs.fov+(sprinting?5:0)
 if(Math.abs(cam.fov-targetFov)>.05){cam.fov=T.MathUtils.damp(cam.fov,targetFov,7,dt);cam.updateProjectionMatrix()}
 cam.position.copy(pos)
-if(!third&&!ride&&!seated&&spd>.4&&!jump)cam.position.y+=Math.sin(walkBob)*.042
+if(cityLife.opts.motion&&!third&&!ride&&!seated&&spd>.4&&!jump)cam.position.y+=Math.sin(walkBob)*.042
 cam.rotation.set(pitch,yaw,0,'YXZ')
 if(third&&!ride){for(let i=.1;i<=3.5;i+=.1){
 let x=pos.x+Math.sin(yaw)*i,z=pos.z+Math.cos(yaw)*i
@@ -391,7 +391,7 @@ for(let i=0;i<400;i++){
 let a=i%16*Math.PI/8,f=(Math.floor(i/16)/25+t*.72)%1
 dummy.position.set(fx+Math.sin(a)*f*3,1.01+3.9*f-4.21*f*f,fz+Math.cos(a)*f*3);dummy.scale.setScalar(.025+.019*f);dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix)}
 water.material.uniforms.time.value=t
-drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();r.render(scene,cam);captureFrame()}else cityPlus.menu(t);requestAnimationFrame(frame)}
+drops.instanceMatrix.needsUpdate=true;cityPlus.tune();if(active){cityPlus.camera();cinema.camera(dt);cityLife.tick(t,dt);visuals.effects(t);visuals.render();captureFrame();cinema.sample()}else cityPlus.menu(t);requestAnimationFrame(frame)}
 // Existing gameplay primitives provide a playable campus without any model request.
 function localCampus(){
  const root=new T.Group()

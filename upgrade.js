@@ -13,24 +13,27 @@ resumeBtn.onclick=()=>{pausePanel.close();active=true;clock.getDelta();r.domElem
 prefsBtn.onclick=()=>settings.click()
 helpBtn.onclick=()=>guideBtn.click()
 exitBtn.onclick=()=>{
- finishFilm();pausePanel.close();if(mpState.connected)mpDisconnect(true)
+ finishFilm();cinema.reset();pausePanel.close();if(mpState.connected)mpDisconnect(true)
  cityState.drone=false;liftMenu=false;large=false;menu.hidden=false;hud.hidden=true
  label.textContent='Boshlash';cam.fov=60;cam.updateProjectionMatrix()
 }
-filmPanel.innerHTML='<small>TOSHMI CITY　 /　 STUDIO</small><h2>Video yozish</h2><button class="primary">PC　 1920 × 1080</button><button>Telefon　 1080 × 1920</button><label><input type="checkbox" checked> HUD ni yashirish</label><button>Yopish</button>'
+filmPanel.innerHTML='<small>TOSHMI CITY　 /　 STUDIO</small><h2>Video yozish</h2><button class="primary">PC　 1920 × 1080</button><button>Telefon　 1080 × 1920</button><button>1:1　1080 × 1080</button><button>21:9　2520 × 1080</button><label><input type="checkbox" checked> HUD ni yashirish</label><label><input id="filmSound" type="checkbox" checked> O‘yin ovozi</label><label><input id="filmLogo" type="checkbox"> TOSHMI CITY logotipi</label><button>Yopish</button>'
 recStatus.id='recStatus';document.body.append(recStatus)
 let film
 function closeFilm(){filmPanel.close();if(active)r.domElement.requestPointerLock()?.catch(()=>{})}
 function finishFilm(){if(film?.rec.state==='recording')film.rec.stop()}
-function beginFilm(vertical){
+function beginFilm(format){
+ const vertical=format===1
  closeFilm()
  const canvas=document.createElement('canvas')
- canvas.width=vertical?1080:1920;canvas.height=vertical?1920:1080
+ canvas.width=[1920,1080,1080,2520][format];canvas.height=vertical?1920:1080
  let stream
  try{
- const mimeType=['video/mp4;codecs=avc1.42002a','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
- if(!mimeType)throw Error()
  stream=canvas.captureStream(60)
+ if(filmSound.checked)cinema.audio(stream)
+ const formats=stream.getAudioTracks().length?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/mp4;codecs=avc1.42002a,mp4a.40.2']:['video/mp4;codecs=avc1.42002a','video/webm;codecs=vp9','video/webm']
+ const mimeType=formats.find(t=>MediaRecorder.isTypeSupported(t))
+ if(!mimeType)throw Error()
  const rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:11000000}),chunks=[]
  const start=Date.now()
  const clean=filmPanel.querySelector('input').checked
@@ -42,7 +45,7 @@ function beginFilm(vertical){
   stream.getTracks().forEach(t=>t.stop());film=null;recStatus.textContent='';document.body.classList.remove('cleanFilm')
   if(!chunks.length)return showToast('Video saqlanmadi')
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:mimeType}))
-  a.download='toshmi-city-'+(vertical?'mobile':'pc')+'-'+start+(mimeType.startsWith('video/mp4')?'.mp4':'.webm')
+  a.download='toshmi-city-'+(['pc','mobile','square','wide'][format])+'-'+start+(mimeType.startsWith('video/mp4')?'.mp4':'.webm')
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  }
  rec.start(1000)
@@ -53,6 +56,7 @@ function captureFrame(){
  const {canvas,ctx,start,clean}=film,src=r.domElement,w=canvas.width,h=canvas.height
  const scale=Math.max(w/src.width,h/src.height),sw=w/scale,sh=h/scale
  ctx.drawImage(src,(src.width-sw)/2,(src.height-sh)/2,sw,sh,0,0,w,h)
+ if(filmLogo.checked){ctx.fillStyle='#ceff41';ctx.font='italic 900 36px Arial';ctx.fillText('TOSHMI CITY',w-300,h-48)}
  if(!clean){
   if(!map.hidden)ctx.drawImage(map,38,h-264,220,220)
   ctx.font='bold 28px Arial';ctx.fillStyle='white';ctx.fillText(cityState.vehicle?Math.round(Math.abs(cityState.speed)*3.6)+' km/h':hint.textContent,40,58,w-80)
@@ -60,7 +64,7 @@ function captureFrame(){
  const n=Math.floor((Date.now()-start)/1000)
  recStatus.textContent='● REC '+String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+'　 F8 — To‘xtatish'
 }
-filmPanel.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>i===2?closeFilm():beginFilm(!!i))
+filmPanel.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>i===4?closeFilm():beginFilm(i))
 addEventListener('keydown',e=>{
  if(e.code!=='F8'||e.repeat)return
  e.preventDefault()
@@ -95,7 +99,7 @@ const radioPTT=(()=>{
   return v
  }
  async function signal(msg){
-  if(!mpState.players.has(msg.from))return
+  if(!mpState.players.has(msg.from)||!Number.isFinite(campus.distance(msg.from,0)))return
   const v=pair(msg.from),pc=v.pc
   try{
    if(msg.candidate){if(pc.remoteDescription)await pc.addIceCandidate(msg.candidate);else v.pending.push(msg.candidate);return}
@@ -111,7 +115,7 @@ const radioPTT=(()=>{
  function update(){
   if(!mpState.connected)return
   for(const [id,e] of mpState.players){
-   const d=Math.hypot(e.state.x-pos.x,e.state.z-pos.z,(e.state.level-level)*3.3)
+   const d=campus.distance(id,Math.hypot(e.state.x-pos.x,e.state.z-pos.z,(e.state.level-level)*3.3))
    if(!(d<18)){drop(id);continue}
    if(!peers.has(id)&&String(mpState.id)<String(id)&&window.RTCPeerConnection){
     const v=pair(id)
@@ -121,7 +125,7 @@ const radioPTT=(()=>{
     v.pc.createOffer().then(o=>v.pc.setLocalDescription(o)).then(()=>send('rtc_offer',id,{sdp:v.pc.localDescription})).catch(()=>drop(id))
    }
    const v=peers.get(id)
-   if(v?.gain)v.gain.gain.setTargetAtTime(Math.max(0,Math.min(1,(18-d)/10)),v.gain.context.currentTime,.035)
+   if(v?.gain)v.gain.gain.setTargetAtTime(campus.silent(id)||!prefs.sound?0:Math.max(0,Math.min(1,(18-d)/10))*(prefs.volume??80)/100,v.gain.context.currentTime,.035)
   }
  }
  function replace(track){for(const v of peers.values())v.tx?.sender.replaceTrack(track).catch(()=>{})}

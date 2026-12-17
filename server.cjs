@@ -1,3 +1,4 @@
+const community=require('./community.cjs'),accounts=require('./accounts.cjs')
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -35,6 +36,32 @@ const ALLOWED_EMOTES = new Set(['👋', '👏', '👍', '📚', '☕', '📸']);
 
 // roomId -> { passSalt, passHash, players: Map<id,{ws,state}>, notices: [], blackboard: {} }
 const rooms = new Map();
+setInterval(()=>{
+ for(const [id,{football:f}] of rooms){
+  if(!f.kicked)continue
+  for(let i=0;i<3;i++){
+   f.vy-=.3;f.x+=f.vx/60;f.z+=f.vz/60;f.y+=f.vy/60
+   if(f.y<=.26){
+    f.y=.26;f.vy=f.vy< -1.2?-f.vy*.48:0
+    f.vx*=1-1.85/60;f.vz*=1-1.85/60
+   }
+   if(Math.abs(f.x)>34){f.x=Math.sign(f.x)*34;f.vx*=-.7}
+   if(Math.abs(f.z)>52){
+    if(Math.abs(f.x)<3.9&&f.y<2.5){
+     const team=f.z<0?'A':'B'
+     f['score'+team]++
+     Object.assign(f,{x:0,y:.26,z:0,vx:0,vy:0,vz:0,kicked:0})
+     broadcast(id,{type:'ball_goal',football:f,team,scorer:f.scorer})
+     break
+    }
+    f.z=Math.sign(f.z)*52;f.vz*=-.7
+   }
+  }
+  if(!f.kicked)continue
+  if(f.y===.26&&Math.hypot(f.vx,f.vz,f.vy)<.04)Object.assign(f,{vx:0,vz:0,kicked:0})
+  if(!f.kicked||Date.now()-(f.sent||0)>=95){f.sent=Date.now();broadcast(id,{type:'ball_state',football:f})}
+ }
+},50).unref()
 const ipCounts = new Map();
 let nextId = 1;
 
@@ -150,7 +177,17 @@ function updateRoomQuizBoard(roomId, room, subtitle) {
   broadcast(roomId, { type: 'blackboard', blackboard: room.blackboard });
 }
 
-function startRoomQuiz(roomId, starterName) {
+function standings(quiz){
+ const rows=new Map()
+ for(const [pid,score] of quiz.scores){
+  const team=quiz.teams.get(pid)
+  if(!team)continue
+  const row=rows.get(team)||{team,points:0,ids:[]}
+  row.points+=score.score;row.ids.push(pid);rows.set(team,row)
+ }
+ return [...rows.values()].sort((a,b)=>b.points-a.points)
+}
+function startRoomQuiz(roomId, starterName,mode) {
   const room = rooms.get(roomId);
   if (!room) return;
   if (room.quiz && room.quiz.active) return;
@@ -159,7 +196,17 @@ function startRoomQuiz(roomId, starterName) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
+  const teams=new Map(),spectators=[]
+  for(const [id,c] of room.players){
+    if(c.quizRole==='watch'){spectators.push(id);continue}
+    if(mode==='faculty')teams.set(id,c.state.faculty)
+    if(mode==='team'&&c.quizRole)teams.set(id,c.quizRole)
+  }
+  if(mode==='team'){
+    for(const [id,team] of teams)if([...teams.values()].filter(v=>v===team).length<2)teams.delete(id)
+  }
   room.quiz = {
+    teams,spectators,
     active: true,
     deck: deck.slice(0, 10),
     idx: -1,
@@ -183,7 +230,7 @@ function nextRoomQuizQuestion(roomId) {
     const board = quizLeaderboard(quiz);
     const winner = board[0] ? `${board[0].name} (${board[0].score} ball)` : 'Yakunlandi';
     updateRoomQuizBoard(roomId, room, `G‘olib: ${winner}`);
-    broadcast(roomId, { type: 'quiz_end', leaderboard: board });
+    broadcast(roomId, { type: 'quiz_end', leaderboard: board,teams:standings(quiz) });
     return;
   }
   quiz.answered.clear();
@@ -193,6 +240,7 @@ function nextRoomQuizQuestion(roomId) {
   updateRoomQuizBoard(roomId, room, `Savol ${quiz.idx + 1}/10 · ${item.q.slice(0, 44)}`);
   broadcast(roomId, {
     type: 'quiz_question',
+    host:quiz.starter,spectators:quiz.spectators,teams:standings(quiz),
     index: quiz.idx,
     total: quiz.deck.length,
     q: item.q,
@@ -292,6 +340,10 @@ const server = http.createServer((req, res) => {
   setSecurityHeaders(res);
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
 
+  if(urlPath==='/api/config'){
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+    return res.end(JSON.stringify({google:process.env.GOOGLE_CLIENT_ID||'',build:process.env.RENDER_GIT_COMMIT||'local'}))
+  }
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('{"ok":true}');
@@ -325,7 +377,7 @@ const server = http.createServer((req, res) => {
   }
 
   const topSegment = relPath.split('/')[0];
-  if (BLOCKED.has(topSegment) || path.basename(fullPath).startsWith('.')) {
+  if (BLOCKED.has(topSegment) || path.basename(fullPath).startsWith('.') || /\.cjs$/i.test(fullPath)) {
     res.writeHead(404);
     return res.end('Not found');
   }
@@ -400,6 +452,7 @@ wss.on('connection', (ws, req) => {
     }
 
     if (msg.type === 'join') {
+      if(roomId)return
       const targetRoomId = cleanText(msg.room, 24, 'TDTU-Asosiy');
       const { room, created } = getOrCreateRoom(targetRoomId, msg.password);
 
@@ -473,6 +526,7 @@ wss.on('connection', (ws, req) => {
         cars: room.cars,
         football: room.football,
       }));
+      community.init(room,id)
       broadcast(roomId, { type: 'join', player: state, count: room.players.size }, id);
       return;
     }
@@ -482,6 +536,8 @@ wss.on('connection', (ws, req) => {
     const client = room.players.get(id);
     if (!client) return;
 
+    if(msg.type==='campus')return community.handle(room,id,msg,now)
+    if(msg.type==='account')return void accounts.handle(client,msg)
     if (msg.type === 'state') {
       if (now - limits.state < 26) return;
       limits.state = now;
@@ -498,8 +554,9 @@ wss.on('connection', (ws, req) => {
       s.moving = !!msg.moving;
       s.sprint = !!msg.sprint;
       s.seated = !!msg.seated;
-      s.carId = msg.carId ? cleanText(msg.carId, 24, null) : null;
-      s.seatIdx = Number.isInteger(msg.seatIdx) ? Math.max(-1, Math.min(3, msg.seatIdx)) : -1;
+      const vehicle=room.cars.find(car=>car.seats.includes(id))
+      s.carId=vehicle?.id||null
+      s.seatIdx=vehicle?vehicle.seats.indexOf(id):-1
       broadcast(roomId, {
         type: 'state', id,
         x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, yaw: s.yaw, level: s.level,
@@ -600,8 +657,8 @@ wss.on('connection', (ws, req) => {
         broadcast(roomId, { type: 'car_update', car });
       }
     } else if (msg.type === 'car_drive') {
-      if (now - limits.state < 30) return;
-      limits.state = now;
+      if (now - (limits.drive||0) < 30) return;
+      limits.drive = now;
       const car = room.cars.find(c => c.id === String(msg.carId || ''));
       if (!car || car.seats[0] !== id) return;
       car.x = clampNum(Number(msg.x), -900, 1700, car.x);
@@ -611,29 +668,14 @@ wss.on('connection', (ws, req) => {
       car.steer = clampNum(Number(msg.steer), -1, 1, 0);
       broadcast(roomId, { type: 'car_state', id: car.id, x: car.x, z: car.z, yaw: car.yaw, speed: car.speed, steer: car.steer }, id);
     } else if (msg.type === 'ball_kick') {
-      if (now - limits.emote < 60) return;
-      limits.emote = now;
-      const fb = room.football;
-      fb.x = clampNum(Number(msg.x), -60, 60, fb.x);
-      fb.y = clampNum(Number(msg.y), .2, 18, .25);
-      fb.z = clampNum(Number(msg.z), -60, 60, fb.z);
-      fb.vx = clampNum(Number(msg.vx), -32, 32, 0);
-      fb.vy = clampNum(Number(msg.vy), -20, 18, 0);
-      fb.vz = clampNum(Number(msg.vz), -32, 32, 0);
-      broadcast(roomId, { type: 'ball_state', football: fb }, id);
-    } else if (msg.type === 'ball_goal') {
-      const fb = room.football;
-      if (now - fb.lastGoal < 2500) return;
-      fb.lastGoal = now;
-      if (msg.team === 'A') fb.scoreA++;
-      else if (msg.team === 'B') fb.scoreB++;
-      fb.x = 0; fb.y = .3; fb.z = 0; fb.vx = 0; fb.vy = 0; fb.vz = 0;
-      broadcast(roomId, { type: 'ball_goal', team: msg.team === 'A' ? 'A' : 'B', scorer: client.state.name, football: fb });
-    } else if (msg.type === 'ball_reset') {
-      const fb = room.football;
-      fb.x = 0; fb.y = .3; fb.z = 0; fb.vx = 0; fb.vy = 0; fb.vz = 0;
-      fb.scoreA = 0; fb.scoreB = 0;
-      broadcast(roomId, { type: 'ball_state', football: fb });
+      const fb=room.football, p=client.state, angle=.8731084729970024
+      const x=p.x*Math.cos(angle)-p.z*Math.sin(angle)+130.5
+      const z=p.x*Math.sin(angle)+p.z*Math.cos(angle)+120
+      if(p.level||now-(fb.kicked||0)<145||fb.y>2.2||!(Math.hypot(fb.x-x,fb.z-z)<2.6))return
+      const speed=Math.hypot(msg.vx,msg.vz)
+      if(![msg.vx,msg.vz,msg.vy].every(Number.isFinite)||speed>18.01||speed<1||msg.vy<0||msg.vy>5.81)return
+      Object.assign(fb,{vx:msg.vx,vy:msg.vy,vz:msg.vz,kicked:now,scorer:p.name,kicker:id})
+      broadcast(roomId,{type:'ball_state',football:fb})
     } else if (msg.type === 'bank_transfer') {
       if (now - limits.invite < 1000) return;
       limits.invite = now;
@@ -662,25 +704,33 @@ wss.on('connection', (ws, req) => {
       const raw = JSON.stringify({ type: 'voice_chunk', from: id, pcm: msg.pcm, sr });
       for (const [otherId, peer] of room.players) {
         if (otherId === id || peer.ws.readyState !== 1) continue;
-        if (peer.state.level !== me.level) continue;
+        if(client.social.blocked.has(otherId)||peer.social.blocked.has(id))continue
+        if(client.social.call){if(client.social.call===otherId)peer.ws.send(raw);continue}
+        if(peer.social.call||peer.state.level!==me.level)continue
         const d2 = (peer.state.x - me.x) ** 2 + (peer.state.z - me.z) ** 2;
-        if (d2 <= 22 * 22) peer.ws.send(raw);
+        if (d2 <= 18 * 18) peer.ws.send(raw);
       }
+    } else if(msg.type==='quiz_role'&&!room.quiz?.active){
+      if(!['watch','A','B','C','D','E',''].includes(msg.role))return
+      if(msg.role&&msg.role!=='watch'&&[...room.players.values()].filter(c=>c!==client&&c.quizRole===msg.role).length>=6)return communityError('Jamoa to‘ldi')
+      client.quizRole=msg.role
+      communityError(msg.role==='watch'?'Tomoshabin':msg.role?'Jamoa '+msg.role:'Ishtirokchi')
+      function communityError(text){ws.send(JSON.stringify({type:'campus',op:'notice',text}))}
     } else if (msg.type === 'quiz_start') {
       if (now - limits.emote < 1000) return;
       limits.emote = now;
-      startRoomQuiz(roomId, client.state.name);
+      startRoomQuiz(roomId, client.state.name,msg.mode);
     } else if (msg.type === 'quiz_answer') {
       const quiz = room.quiz;
       if (!quiz || !quiz.active || quiz.idx < 0 || quiz.idx >= quiz.deck.length) return;
-      if (quiz.answered.has(id)) return;
+      if (quiz.spectators.includes(id)||quiz.answered.has(id)||now-quiz.startedAt>=15000||msg.index!==quiz.idx) return;
       const choice = Number(msg.choice);
       if (!Number.isInteger(choice) || choice < 0 || choice > 3) return;
       quiz.answered.add(id);
       const item = QUIZ_BANK[quiz.deck[quiz.idx]];
       const ok = choice === item.a;
       const elapsed = Math.max(0, (Date.now() - quiz.startedAt) / 1000);
-      const pts = ok ? Math.round(100 + Math.max(0, 15 - elapsed) * 3.4) : 0;
+      const pts = ok ? Math.round(100 + Math.max(0, 15 - elapsed) * 3.4)*(quiz.idx===9?2:1) : 0;
       const rec = quiz.scores.get(id) || { name: client.state.name, faculty: client.state.faculty, score: 0, correct: 0 };
       rec.score += pts;
       if (ok) rec.correct++;
@@ -688,7 +738,7 @@ wss.on('connection', (ws, req) => {
       const board = quizLeaderboard(quiz);
       ws.send(JSON.stringify({ type: 'quiz_ack', ok, pts, correctIndex: item.a, leaderboard: board }));
       broadcast(roomId, { type: 'quiz_scores', leaderboard: board }, id);
-      if (quiz.answered.size >= room.players.size) {
+      if ([...room.players.keys()].every(pid=>quiz.spectators.includes(pid)||quiz.answered.has(pid))) {
         clearTimeout(quiz.timer);
         broadcast(roomId, { type: 'quiz_reveal', index: quiz.idx, correctIndex: item.a, leaderboard: board });
         quiz.timer = setTimeout(() => nextRoomQuizQuestion(roomId), 2200);
@@ -698,6 +748,7 @@ wss.on('connection', (ws, req) => {
       if(++limits.count>120)return;
       const target = room.players.get(String(msg.to || ''));
       if (!target || target.ws.readyState !== 1) return;
+      if(target.social.blocked.has(id)||client.social.blocked.has(msg.to)||client.social.call&&client.social.call!==msg.to||target.social.call&&target.social.call!==id)return
       const payload = { type: msg.type, from: id };
       if (msg.sdp) payload.sdp = msg.sdp;
       if (msg.candidate) payload.candidate = msg.candidate;
@@ -718,6 +769,7 @@ wss.on('connection', (ws, req) => {
           broadcast(roomId, { type: 'car_update', car });
         }
       }
+      accounts.close(room.players.get(id));community.leave(room,id)
       room.players.delete(id);
       if (room.players.size === 0) {
         if (room.quiz?.timer) clearTimeout(room.quiz.timer);

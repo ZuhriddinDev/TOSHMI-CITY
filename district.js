@@ -244,8 +244,8 @@ function cityMap(g,size){
    const X=dx+bx*k,Z=dz+bz*k
    if(X<-20||X>size+20||Z<-20||Z>size+20)continue
    g.fillStyle='#ffffff';g.beginPath();g.arc(X,Z,large?11:6.5,0,7);g.fill()
-   g.fillStyle='#10b981';g.beginPath();g.arc(X,Z,large?8.5:5,0,7);g.fill()
-   if(large){g.fillStyle='#fff';g.font='900 10px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('B',X,Z+.5)}
+   g.fillStyle='#10b981';g.beginPath();g.arc(X,Z,large?13:5,0,7);g.fill()
+   if(large){g.fillStyle='#fff';g.font='900 10px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText('116',X,Z+.5)}
   }
  }
  if(large&&zoom>2.2&&typeof cityVehicles!=='undefined'){

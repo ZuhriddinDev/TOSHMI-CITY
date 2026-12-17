@@ -451,7 +451,7 @@ const zakovat = (() => {
 
  function startMultiplayer() {
   if (typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
-   mpState.ws.send(JSON.stringify({ type: 'quiz_start' }));
+   mpState.ws.send(JSON.stringify({ type: 'quiz_start',mode:document.getElementById('qzMode')?.value||'solo' }));
    showToast('🧠 401 · TDTU Zakovat boshlanmoqda!');
   } else {
    startSolo();
@@ -463,7 +463,7 @@ const zakovat = (() => {
   state.answered = true;
   state.selected = choice;
   if (state.mode === 'mp' && typeof mpState !== 'undefined' && mpState.ws?.readyState === 1) {
-   mpState.ws.send(JSON.stringify({ type: 'quiz_answer', choice }));
+   mpState.ws.send(JSON.stringify({ type: 'quiz_answer', index:state.idx, choice }));
    render();
    return;
   }
@@ -496,6 +496,9 @@ const zakovat = (() => {
 
  function onServerMsg(msg) {
   if (msg.type === 'quiz_question') {
+   if(msg.index===0){state.score=0;state.correct=0}
+   state.host=msg.host;state.teams=msg.teams||[]
+   state.watch=msg.spectators?.includes(mpState.id)
    state.mode = 'mp';
    state.idx = msg.index;
    state.total = msg.total || 10;
@@ -525,6 +528,8 @@ const zakovat = (() => {
    state.leaderboard = msg.leaderboard || state.leaderboard;
    if (modalEl()?.open) render(msg.correctIndex);
   } else if (msg.type === 'quiz_end') {
+   state.teams=msg.teams||[]
+   if(state.teams[0]?.ids.includes(mpState.id))campus.reward('Fakultet kubogi',100)
    clearInterval(state.tickId);
    state.mode = 'done';
    state.leaderboard = msg.leaderboard || [];
@@ -573,6 +578,14 @@ const zakovat = (() => {
       <button type="button" id="qzOpenBoard">📝 401 Jonli Doskaga yozish</button>
      </div>
     </div>`;
+   if(isMP){
+    const role=document.createElement('select'),mode=document.createElement('select')
+    for(const key of ['','watch','A','B','C','D','E'])role.add(new Option(key==='watch'?'Tomoshabin':key?'Jamoa '+key+' · 2–6':'Ishtirokchi',key))
+    role.onchange=()=>mpState.ws.send(JSON.stringify({type:'quiz_role',role:role.value}))
+    mode.id='qzMode'
+    for(const [key,title] of [['solo','Yakka'],['team','Jamoalar'],['faculty','Fakultetlar kubogi']])mode.add(new Option(title,key))
+    body.querySelector('.qz-hero').prepend(role,mode)
+   }
    document.getElementById('qzStartBtn').onclick = () => isMP ? startMultiplayer() : startSolo();
    document.getElementById('qzOpenBoard').onclick = () => { close(); openBlackboardModal(); };
    return;
@@ -582,6 +595,7 @@ const zakovat = (() => {
    body.innerHTML = `
     <div class="qz-done">
      <h3>🏆 Viktorina yakunlandi!</h3>
+     <p>${(state.teams||[]).map(t=>safe(t.team)+' · '+t.points).join(' / ')}</p>
      <p class="sub">Natijangiz: <b>${state.score} ball</b> (${state.correct}/${state.total} to‘g‘ri)</p>
      <div id="qzBoard" class="qz-board">${renderBoardHTML()}</div>
      <div class="qz-actions">
@@ -612,7 +626,8 @@ const zakovat = (() => {
    </div>
    <div class="qz-bar"><div id="qzTimerBar" style="width:100%"></div></div>
    <div class="qz-q">${safe(q?.q || '')}</div>
-   <div class="qz-opts">${opts}</div>
+   <p>${state.mode==='mp'?'Boshlovchi · '+safe(state.host||'')+(state.idx===9?'　 Final ×2':''):''}</p>
+   <div class="qz-opts">${state.mode==='mp'&&state.watch?'Tomoshabin rejimi':opts}</div>
    <div class="qz-sublbl">JONLI REYTING (401-DOSKA)</div>
    <div id="qzBoard" class="qz-board">${renderBoardHTML()}</div>`;
   for (const b of body.querySelectorAll('button[data-ch]')) {

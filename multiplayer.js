@@ -400,6 +400,7 @@ function removeRemotePlayer(id) {
 }
 
 function clearRemotePlayers() {
+ campus.clear();account.reset()
  for (const id of [...mpState.players.keys()]) removeRemotePlayer(id);
 }
 
@@ -470,8 +471,9 @@ function handleIncomingVoiceChunk(fromId, pcmB64, sr) {
  entry.talkingUntil = performance.now() + 480;
  if (!wasTalking) refreshAvatarTag(entry, '🔊');
 
- const d = Math.hypot(entry.group.position.x - pos.x, entry.group.position.z - pos.z);
- const sameFloor = (entry.state.level || 0) === level;
+ if(campus.silent(fromId))return
+ const d = campus.distance(fromId,Math.hypot(entry.group.position.x - pos.x, entry.group.position.z - pos.z));
+ const sameFloor = !d||(entry.state.level || 0) === level;
  const master = prefs.sound ? (prefs.volume ?? 80) / 100 : 0;
  const atten = sameFloor ? Math.max(0, Math.min(1, 1 - (d - 4) / 14)) : 0;
  const vol = atten * master * 1.45;
@@ -744,7 +746,8 @@ function refreshOnlineCount() {
 // ============================================================================
 // 5. WEBSOCKET CONNECTION & MESSAGE DISPATCH
 // ============================================================================
-function mpConnect(opts = {}) {
+let reconnectTimer
+function mpConnect(opts = {},retry=0) {
  mpDisconnect(true);
  const errBox = document.getElementById('mpError');
  if (errBox) errBox.hidden = true;
@@ -782,6 +785,7 @@ function mpConnect(opts = {}) {
  };
 
  ws.onmessage = (ev) => {
+  if(ws!==mpState.ws)return
   let msg;
   try { msg = JSON.parse(ev.data); } catch { return; }
 
@@ -798,7 +802,10 @@ function mpConnect(opts = {}) {
    return;
   }
 
+  if(msg.type==='campus')return campus.onMessage(msg)
+  if(msg.type==='account')return account.receive(msg)
   if (msg.type === 'welcome') {
+   retry=0
    mpState.connected = true;
    mpState.id = msg.id;
    mpState.room = msg.room;
@@ -916,7 +923,7 @@ function mpConnect(opts = {}) {
   }
  };
 
- ws.onclose = () => {
+ ws.onclose = event => {
   if(mpState.ws!==ws)return
   radioPTT.clear()
   const was = mpState.connected;
@@ -926,10 +933,14 @@ function mpConnect(opts = {}) {
   clearRemotePlayers();
   updateMpBadge();
   if (was) showToast('Multiplayer aloqasi uzildi');
+  if(event.code!==4003&&(was||retry)&&retry<4){
+   reconnectTimer=setTimeout(()=>{if(!mpState.ws)mpConnect(opts,retry+1)},1500*2**retry)
+  }
  };
 }
 
 function mpDisconnect(silent = false) {
+ clearTimeout(reconnectTimer)
  radioPTT.clear()
  if (mpState.voiceOn) {
   mpState.voiceOn = false;
@@ -1065,6 +1076,10 @@ function updateMultiplayer(t, dt, moving) {
     targetRot = (j % 2 === 0) ? -1.25 : -0.35;
    } else {
     targetRot = (j === 0 || j === 3) ? swing : -swing;
+   }
+   if(campus.gesture?.who===entry.state.id){
+    if(campus.gesture.kind==='shake'&&j===3)targetRot=-1.15+.13*Math.sin(t*12)
+    if(campus.gesture.kind==='hug'&&j%2)targetRot=-1.55
    }
    l.rotation.x += (targetRot - l.rotation.x) * Math.min(1, dt * 16);
   });

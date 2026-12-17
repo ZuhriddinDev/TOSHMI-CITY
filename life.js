@@ -8,14 +8,14 @@ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
 function noise(freq){
 let source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain()
 source.buffer=buf;source.loop=true;filter.frequency.value=freq;gain.gain.value=0
-source.connect(filter).connect(gain).connect(ac.destination);source.start();return gain.gain}
+source.connect(filter).connect(gain).connect(cinema.output(ac));source.start();return gain.gain}
 waterGain=noise(4200);breeze=noise(420)
 chirp=setInterval(()=>{
 if(!active||!prefs.sound||!(prefs.volume??80)||pos.z<0||sun.intensity<.6)return
 let tone=ac.createOscillator(),env=ac.createGain(),now=ac.currentTime,v=.014*((prefs.volume??80)/100)
 tone.frequency.setValueAtTime(1900+Math.random()*650,now);tone.frequency.linearRampToValueAtTime(3200,now+.09)
 env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(Math.max(.0002,v),now+.04);env.gain.exponentialRampToValueAtTime(.0001,now+.16)
-tone.connect(env).connect(ac.destination);tone.start();tone.stop(now+.18)},4300)}
+tone.connect(env).connect(cinema.output(ac));tone.start();tone.stop(now+.18)},4300)}
 // Reusable AAA procedural 1024x512 CanvasTextures for Male & Female faces + tailored TDTU medical coats
 const _aaaFaceTexMap={male:null,female:null};let _aaaCoatTex=null,_aaaHeadGeo=null
 function getAAAFaceTexture(gender='male'){
@@ -195,7 +195,7 @@ function person(coat,index){
  const pantCol=[0x1c2838,0x233040,0x1a2230][index%3]
  const scale=(fem?.94:.98)+.018*(index%4);p.scale.setScalar(scale)
  // Sculpted anatomical Male / Female medical coat
- part(p,0,0,0,1,1,fem?.66:.70,coat,fem?femaleJacket:maleJacket,{map:coatTex,roughness:.64})
+ const jacket=part(p,0,0,0,1,1,fem?.66:.70,coat,fem?femaleJacket:maleJacket,{map:coatTex,roughness:.64})
  // Seamless neck & sculpted AAA painted head (eyes cleanly below hairline!)
  part(p,0,1.495,0,.104,.16,.104,skin,1,{roughness:.72})
  part(p,0,1.635,.010,.94,1.06,1.00,skin,headGeo,{map:fem?faceTexF:faceTexM,roughness:.68})
@@ -210,6 +210,21 @@ function person(coat,index){
  }else{
   // Male sculpted front quiff
   part(p,.018,1.745,.058,.155,.068,.125,hair,3,{roughness:.82})
+ }
+ const headParts=p.children.slice(2)
+ const neutral=headParts.map(part=>part.position.clone())
+ let sway=0,velocity=0
+ p.breeze=(t,dt)=>{
+  dt=Math.min(.04,dt)
+  const wind=Math.sin(t*2.1+index)+.35*Math.sin(5*t+index)
+  velocity+=dt*(wind*1.7-75*sway-10*velocity);sway+=velocity*dt
+  jacket.scale.y=1+.003*Math.sin(t*2.8+index)
+  jacket.rotation.z=sway*.28
+  const nod=.003*Math.sin(t*(index<2?6:2)+index)
+  headParts.forEach((part,i)=>{
+   part.position.y=neutral[i].y+nod
+   if(i>0)part.position.x=neutral[i].x+sway*.16
+  })
  }
  // Subtle ears
  for(const s of [-1,1])part(p,.124*s,1.618,-.004,.024,.052,.028,skin,3,{roughness:.72})
@@ -301,7 +316,7 @@ lamp.position.set(x,3.82,benchRows[j]+2.6);scene.add(lamp);lamps.push(lamp)}
 let lights=[[-6,22],[6,22],[0,3]].map(([x,z])=>{let bulb=new T.PointLight(0xffcf86,0,19,1.65);bulb.position.set(x,3.3,z);scene.add(bulb);return bulb})
 let lastLight=1
 return (t,dt,moving)=>{
-let mode=prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
+let mode=cityLife.rain?'rain':prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
 if(active)dayTime+=dt
 let cycle=0
 if(prefs.period==='tashkent'&&typeof getTashkentTime==='function'){
@@ -316,7 +331,7 @@ if(prefs.period==='rise'||prefs.period==='set')warmth=.88
 if(mode==='rain'||mode==='fog')light*=.68
 const sName=typeof activeSeasonName==='function'?activeSeasonName():prefs.season
 const sStyle=SEASON_STYLE[sName]||SEASON_STYLE.Bahor
-lamps.forEach(l=>l.visible=light<.48);lights.forEach(l=>l.intensity=Math.max(0,.58-light)*58)
+lamps.forEach(l=>l.visible=!cityLife.outage&&light<.48);lights.forEach(l=>l.intensity=cityLife.outage?0:Math.max(0,.58-light)*58)
 sun.intensity=3.05*light
 sun.color.setHex(sStyle.sun).lerp(new T.Color(0xff8442),warmth*.85)
 ambient.intensity=(inside?.95:.34)+light*.58
@@ -446,6 +461,7 @@ for(const {vehicle,index} of yukaAgents){
 }
 dummy.rotation.set(-Math.PI/2,0,0)
 people.forEach((p,i)=>{
+ p.breeze(t,dt)
  dummy.position.set(p.position.x,.042,p.position.z)
  dummy.scale.set(.33,.22,1);dummy.updateMatrix();contact.setMatrixAt(i,dummy.matrix)
 })

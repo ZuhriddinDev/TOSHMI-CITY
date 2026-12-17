@@ -43,16 +43,18 @@ const port=38763,server=require('child_process').spawn(process.execPath,['server
  })
  require('fs').writeFileSync('bus-preview.jpg',Buffer.from(shot.split(',')[1],'base64'))
  await a.click('.cityPanel[open] button')
- for(const i of [0,1]){
+ for(const i of [0,1,2,3]){
   await a.keyboard.press('F8');await a.locator('.cityPanel[open] button').nth(i).click()
-  await a.waitForTimeout(1600)
+  console.log('record',await a.evaluate(()=>[film?.rec.state,film?.rec.mimeType,active,listener?.state,document.querySelector('#toast')?.textContent]))
+  await a.waitForFunction(()=>film&&recStatus.textContent.includes('REC'))
+  await a.waitForTimeout(1800)
   const got=a.waitForEvent('download');await a.keyboard.press('F8')
   const d=await got,buf=require('fs').readFileSync(await d.path())
   const dims=await a.evaluate(src=>new Promise((resolve,reject)=>{
    const v=document.createElement('video')
    v.onloadedmetadata=()=>resolve([v.videoWidth,v.videoHeight]);v.onerror=()=>reject(Error('bad file'));v.src=src
   }),'data:video/'+(d.suggestedFilename().endsWith('mp4')?'mp4':'webm')+';base64,'+buf.toString('base64'))
-  console.log(d.suggestedFilename(),dims,buf.length);assert.deepEqual(dims,i?[1080,1920]:[1920,1080])
+  console.log(d.suggestedFilename(),dims,buf.length);assert.deepEqual(dims,[[1920,1080],[1080,1920],[1080,1080],[2520,1080]][i])
  }
  await a.evaluate(()=>{pos.set(fx,1.72,fz+5.5);mpConnect({name:'Ali',room:'Test13'})})
  await a.waitForFunction(()=>mpState.connected)
