@@ -319,7 +319,8 @@ function getOnlineStats() {
 function setSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  // Google Sign-In checks the embedding origin. Keep paths and queries private.
+  res.setHeader('Referrer-Policy', 'strict-origin');
   res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
 }
 
