@@ -226,7 +226,7 @@ const campus=(()=>{
   if(anyModalOpen()||e.repeat)return
   if(e.code==='KeyT'&&cityState.busRide){e.preventDefault();e.stopImmediatePropagation();cityLife.transport();return}
   if(e.key==='Alt'){e.preventDefault();pending.size||call?contacts():wheel()}
-  if(e.code==='F6'){e.preventDefault();cityLife.home()}
+  if(e.code==='F6'){e.preventDefault();e.stopImmediatePropagation();living.down()}
  },true)
  return {dlg,panel,line,row,button,end,contacts,gram,card,tick,clear,onMessage,save,reward,send,profile,
   silent:id=>blocked.has(id)||muted.has(id),distance:(id,d)=>call===id?0:call||blocked.has(id)?Infinity:d,

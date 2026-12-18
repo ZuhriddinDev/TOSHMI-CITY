@@ -309,7 +309,7 @@ let shower=new T.Points(particles,new T.PointsMaterial({color:white,size:.08,tra
 const wet=roads.filter(a=>a[5]==="footway"&&a[2]>20).map(([x,z,w,d,angle])=>{
 let m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshPhysicalMaterial({color:0x54718a,transparent:true,opacity:.65,roughness:.11,metalness:.55}))
 m.rotation.order="YXZ";m.rotation.x=-Math.PI/2;m.rotation.y=angle;m.position.set(x,.019,z);scene.add(m);return m})
-let probe=new T.WebGLCubeRenderTarget(quality.value==="1.5"?512:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+let probe=new T.WebGLCubeRenderTarget(quality.value==="1.5"?512:256,{type:quality.value!=="0.75"&&r.extensions.has("EXT_color_buffer_float")?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 let capture=new T.CubeCamera(.35,160,probe);capture.position.set(0,10,1)
 function reflect(){
 for(let m of glass)m.visible=false

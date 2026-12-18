@@ -1,8 +1,8 @@
 const cityLife=(()=>{
  const {dlg,panel,line,row,button,end,profile,save,reward}=campus
- const stops=['Universitet','Shifokor','Stadion','Sport majmuasi','Xiyobon','Universitet qaytish']
  const events=['Talabalar uchrashuvi','Stadionda futbol','Kuchli yomg‘ir','Ko‘cha musiqasi','Tez yordam','Elektr uzilishi','Yo‘lda nosoz mashina']
- const opts=profile.opts??={abs:true,esp:true,tcs:true,events:true,speech:true,motion:true}
+ const opts=profile.opts??= {abs:true,esp:true,tcs:true,events:true,speech:true,motion:true}
+ opts.beams??=true
  let prev=-1,lastSecond=-1,rideSeat=null,walkZ=0,inside=false
  let boards=[],arrived=-1,sceneEvent=null,lastBeat=-1,driver=false
  const eventModels=new Map()
@@ -77,7 +77,7 @@ const cityLife=(()=>{
  }
  const stats=document.createElement('output');stats.id='cityStats';document.body.append(stats)
  const settings=[
-  ['rays','Quyosh nurlari'],['wet','Nam yo‘l akslari'],
+  ['beams','Faralar nuri'],['rays','Quyosh nurlari'],['wet','Nam yo‘l akslari'],
   ['mist','Balandlik tumani'],['grain','Kino donadorligi'],['vignette','Kadr chetlarini qoraytirish'],
   ['ao','Kontakt soyalari'],['bloom','Yorug?lik tarqalishi'],['dof','Fokus chuqurligi'],['blur','Harakat xiraligi'],['grade','Kino ranglari'],['leaves','Kuzgi barglar'],['traces','Qadam va shina izlari'],
   ['events','Tasodifiy voqealar'],['speech','Bekatlarni e’lon qilish'],['motion','Kamera tebranishi'],
@@ -140,15 +140,18 @@ const cityLife=(()=>{
   dlg.insertBefore(q,d)
   d.className='campusRow quick'
   const apps=[...d.children]
-  const categories=['Barchasi','Yo‘l','Aloqa','Talaba','Media','Shaxsiy']
+  living.decorate(apps)
+  const categories=['Barchasi','Yo‘l','Aloqa','Talaba','Media','Shaxsiy','★','Ko‘p ishlatilgan']
   const group=[4,4,5,2,2,3,4,1,5,1,4,4,2,1,5,5,1,5,3,3,3,4,5,5]
   const tabs=row('quickTabs');dlg.insertBefore(tabs,q)
   let tab=0
   function filter(){
    quick=apps.filter((b,i)=>{
-    b.hidden=!!((tab&&group[i]!==tab)||!b.textContent.toLowerCase().includes(q.value.trim().toLowerCase()))
+    b.hidden=!!((tab===6?b.dataset.fav!=='yes':tab===7?!Number(b.dataset.uses):tab&&group[i]!==tab)||!b.textContent.toLowerCase().includes(q.value.trim().toLowerCase()))
     return !b.hidden
    })
+   if(tab===7)quick.sort((a,b)=>b.dataset.uses-a.dataset.uses)
+   quick.forEach((b,i)=>b.style.order=i)
    quick.forEach((b,i)=>b.dataset.key=i<9?i+1:'›')
    highlight(0)
    d.dataset.empty=quick.length?'':'Hech narsa topilmadi'
@@ -405,6 +408,21 @@ const cityLife=(()=>{
    line('Chiqish bekatini tanlang. Avtobus yetib borganda avtomatik tushasiz.','accent')
    if(exitAt>=0)button('Bekor qilish · '+b.stations[exitAt].name,()=>{exitAt=-1;transport()})
   }
+  const used=Object.keys(campus.seats).filter(k=>Math.floor(k/18)===b.slot).length
+  const passengers=used+(rideSeat==null?0:1)+(b.passengers||0)
+  if(ride){
+   line('Yo‘lovchilar · '+passengers+'　Bo‘sh o‘rindiq · '+(18-used-(rideSeat==null?0:1)))
+   const actions=row()
+   button('STOP · '+b.stations[b.next].name,()=>{exitAt=b.next;end();showToast('STOP · Keyingi bekatda tushasiz')},actions)
+   button(b.paid?'✓ Tasdiqlandi':'Validator · 1 700',()=>{
+    if(b.paid)return
+    if(phoneData.balance<1700)return line('Balans yetarli emas')
+    addBankTx(b.number+' · T-Transport',-1700);b.paid=true;account.save();transport()
+   },actions)
+  }else{
+   line('Transport kartasi · '+(window.tcSession?.id.slice(0,8)||'Local')+'　'+phoneData.balance.toLocaleString()+' so‘m')
+   for(const v of fleet)line('№ '+(fleet.indexOf(v)+1)+' · '+v.stations[v.next].name+' · '+etaText(v,v.next))
+  }
   const list=row('routeList')
   for(const st of b.stations){
    const i=st.i,p=st.stop.position
@@ -450,14 +468,14 @@ const cityLife=(()=>{
   moveVel.set(0,0,0);keys={};showToast('Bekat · '+st.name)
  }
  function board(){
-  const b=cityState.busRide;exitAt=-1;arrived=-1
+  const b=cityState.busRide;b.paid=false;exitAt=-1;arrived=-1
   profile.rides=(profile.rides||0)+1;reward(b.number+' yo‘lovchisi');save();transport()
  }
  function seatCamera(b,dt){
   const seatKey=Object.keys(campus.seats).find(k=>campus.seats[k]===mpState.id&&Math.floor(k/18)===b.slot)
   const i=mpState.connected?(seatKey==null?null:Number(seatKey)%18):rideSeat
   const seat=i!=null
-  if(!seat)walkZ=T.MathUtils.clamp(walkZ+dt*2*((keys.KeyW?1:0)-(keys.KeyS?1:0)),-4.6,4.4)
+  if(!seat)walkZ=T.MathUtils.clamp(walkZ+dt*2*((keys.KeyW||touchInput.gas>0?1:0)-(keys.KeyS||touchInput.gas<0?1:0)),-4.6,4.4)
   const point=new T.Vector3(seat?(i%2?.72:-.72):0,seat?1.48:1.93,seat?3.35-Math.floor(i/2)*.88:walkZ)
   if(driver)point.set(.62,1.83,4.73)
   b.mesh.updateMatrixWorld();pos.copy(b.mesh.localToWorld(point))
@@ -526,7 +544,7 @@ const cityLife=(()=>{
   if(b&&atStop(b)>=0&&arrived!==b.next){
    arrived=b.next
    if(opts.speech&&prefs.sound&&window.speechSynthesis){
-    const u=new SpeechSynthesisUtterance(b.stations[atStop(b)].name+'. Keyingi bekat '+b.stations[b.next].name);u.lang='uz-UZ';speechSynthesis.speak(u)
+    const u=new SpeechSynthesisUtterance(b.number+'-yo‘nalish. '+b.stations[atStop(b)].name+' bekati. Keyingi bekat '+b.stations[b.next].name);u.lang='uz-UZ';speechSynthesis.speak(u)
    }
   }
   if(b&&exitAt>=0&&atStop(b)===exitAt)disembark()
@@ -541,5 +559,5 @@ const cityLife=(()=>{
    const btn=dlg.querySelector('[data-stop="'+i+'"]');if(btn)btn.textContent=name+' · '+etaText(cityState.busRide||next,i)
   })
  }
- return {shortcut,disembark,atStop,sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2},get outage(){return prev===5}}
+ return {get ambulance(){return prev===4?sceneEvent:null},shopApp:shop,garage,room,shortcut,disembark,atStop,sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2},get outage(){return prev===5}}
 })()

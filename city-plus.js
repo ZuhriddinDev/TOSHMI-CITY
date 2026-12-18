@@ -529,6 +529,18 @@ const cityPlus=(()=>{
   el('saveStyle').onclick=()=>{saveLook();mpModal.close()}
   el('mpJoin').addEventListener('click',saveLook,true)
  }
- return {get rpm(){return car.rpm},menu,tune,setup,look,dress,player,citizens,key,drive,camera,dashboard,raised,drivingPath,vehicleLOD,get carRoute(){return carRoute}}
+ function selfie(){
+  if(!hero||cityState.vehicle||cityState.busRide||cityState.drone)return showToast('Selfi uchun piyoda rejimiga o‘ting')
+  const visible=hero.visible
+  hero.visible=true;hero.position.copy(pos);hero.position.y-=seated?1.1:1.72
+  hero.rotation.y=yaw+Math.PI
+  const before=cam.position.clone(),q=cam.quaternion.clone()
+  try{
+   cam.position.set(pos.x-Math.sin(yaw)*1.05,pos.y+.12,pos.z-Math.cos(yaw)*1.05)
+   cam.lookAt(pos.x,pos.y-.29,pos.z)
+   capturePhoto()
+  }finally{hero.visible=visible;cam.position.copy(before);cam.quaternion.copy(q)}
+ }
+ return {selfie,get rpm(){return car.rpm},menu,tune,setup,look,dress,player,citizens,key,drive,camera,dashboard,raised,drivingPath,vehicleLOD,get carRoute(){return carRoute}}
 })()
 // Driver instruments are drawn in a second WebGL pass, independent of GLB interiors.

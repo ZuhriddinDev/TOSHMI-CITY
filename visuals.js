@@ -120,7 +120,7 @@ const visuals=(()=>{
    }
    leaves.instanceMatrix.needsUpdate=true
   }
-  marks.visible=!!o.traces
+  marks.visible=!!o.traces||prefs.weather==="snow"
   if(!outdoor||!marks.visible||jump||cityState.busRide||cityState.drone)return
   const v=cityState.vehicle,angle=v?v.yaw:yaw,x=pos.x,z=pos.z
   if(Math.hypot(x-lastX,z-lastZ)<.48)return

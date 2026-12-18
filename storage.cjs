@@ -84,3 +84,49 @@ async function friends(id){
  return (await pool.query('SELECT friend FROM tc_friends WHERE person=$1',[id])).rows.map(r=>r.friend)
 }
 module.exports={friends,link,inbox,letter,read,create,update,status,persistent:!!pool||!!process.env.TOSHMI_DATA}
+
+let queue=Promise.resolve()
+module.exports.payout=(job)=>{
+ const next=queue.then(()=>pay(job))
+ queue=next.catch(()=>{})
+ return next
+}
+async function pay({id,by,target,amount,kind}){
+ if(!/^[a-f0-9-]{36}$/.test(id)||!Number.isSafeInteger(amount)||amount<1||amount>1e8||
+    !['stipend','bonus','credit','debit'].includes(kind)||(!target&&!['stipend','bonus'].includes(kind)))throw Error('Invalid payout')
+ const delta=kind==='debit'?-amount:amount,at=Date.now()
+ const text=({stipend:'Stipendiya tushdi',bonus:'Admin sizga bonus yubordi',credit:'Admin sizga pul yubordi',debit:'Admin hisobdan yechdi'})[kind]
+ const entry={id,at,by:by.slice(0,8),delta,text}
+ await ready()
+ const db=pool?await pool.connect():null
+ try{
+  let rows=[]
+  if(db){
+   await db.query('BEGIN')
+   await db.query('CREATE TABLE IF NOT EXISTS tc_awards (id uuid PRIMARY KEY, info jsonb NOT NULL)')
+   const result=await db.query('INSERT INTO tc_awards VALUES ($1,$2) ON CONFLICT DO NOTHING',[id,{...entry,target,kind}])
+   if(!result.rowCount)throw Error('Duplicate')
+   rows=(await db.query("SELECT login,data FROM tc_accounts WHERE ($1::text IS NULL OR data->>'id'=$1) ORDER BY login FOR UPDATE",[target])).rows
+  }else{
+   for(const f of await fs.readdir(root)){
+    if(!/^[a-z][a-z0-9_-]{3,80}\.json$/.test(f))continue
+    const login=f.slice(0,-5),data=await read(login)
+    if(!target||data.id===target)rows.push({login,data})
+   }
+   await fs.writeFile(path.join(root,'.grant-'+id),JSON.stringify(entry),{flag:'wx',mode:0o600})
+  }
+  if(!rows.length)throw Error('No account')
+  for(const {data} of rows){
+   const p=data.profile??={},n=(p.balance??250000)+delta
+   if(!Number.isSafeInteger(n)||n<0||n>1e10)throw Error('Balance limit')
+   p.balance=n
+   data.awardNet=(data.awardNet||0)+delta
+   data.sms=[entry,...(data.sms||[])].slice(0,50)
+  }
+  if(db){
+   await db.query("UPDATE tc_accounts a SET previous=a.data,data=x.data,updated=now() FROM jsonb_to_recordset($1::jsonb) AS x(login text,data jsonb) WHERE a.login=x.login",[JSON.stringify(rows.map(({login,data})=>({login,data:{...data,rev:(data.rev||0)+1}})))])
+   await db.query('COMMIT')
+  }else for(const {login,data} of rows)await update(login,data)
+  return {entry,count:rows.length}
+ }catch(e){if(db)await db.query('ROLLBACK');throw e}finally{db?.release()}
+}

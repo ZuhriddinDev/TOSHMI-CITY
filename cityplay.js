@@ -521,6 +521,8 @@ function buildShopsAndInteriors() {
 }
 
 function enterInterior(shop) {
+ const hour=getTashkentTime().hour
+ if(['market','kafe','clinic'].includes(shop.id)&&(hour<7||hour>=23))return showToast('Yopiq · 07:00 – 23:00')
  if (cityState.vehicle || cityState.busRide) return;
  if (interiorGroup) { scene.remove(interiorGroup); interiorGroup = null; }
  cityState.returnPos = pos.clone();
@@ -771,6 +773,7 @@ function renderPhoneApp(app) {
     <button class="app-tile t-ach" data-app="ach"><span class="ico">🏆</span><span>Yutuqlar (${achDone}/${achTotal})</span></button>
    </div>
    <button class="ph-close" data-app="close">✖️ Telefonni yopish (P)</button>`;
+  living.phone(root)
   for (const b of root.querySelectorAll('button[data-app]')) {
    b.onclick = () => b.dataset.app === 'close' ? closePhone() : renderPhoneApp(b.dataset.app);
   }
@@ -782,11 +785,19 @@ function renderPhoneApp(app) {
  if (app === 'map') {
   const opts = zones.map((z, i) => `<option value="${i}">${safe(z[2])}</option>`).join('');
   root.innerHTML = head('🗺️ Xarita · GPS') + `
-   <input id="pMapSearch" placeholder="Manzil, bino yoki auditoriya qidiring...">
+   <p id="roadLoad"></p><input id="pMapSearch" placeholder="Manzil, bino yoki auditoriya qidiring...">
    <select id="pMapList" size="6">${opts}</select>
    <button class="primary" id="pMapGo">📍 GPS yo‘lni ko‘rsatish</button>
    <button id="pMapCar">🚗 Eng yaqin 3D mashinani topish</button>
    <button id="pMapFull">🗺️ Katta xaritani ochish (M)</button>`;
+  const load=document.getElementById('roadLoad')
+  function report(){
+   if(!load.isConnected)return
+   const count=trafficCars.filter(c=>c.currentSpeed<2).length
+   load.textContent='Tirbandlik · '+(count>=4?'Yuqori':count>=2?'O‘rtacha':'Past')+' · '+count+' ta sekinlashgan avtomobil'
+   if(mobile.open)setTimeout(report,1500)
+  }
+  setTimeout(report,10)
   const search = document.getElementById('pMapSearch');
   const list = document.getElementById('pMapList');
   search.oninput = () => {
@@ -818,11 +829,13 @@ function renderPhoneApp(app) {
     <label class="ph-chk"><input type="checkbox" id="pCamWm" ${cameraWatermark ? 'checked' : ''}> TDTU 2026 surat ramkasi</label>
    </div>
    <button class="primary" id="pSnap">📸 Suratga olish (Galereyaga)</button>
-   <button id="pSnapSave">💾 Suratga olish va yuklab olish</button>
+   <button id="pSelfie">Selfi</button><button id="pFilm">Video · F8</button><button id="pSnapSave">💾 Suratga olish va yuklab olish</button>
    <button id="pOpenGal">🖼️ Galereyani ochish (${phoneData.photos.length})</button>`;
   document.getElementById('pCamWm').onchange = (e) => { cameraWatermark = e.target.checked; };
   document.getElementById('pSnap').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(false); openPhone('gallery'); }, 80); };
   document.getElementById('pSnapSave').onclick = () => { mobile.close(); setTimeout(() => { capturePhoto(true); openPhone('gallery'); }, 80); };
+  document.getElementById('pSelfie').onclick=()=>{mobile.close();cityPlus.selfie();openPhone('gallery')}
+  document.getElementById('pFilm').onclick=()=>{mobile.close();document.dispatchEvent(new KeyboardEvent('keydown',{code:'F8',bubbles:true}))}
   document.getElementById('pOpenGal').onclick = () => renderPhoneApp('gallery');
  } else if (app === 'bank') {
   const onlinePeers = (typeof mpState !== 'undefined' && mpState.connected)
@@ -1253,7 +1266,17 @@ function moveAlongRoad(item, dt, stopAtRed) {
  if (!a || !b) return;
  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.max(.1, Math.hypot(dx, dz));
  const x = a[0] + dx * item.t, z = a[1] + dz * item.t;
- let spd = item.speed;
+ const emergency=cityLife.ambulance
+ const yieldNow=emergency&&item.mesh.position.distanceToSquared(emergency.position)<20**2
+ item.pull=T.MathUtils.damp(item.pull||0,yieldNow?1:0,2,dt)
+ let spd = item.speed*(streetLife.rush?.66:1)*(1-item.pull*.9)
+ const front=trafficCars.some(c=>{
+  if(!streetLife.rush&&trafficCars.indexOf(c)>=8)return false
+  if(c===item||c.roadIndex!==item.roadIndex||c.dir!==item.dir)return false
+  const gap=(c.seg+c.t-item.seg-item.t)*item.dir
+  return gap>0&&gap*len<7
+ })
+ if(front)spd=0;
  if (stopAtRed) {
   for (const sig of trafficSignals) {
    const phase = (cityState.trafficPhase + sig.offset) % 16;
@@ -1268,11 +1291,12 @@ function moveAlongRoad(item, dt, stopAtRed) {
   item.t = 1; item.seg--;
   if (item.seg < 0) { item.seg = 0; item.t = 0; item.dir = 1; }
  }
+ item.currentSpeed=spd;
  const start=item.pts[item.seg],end=item.pts[item.seg+1]
  const nx=start[0]+(end[0]-start[0])*item.t,nz=start[1]+(end[1]-start[1])*item.t;
  const heading = Math.atan2(dx * item.dir, dz * item.dir);
  // Right-hand lane offset
- const lane = 2.1;
+ const lane = 2.1+(item.pull||0)*1.15;
  item.mesh.position.set(nx - Math.cos(heading) * lane, 0, nz + Math.sin(heading) * lane);
  item.mesh.rotation.y = heading;
  for(const pivot of item.mesh.children[0].children.slice(1)){
@@ -1309,7 +1333,7 @@ function updateCityPlay(t, dt, light) {
  }
 
  // Populate long streets with instances of the streamed vehicle models (skip ultra-heavy 336k-tri Traverse for 60 FPS traffic).
- if(trafficCars.length<8){
+ if(trafficCars.length<(streetLife.rush?12:8)){
   const source=cityVehicles.find(v=>v.bodyRig&&!v.usedInTraffic&&v.glbKey!=='traverse')
   if(source){
    source.usedInTraffic=true
@@ -1318,18 +1342,21 @@ function updateCityPlay(t, dt, light) {
    const mesh=new T.Group(),body=source.bodyRig.clone()
    body.visible=true
    mesh.add(body);scene.add(mesh)
-   trafficCars.push({mesh,pts,t:.42,dir:i<4?1:-1,seg:Math.floor((pts.length-1)*(i<4?.28:.76)),speed:7+i*.65})
+   trafficCars.push({mesh,pts,roadIndex:i%4,t:.42,dir:i>=8||i<4?1:-1,seg:Math.floor((pts.length-1)*(i>=8?.06:i<4?.28:.76)),speed:7+i*.65})
   }
  }
+ streetLife.tick(t)
  // 3. Move traffic & buses (with distance culling)
  for (const c of trafficCars) {
+  if(!streetLife.rush&&trafficCars.indexOf(c)>=8){c.mesh.visible=false;continue}
   if(!transit.hit(c.mesh.position.x,c.mesh.position.z,3))moveAlongRoad(c, dt, true);
   const near = (c.mesh.position.x - cx) ** 2 + (c.mesh.position.z - cz) ** 2 < cullD2;
   c.mesh.visible = near;
+  streetLife.beams(c,near&&nightOn&&cityLife.opts.beams&&quality.value!=="0.75");
   if (near && c.mesh.userData?.headlights) for (const hl of c.mesh.userData.headlights) hl.visible = nightOn;
  }
  for (const b of cityBuses) {
-  transit.update(b,dt);
+  transit.update(b,dt);streetLife.doors(b,dt);
   const near = b === cityState.busRide || (b.mesh.position.x - cx) ** 2 + (b.mesh.position.z - cz) ** 2 < cullD2;
   b.mesh.visible = near;
   if (near && b.mesh.userData?.headlights) for (const hl of b.mesh.userData.headlights) hl.visible = nightOn;
@@ -1341,7 +1368,7 @@ function updateCityPlay(t, dt, light) {
  }
 
  // 4. Wet asphalt after rain
- if (prefs.weather === 'rain') cityState.wetness = Math.min(1, cityState.wetness + dt * .45);
+ if (prefs.weather === 'rain'||cityLife.rain) cityState.wetness = Math.min(1, cityState.wetness + dt * .45);
  else cityState.wetness = Math.max(0, cityState.wetness - dt * .022);
  if (typeof urbanGround !== 'undefined' && urbanGround?.material) {
   urbanGround.material.roughness = .91 - cityState.wetness * .68;

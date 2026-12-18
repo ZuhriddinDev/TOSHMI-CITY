@@ -8,8 +8,14 @@
 <input id="message" placeholder="E’lon yoki ogohlantirish" maxlength="300">
 <button data-op="announce">Xonaga e’lon</button><button data-op="warn">Ogohlantirish</button><select id="minutes"><option  value="5">5 daqiqa</option><option selected value="10">10 daqiqa</option><option  value="30">30 daqiqa</option><option  value="60">60 daqiqa</option></select><button data-op="mute">Chatni cheklash</button><button data-op="unmute">Cheklovni olish</button><button data-op="kick">Chiqarish</button><button data-op="ban">Hisobni 24 soatga bloklash</button>
 <h2>Muhit</h2><select id="weather"><option value="clear">Ochiq</option><option value="rain">Yomg‘ir</option><option value="snow">Qor</option></select>
-<select id="period"><option value="auto">Avto</option><option value="day">Kun</option><option value="night">Tun</option></select><button data-op="climate">Qo‘llash</button>
-</section></main><section><h2>Shikoyatlar</h2><p id="reports"></p><h2>Amallar</h2><small>Server qayta ishga tushganda vaqtinchalik bloklar va jurnal tozalanadi.</small><p id="historyList"></p>
+<select id="period"><option value="auto">Avto</option><option value="day">Kun</option><option value="night">Tun</option></select><select id="season"><option>Avto</option><option>Bahor</option><option>Yoz</option><option>Kuz</option><option>Qish</option></select><button data-op="climate">Qo‘llash</button>
+</section></main><section><h2>Virtual hisoblar</h2><small>Stipendiya va umumiy bonus barcha ro‘yxatdan o‘tgan hisoblarga, jumladan oflayn o‘yinchilarga ham tushadi. Shaxsiy amallar yuqoridagi tanlangan o‘yinchiga tegishli.</small>
+<p><input type="number" id="amount" min="1" max="100000000" step="1" placeholder="Miqdor · so‘m">
+<button data-op="credit">Tanlanganga qo‘shish</button><button data-op="debit">Tanlangandan ayirish</button>
+<button data-op="stipend">Hammaga stipendiya</button><button data-op="bonus">Hammaga bonus</button></p>
+<h2>Jonli boshqaruv</h2><small id="performanceInfo"></small><p>
+<button data-op="fly">Erkin kamera</button><button data-op="watch">3D kuzatish</button><button data-op="goto">Yoniga borish</button><button data-op="bring">Chaqirish</button><button data-op="freeze">To‘xtatish</button><button data-op="thaw">Bo‘shatish</button><button data-op="broadcast">Barcha xonalarga e’lon</button><button data-op="event">Festival · 5 daqiqa</button></p>
+<p><select id="model"></select><button data-op="fleetAdd">TTJ parkovkasiga chiqarish</button><select id="vehicle"></select><button data-op="fleetRemove">Bo‘sh mashinani olish</button></p><small>3D kuzatish va teleport uchun o‘yin oynasida shu xonaga kiring.</small><p><select id="bans"></select><button data-op="unban">Blokdan olish</button></p></section><section><h2>Shikoyatlar</h2><p id="reports"></p><h2>Amallar</h2><small>Server qayta ishga tushganda vaqtinchalik bloklar va jurnal tozalanadi.</small><p id="historyList"></p>
 </section><script src="/district-data.js"></script><script>
 const get=id=>document.getElementById(id)
 function list(el,items){
@@ -18,16 +24,22 @@ function list(el,items){
  const old=el.value;el.dataset.items=k;el.replaceChildren(...items.map(([name,id])=>new Option(name,id)))
  if(items.some(i=>i[1]===old))el.value=old
 }
-let generation=0
+let generation=0,paying=false
 async function refresh(op){
  const version=++generation
  try{
- const res=await fetch('/api/admin',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,minutes:Number(get("minutes").value),room:get('rooms').value,id:get('players').value,text:get('message').value,weather:get('weather').value,period:get('period').value})}:{})
+ const res=await fetch('/api/admin',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,season:get('season').value,model:get('model').value,vehicle:get('vehicle').value,requestId:get('amount').dataset.request,amount:Number(get('amount').value),banId:get('bans').value,minutes:Number(get("minutes").value),room:get('rooms').value,id:get('players').value,text:get('message').value,weather:get('weather').value,period:get('period').value})}:{})
  if(!res.ok)throw Error('Amal bajarilmadi · '+res.status)
  if(op)get('feedback').textContent='Bajarildi'
- const data=await res.json();if(version!==generation)return
+ const data=await res.json()
+ if(data.paid){get('feedback').textContent=data.paid+' ta hisob yangilandi · SMS yuborildi';get('amount').value='';delete get('amount').dataset.request;return}
+ if(version!==generation)return
+ list(get('bans'),data.bans.map(id=>[id.slice(0,8),id]))
+ get('performanceInfo').textContent='RAM '+data.ram+' MB · Server '+Math.floor(data.uptime/60)+' daqiqa'
  list(get('rooms'),data.rooms.map(r=>[r.name,r.name]))
  const room=data.rooms.find(r=>r.name===get('rooms').value),ps=(room?.players||[]).filter(p=>(p.name+' '+p.id).toLowerCase().includes(get('find').value.toLowerCase()))
+ list(get('model'),[...new Set(room?.cars.map(c=>c.key)||[])].map(k=>[k,k]))
+ list(get('vehicle'),(room?.cars||[]).filter(c=>c.id.startsWith('extra_')).map(c=>[c.key+' · '+c.id,c.id]))
  list(get('players'),ps.map(p=>[p.name+' #'+p.id,p.id]))
  get('summary').textContent=data.rooms.length+' xona · '+ps.length+' o‘yinchi shu xonada'
  const focus=ps.find(p=>p.id===get('players').value),track=get('follow').checked&&focus
@@ -56,12 +68,22 @@ async function refresh(op){
  get('counts').textContent=data.rooms.reduce((n,r)=>n+r.players.length,0)
  get('roomsCount').textContent=data.rooms.length
  get('reportsCount').textContent=data.rooms.reduce((n,r)=>n+r.reports.length,0)
- get('details').textContent=focus?focus.name+'  ·  '+(focus.level+1)+'-qavat  ·  X '+Math.round(focus.x)+' / Z '+Math.round(focus.z)+(focus.muted?'  ·  Cheklangan':''):'O‘yinchi tanlanmagan'
+ get('details').textContent=focus?focus.name+'  ·  '+(focus.level+1)+'-qavat  ·  X '+Math.round(focus.x)+' / Z '+Math.round(focus.z)+' · '+(focus.ping||0)+' ms'+(focus.muted?'  ·  Cheklangan':''):'O‘yinchi tanlanmagan'
  get('reports').textContent=room?.reports.map(r=>r.by+' → '+r.target+' · '+r.text).join('\n')||'—'
  get('historyList').textContent=data.audit.map(a=>new Date(a.at).toLocaleTimeString()+' · '+a.by+' · '+a.op+' · '+(a.target||a.room)).join('\n')
  }catch(e){get('feedback').textContent=e.message}
 }
-for(const b of document.querySelectorAll('button'))b.onclick=()=>{if(confirm(b.textContent+' · '+get('rooms').value+' · '+(get('players').selectedOptions[0]?.text||'')+'?'))refresh(b.dataset.op)}
+for(const b of document.querySelectorAll('button[data-op]'))b.onclick=async()=>{
+ if(paying)return
+ const op=b.dataset.op,field=get('amount'),cash=['credit','debit','stipend','bonus'].includes(op)
+ if(cash&&(!field.checkValidity()||!field.value))return get('feedback').textContent='1–100 000 000 oralig‘ida butun son kiriting'
+ const who=['stipend','bonus'].includes(op)?'Barcha hisoblar':op==='unban'?get('bans').value:get('rooms').value+' · '+(get('players').selectedOptions[0]?.text||'')
+ if(!confirm(b.textContent+' · '+who+(cash?' · '+Number(field.value).toLocaleString()+' so‘m':'')+'?'))return
+ paying=true
+ if(cash)field.dataset.request||=crypto.randomUUID()
+ try{await refresh(op)}finally{paying=false}
+}
+get('amount').oninput=()=>delete get('amount').dataset.request
 for(const id of ['find','rooms','players','follow','zoom'])get(id).oninput=()=>refresh()
-refresh();setInterval(()=>refresh(),2500)
+refresh();setInterval(()=>{if(!paying)refresh()},2500)
 </script></html>

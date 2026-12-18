@@ -116,7 +116,19 @@ const mobileTouch = (() => {
   actChat = makeBtn('mt-sm', '💬', 'mtChat');
   actEmote = makeBtn('mt-sm', '👋', 'mtEmote');
   actCam = makeBtn('mt-sm', '🎥', 'mtCam');
-  topBar.append(actPause, actMap, actPhone, actChat, actEmote, actCam);
+  const quick=makeBtn('mt-sm','F6','mtQuick')
+  topBar.append(actPause,actMap,actPhone,actChat,actEmote,actCam,quick)
+  quick.onpointerdown=e=>{
+   e.preventDefault();e.stopPropagation();quick.setPointerCapture(e.pointerId);living.down()
+  }
+  quick.onpointermove=e=>{
+   if(quick.hasPointerCapture(e.pointerId)&&campus.current==='radial')document.querySelector('.orbitRing')?.dispatchEvent(new PointerEvent('pointermove',{clientX:e.clientX,clientY:e.clientY}))
+  }
+  quick.onpointerup=quick.onpointercancel=()=>living.release()
+  quick.oncontextmenu=e=>e.preventDefault()
+  const stop=makeBtn('mt-sm','🚌','mtBus')
+  topBar.append(stop)
+  bindTap(stop,()=>{if(active)cityLife.transport()})
 
   // Right-bottom on-foot action cluster
   const footBox = document.createElement('div');

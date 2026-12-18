@@ -173,9 +173,9 @@ const transit=(()=>{
    const dx=x-p.x,dz=z-p.z,d=dx*v.x+dz*v.z
    return d>0&&d<8.5+b.speed*b.speed/7&&Math.abs(dx*v.z-dz*v.x)<1.89
   }
-  const obstacle=(!level&&!cityState.busRide&&ahead(pos.x,pos.z))||cityVehicles.some(c=>ahead(c.x,c.z))||trafficCars.some(c=>ahead(c.mesh.position.x,c.mesh.position.z))
+  const obstacle=(!level&&!cityState.busRide&&ahead(pos.x,pos.z))||cityVehicles.some(c=>ahead(c.x,c.z))||trafficCars.some((c,i)=>(i<8||streetLife.rush)&&ahead(c.mesh.position.x,c.mesh.position.z))
   const manual=cityLife.driver&&cityState.busRide===b
-  const limit=manual?(keys.KeyS||keys.Space?0:keys.KeyW?12:Math.max(0,b.speed-dt)):10
+  const limit=manual?(keys.KeyS||keys.Space||touchInput.brake?0:keys.KeyW||touchInput.gas>0?12:Math.max(0,b.speed-dt)):10
   const goal=obstacle||now<b.until?0:Math.min(limit,Math.sqrt(5*gap))
   b.speed+=T.MathUtils.clamp(goal-b.speed,-dt*4,dt*1.9)
   const step=Math.min(gap,b.speed*dt)
@@ -195,9 +195,9 @@ const transit=(()=>{
     [[-16,66],[16,66],[36,62],[36,10],[21,10],[21,62]],
     [[16,66],[-16,66],[-36,62],[-36,10],[-21,10],[-21,62]],
    ]
-   for(let i=0;i<20;i++){
+   for(let i=0;i<36;i++){
     const g=buildAAACharacterMesh({gender:i%2?'male':'female',style:i,fit:i%3?'casual':'coat'},true).group
-    if(i>=12){
+    if(i>=12&&i<20){
      const rt=walkRoutes[(i-12)%walkRoutes.length]
      const wpIdx=((i-12)*2)%rt.length
      const [sx,sz]=rt[wpIdx]
@@ -214,13 +214,8 @@ const transit=(()=>{
    })||trafficCars.some(c=>Math.hypot(c.mesh.position.x-x,c.mesh.position.z-z)<2.5)
   }
   students.forEach((g,i)=>{
-   if(i<12){
-    const s=stops[i>>1].stop
-    const p=s.localToWorld(new T.Vector3(i%2?1.1:-1.1,0,.65))
-    g.visible=!level&&Math.hypot(p.x-pos.x,p.z-pos.z)<68
-    if(!g.visible)return
-    g.position.set(p.x,.13,p.z);g.rotation.y=s.rotation.y
-    animatePerson(g,t+i)
+   if(i<12||i>=20){
+    streetLife.passenger(g,i,stops[(i<12?i:i-8)>>1],t,animatePerson)
     return
    }
    const w=g.userData.walker
@@ -235,7 +230,7 @@ const transit=(()=>{
    let moved=0
    if(t>=w.pauseUntil){
     const baseAng=Math.atan2(dx,dz)
-    const step=w.speed*dt
+    const step=w.speed*dt*(streetLife.morning&&dz<0?1.55:1)
     let chosen=null
     for(const da of [0,.45,-.45,.95,-.95,1.45,-1.45]){
      const ang=baseAng+da
@@ -279,7 +274,7 @@ const transit=(()=>{
    const swing=moved>0?.42:0
    g.userData.motion.limbs.forEach((l,k)=>l.rotation.x=Math.sin(w.phase)*(k===0||k===3?swing:-swing))
   })
-  const list=[...people,...extras,...students].filter(g=>g.visible&&g.position.y<1)
+  const list=[...people,...extras,...students.slice(12,20)].filter(g=>g.visible&&g.position.y<1)
   for(const g of list){
    const p=g.position,last=g.userData.safe
    if(!occupied(p.x,p.z))continue

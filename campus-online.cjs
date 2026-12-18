@@ -115,11 +115,53 @@ async function admin(req,res,rooms){
    if(req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return reply(403,{})
    let body='';for await(const chunk of req){body+=chunk;if(body.length>3000)return reply(413,{})}
    const m=JSON.parse(body),room=rooms.get(m.room),target=room?.players.get(m.id)
-   if(!room)return reply(404,{})
    const text=clean(m.text)
-   if(m.op==='announce'&&text)all(room,{op:'note',text})
-   else if(m.op==='climate'&&['clear','rain','snow'].includes(m.weather)&&['day','night','auto'].includes(m.period))all(room,{op:'climate',weather:m.weather,period:m.period})
+   if(['bonus','stipend','credit','debit'].includes(m.op)){
+    const everyone=m.op==='stipend'||m.op==='bonus'
+    if(!everyone&&!target?.accountId)return reply(404,{})
+    const recipient=everyone?null:target.accountId
+    const result=await store.payout({id:m.requestId,by:who.rec.id,target:recipient,kind:m.op,amount:m.amount})
+    for(const r of rooms.values())for(const c of r.players.values())if(!recipient||c.accountId===recipient){
+     c.wallet=Math.max(0,c.wallet+result.entry.delta);send(c,{op:'wallet'})
+    }
+    audit.unshift({by:who.rec.id.slice(0,8),at:Date.now(),op:m.op+' '+result.entry.delta,target:everyone?result.count+' hisob':target.state.name})
+    audit.length=Math.min(audit.length,100)
+    return reply(200,{paid:result.count})
+   }
+   if(m.op==='unban'&&bans.has(m.banId))bans.delete(m.banId)
+   else if(m.op==='broadcast'&&text){for(const r of rooms.values())all(r,{op:'note',text})}
+   else if(!room)return reply(404,{})
+   else if(m.op==='fleetAdd'){
+    const sample=room.cars.find(c=>c.key===m.model)
+    const spot=[[27.26,-635.7,-3.14],[27.25,-651.7,-3.14],[14.91,-619.67,0],[27.23,-667.7,-3.14],[14.31,-598.48,0],[14.29,-578.53,0]].find(([x,z])=>room.cars.every(c=>Math.hypot(x-c.x,z-c.z)>6))
+    if(!sample||!spot||room.cars.length>=19)return reply(409,{})
+    const car={id:'extra_'+crypto.randomBytes(5).toString('hex'),key:m.model,x:spot[0],z:spot[1],yaw:spot[2],speed:0,steer:0,locked:false,owner:null,seats:[null,null,null,null]}
+    room.cars.push(car);all(room,{op:'fleetAdd',car})
+   }
+   else if(m.op==='fleetRemove'){
+    const i=room.cars.findIndex(c=>c.id===m.vehicle&&c.id.startsWith('extra_')&&!c.seats.some(Boolean))
+    if(i<0)return reply(409,{})
+    room.cars.splice(i,1);all(room,{op:'fleetRemove',id:m.vehicle})
+   }
+   else if(m.op==='fly'){
+    const me=[...room.players.values()].find(c=>c.accountId===who.rec.id)
+    if(!me)return reply(409,{})
+    send(me,{op:'fly'})
+   }
+   else if(m.op==='event'){
+    state(room).festival={start:Date.now(),until:Date.now()+300000};sync(room)
+    all(room,{op:'note',text:'Campus Festival boshlandi!'})
+   }
+   else if(m.op==='announce'&&text)all(room,{op:'note',text})
+   else if(m.op==='bring'||m.op==='goto'||m.op==='watch'){
+    const me=[...room.players.values()].find(c=>c.accountId===who.rec.id)
+    if(!me||!target||me===target||m.op==='bring'&&target.moderator)return reply(409,{})
+    const dest=m.op==='bring'?me:target
+    send(m.op==='bring'?target:me,{op:m.op==='watch'?'watch':'warp',id:m.id,x:dest.state.x,z:dest.state.z,level:dest.state.level})
+   }
+   else if(m.op==='climate'&&['clear','rain','snow'].includes(m.weather)&&['day','night','auto'].includes(m.period))all(room,{op:'climate',weather:m.weather,period:m.period,season:['Avto','Bahor','Yoz','Kuz','Qish'].includes(m.season)?m.season:'Avto'})
    else if(!target||target.moderator)return reply(403,{})
+   else if(m.op==='freeze'||m.op==='thaw'){target.frozen=m.op==='freeze';send(target,{op:'freeze',on:target.frozen})}
    else if(m.op==='kick')target.ws.close(4003,'Moderator')
    else if(m.op==='mute'){const minutes=[5,10,30,60].includes(m.minutes)?m.minutes:10;target.mutedUntil=Date.now()+minutes*60000;note(target,minutes+' daqiqaga chat cheklangan')}
    else if(m.op==='unmute'){target.mutedUntil=0;note(target,'Chat cheklovi olib tashlandi')}
@@ -129,7 +171,7 @@ async function admin(req,res,rooms){
    audit.unshift({by:who.rec.id.slice(0,8),at:Date.now(),op:m.op,room:m.room,target:target?.state.name})
    audit.length=Math.min(audit.length,100)
   }else if(req.method!=='GET')return reply(405,{})
-  reply(200,{audit,rooms:[...rooms].map(([name,r])=>({name,reports:r.reports||[],players:[...r.players].map(([id,{state:s,mutedUntil}])=>({id,muted:mutedUntil>Date.now(),name:s.name,x:s.x,z:s.z,level:s.level}))}))})
+  reply(200,{audit,bans:[...bans].filter(([,t])=>t>Date.now()).map(([id])=>id),uptime:Math.round(process.uptime()),ram:Math.round(process.memoryUsage().rss/1048576),rooms:[...rooms].map(([name,r])=>({name,cars:r.cars.map(({id,key,x,z})=>({id,key,x,z})),reports:r.reports||[],players:[...r.players].map(([id,{state:s,mutedUntil}])=>({id,muted:mutedUntil>Date.now(),ping:s.ping,name:s.name,x:s.x,z:s.z,level:s.level}))}))})
  }catch{reply(400,{})}
 }
 module.exports={handle,leave,tick,sync,admin,isAdmin,banned:id=>bans.get(id)>Date.now()}

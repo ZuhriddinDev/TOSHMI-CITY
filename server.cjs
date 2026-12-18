@@ -587,6 +587,7 @@ wss.on('connection', (ws, req) => {
     const client = room.players.get(id);
     if (!client) return;
 
+    if(client.frozen&&['state','car_drive','ball_kick'].includes(msg.type))return
     if(client.mutedUntil>now&&!['state','ping_req','car_drive','car_exit','ball_kick'].includes(msg.type))return
     if(msg.type==='live')return online.handle(room,id,msg,now)
     if(msg.type==='campus')return community.handle(room,id,msg,now)

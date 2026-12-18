@@ -1,0 +1,28 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+;(async()=>{
+ const b=await chromium.launch({channel:'msedge'})
+ try{
+  const p=await b.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
+  const errors=[]
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  await p.goto(require('url').pathToFileURL(require('path').resolve('index.html')).href)
+  await p.waitForSelector('body[data-ready=yes]',{timeout:90000})
+  await p.tap('#play')
+  await p.tap('#mtQuick')
+  await p.waitForSelector('#quickFind')
+  await p.tap('#campusPanel [aria-label="Yopish"]')
+  await p.tap('#mtBus')
+  await p.waitForSelector('.routeList')
+  await p.tap('#campusPanel [aria-label="Yopish"]')
+  await p.tap('#mtPhone')
+  await p.getByText('T-University',{exact:true}).tap()
+  await p.getByText('Elektron kutubxona',{exact:true}).tap()
+  await p.tap('#campusPanel [aria-label="Yopish"]')
+  await p.setViewportSize({width:390,height:844})
+  await p.tap('#mtPhone')
+  await p.getByText('T-Transport',{exact:true}).tap()
+  await p.waitForSelector('.routeList')
+  assert.deepEqual(errors,[])
+  console.log('Touch landscape and portrait, F6, bus, phone and library OK')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

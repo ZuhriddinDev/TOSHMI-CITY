@@ -4,9 +4,27 @@ const account=(()=>{
  let busy=false,playing=false,leaving=false
  const el=id=>document.getElementById(id)
  function status(text){const box=el('accountResult');if(box)box.textContent=text}
+ let checking=false
+ function syncWallet(data){
+  if(!ses||!Number.isSafeInteger(data.awardNet))return
+  const diff=data.awardNet-ses.awardNet
+  ses.awardNet=data.awardNet;ses.sms=data.sms
+  if(diff){addBankTx('Admin · SMS',diff);savePhone()}
+  const last=ses.sms[0],key='smsSeen:'+ses.id
+  if(last&&localStorage.getItem(key)!==last.id){
+   showToast('SMS · '+last.text+' · '+last.delta.toLocaleString('uz-UZ')+' so‘m')
+   localStorage.setItem(key,last.id)
+  }
+ }
+ async function wallet(){
+  if(!ses||checking||leaving)return
+  checking=true
+  try{syncWallet(await request({op:'wallet',id:ses.id}))}catch{}finally{checking=false}
+ }
  async function request(msg){
   const res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg),keepalive:true})
   const data=await res.json()
+  if(res.status===409)syncWallet(data)
   if(!res.ok)throw Error(data.error||'Ulanish xatosi')
   return data
  }
@@ -43,7 +61,7 @@ const account=(()=>{
   if(saving)return saving
   const data=snapshot(),json=JSON.stringify(data)
   if(json===lastSave)return true
-  saving=request({op:'save',id:ses.id,profile:data}).then(()=>{
+  saving=request({op:'save',awardNet:ses.awardNet,id:ses.id,profile:data}).then(()=>{
    lastSave=json;status('Saqlandi · '+new Date().toLocaleTimeString('uz-UZ'));return true
   }).catch(e=>{status(e.message);el('loginButton').textContent='Saqlanmadi · Profil';return false})
   try{return await saving}finally{saving=null}
@@ -150,12 +168,12 @@ const account=(()=>{
     const timer=setInterval(()=>{if(document.body.dataset.ready==='yes'){clearInterval(timer);el('character').click()}},200)
    }
    el('saveStyle').addEventListener('click',()=>setTimeout(save,0))
-   setInterval(save,20000)
+   setInterval(save,20000);setInterval(()=>{if(!document.hidden)wallet()},15000);setTimeout(()=>syncWallet(ses),1200)
    document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
    addEventListener('pagehide',save)
   }
  }
- return {setup,ui,resume,save,grade:(k,n)=>{if(p)p.grades[k]=Math.max(p.grades[k]||0,n)},
+ return {wallet,setup,ui,resume,save,grade:(k,n)=>{if(p)p.grades[k]=Math.max(p.grades[k]||0,n)},
   car:(k,name)=>{if(p)p.garage[k]=name||k},
   contact:(id,name)=>{if(p&&id&&!p.contacts.some(x=>x.startsWith(id+'|')))p.contacts.push(id+'|'+name.slice(0,17))}}
 })()

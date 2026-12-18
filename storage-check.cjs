@@ -4,6 +4,8 @@ const db=new PGlite()
 // Exercise the actual PostgreSQL queries without opening a network connection.
 require('pg').Pool=class {
  on(){}
+ async connect(){return this}
+ release(){}
  async query(sql,params){
   if(sql.includes(';'))return db.exec(sql)
   const result=await db.query(sql,params)
@@ -28,5 +30,15 @@ const store=require('./storage.cjs')
  const result=await db.query("SELECT previous FROM tc_accounts WHERE login='demo'")
  assert.equal(result.rows[0].previous.profile.xp,10)
  assert.equal((await db.query('SELECT profile FROM tc_daily')).rows[0].profile.xp,27)
+ await store.create('offline',{id:b,profile:{balance:250}})
+ const credit={id:require('node:crypto').randomUUID(),amount:5000,by:a,target:null,kind:'stipend'}
+ assert.equal((await store.payout(credit)).count,2)
+ await assert.rejects(store.payout(credit),/Duplicate/)
+ const saved=await store.read('offline')
+ assert.equal(saved.profile.balance,5250);assert.equal(saved.sms.length,1)
+ assert.equal((await store.read('demo')).profile.balance,255000)
+ await assert.rejects(store.payout({...credit,target:b,id:require('node:crypto').randomUUID(),amount:5300,kind:'debit'}),/Balance limit/)
+ assert.equal((await store.read('offline')).profile.balance,5250)
+ console.log('Postgres stipend, duplicate, rollback, offline SMS OK')
  console.log('Postgres create, save, previous snapshot, conflict and duplicate checks OK')
 })().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>db.close())

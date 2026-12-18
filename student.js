@@ -11,6 +11,8 @@ const student=(()=>{
  const name=id=>id===mpState.id?mpState.name:mpState.players.get(id)?.state.name||'—'
  function receive(m){
   if(m.op==='debit'){addBankTx('T-Pay',-m.amount);showToast('Pul o‘tkazildi');if(mobile.open)renderPhoneApp('bank')}
+  if(m.op==='wallet')return account.wallet()
+  if(living.command(m))return
   if(m.op==='note'){if(dlg.open)line(m.text,'accent');else showToast(m.text)}
   if(m.op==='mail'&&campus.current==='social'){
    if(!m.list.length)line('Yangi xabar yo‘q')
@@ -30,7 +32,7 @@ const student=(()=>{
    showToast('Ovozli xabar · '+m.name)
    if(campus.current==='messages')voiceBox(m.from)
   }
-  if(m.op==='climate'){prefs.weather=m.weather;prefs.period=m.period;apply();showToast('Xona ob-havosi yangilandi')}
+  if(m.op==='climate'){prefs.weather=m.weather;prefs.period=m.period;prefs.season=m.season;apply();showToast('Xona ob-havosi yangilandi')}
   if(m.op==='result'){showToast(m.text);if(m.won)reward('Shifokor kubogi',100)}
   if(m.op==='sync'){
    state=m;offset=m.time-Date.now()
@@ -65,10 +67,11 @@ const student=(()=>{
   const me=mpState.id,s=state,p=window.tcSession?.profile
   line(mpState.faculty+' · '+mpState.course+' · '+(p?.identity?.group||'Guruh tanlanmagan'))
   button('Talaba ID',campus.card)
+  button('Davomat',living.attendance);button('Elektron kutubxona',living.library)
   button('Dars jadvali',()=>{end();openPhone('uni')})
   if(p)for(const [k,v] of Object.entries(p.grades))line(k+' · '+v+(k==='Anatomiya'?'%':' / 10'))
   if(p?.grades.Anatomiya>=80&&p.grades.Zakovat>=7){
-   button('Virtual diplom',()=>{panel('TOSHMI CITY · Virtual diplom','award');line(p.identity.full,'studentId');line(mpState.faculty+' · O‘yin ichidagi yutuq');reward('Bitiruvchi',100)})
+   button('Virtual diplom',()=>{panel('TOSHMI CITY · Virtual diplom','award');line(p.identity.full,'studentId');line(mpState.faculty+' · O‘yin ichidagi yutuq');reward('Bitiruvchi',100);button('Bitiruv marosimi',()=>living.graduate(p.identity.name))})
   }else line('Virtual diplom · Anatomiya 80% va Zakovat 7/10')
   if(!mpState.connected)return line('Jonli dars va saylov uchun Multiplayerga kiring.')
   line('Dars boshlovchisi · '+(s.teacher?name(s.teacher):'Bo‘sh'))

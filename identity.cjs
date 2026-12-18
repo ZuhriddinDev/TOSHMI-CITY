@@ -15,7 +15,7 @@ function fields(obj){
 function profile(src){
  const p=accounts.safeProfile(src)
  p.medals=p.medals.map(clean)
- for(const key of ['identity','look','settings','opts','position','grades','unlocked','floors','garage'])p[key]=fields(src?.[key])
+ for(const key of ['identity','look','settings','opts','position','grades','unlocked','floors','garage','attendance','os'])p[key]=fields(src?.[key])
  for(const key of ['bag','contacts'])p[key]=Array.isArray(src?.[key])?src[key].map(clean).filter(Boolean).slice(0,100):[]
  if(Array.isArray(src?.delivery?.items)&&Number.isFinite(src.delivery.at))p.delivery={items:src.delivery.items.slice(0,12).map(clean),at:src.delivery.at}
  p.cars={}
@@ -39,7 +39,7 @@ async function session(req){
  return {user,rec}
 }
 function view({user,rec}){
- return {id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:!!process.env.TOSHMI_ADMIN_ID&&rec.id===process.env.TOSHMI_ADMIN_ID}
+ return {awardNet:rec.awardNet||0,sms:rec.sms||[],id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:!!process.env.TOSHMI_ADMIN_ID&&rec.id===process.env.TOSHMI_ADMIN_ID}
 }
 async function page(req,res,file){
  res.setHeader('Cache-Control','private, no-store')
@@ -64,15 +64,19 @@ async function api(req,res){
   for await(const chunk of req){body+=chunk;if(body.length>48000)return fail('Ma’lumot juda katta',413)}
   const msg=JSON.parse(body)
   const cookie=(value,age)=>res.setHeader('Set-Cookie','tc_login='+value+'; HttpOnly; SameSite=Lax; Path=/'+(process.env.RENDER||req.headers.origin.startsWith('https:')?'; Secure':'')+(age==null?'':'; Max-Age='+age))
-  if(['logout','save'].includes(msg.op)){
+  if(['wallet','logout','save'].includes(msg.op)){
    const who=await session(req)
    if(msg.op==='logout')cookie('',0)
    if(!who||who.rec.id!==msg.id)return fail('Hisob o‘zgardi. Qayta kiring.',401)
    const {user,rec}=who
+   if(msg.op==='wallet')return reply({awardNet:rec.awardNet||0,sms:rec.sms||[]})
    if(locks.has(user))return fail('Biroz kuting',409)
    locks.add(user);locked=user
    if(msg.op==='logout')delete rec.session
-   else rec.profile=profile(msg.profile)
+   else {
+    rec.profile=profile(msg.profile)
+    if((rec.awardNet||0)!==(msg.awardNet??0))return reply({error:'Balans yangilandi',awardNet:rec.awardNet||0,sms:rec.sms||[]},409)
+   }
    await store.update(user,rec,msg.op==='save')
    return reply({ok:true})
   }
