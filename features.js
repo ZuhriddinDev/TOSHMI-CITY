@@ -943,7 +943,7 @@ function getCarOccupiedCount(car) {
 }
 
 function toggleNearestCarLock() {
- const target = cityState.vehicle || cityVehicles.find(c => c.glbKey && Math.hypot(pos.x - c.x, pos.z - c.z) < 5.5);
+ const target = cityState.vehicle || nearestParkedCar();
  if (!target || !target.glbKey) return false;
  if (typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
   mpState.ws.send(JSON.stringify({ type: 'car_lock', carId: target.id }));
@@ -959,6 +959,8 @@ function applyServerCarUpdate(carData) {
  const c = cityVehicles.find(v => v.id === carData.id);
  if (!c) return;
  c.x = carData.x; c.z = carData.z; c.yaw = carData.yaw;
+ c.targetX=c.targetZ=c.targetYaw=null
+ c.mesh.position.set(c.x,0,c.z);c.mesh.rotation.y=c.yaw
  c.speed = carData.speed || 0; c.steer = carData.steer || 0;
  c.locked = !!carData.locked; c.owner = carData.owner;
  c.seats = carData.seats.slice(0, 4);

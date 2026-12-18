@@ -913,6 +913,13 @@ function mpConnect(opts = {},retry=0) {
    mpState.blackboard = msg.blackboard;
    redrawLiveBlackboard();
    showToast('401-xona doskasi yangilandi!');
+  } else if(msg.type==='taxi_ready'){
+   const v=cityVehicles.find(c=>c.id===msg.car.id)||createGLBCarObject(msg.car)
+   if(msg.car.requester===mpState.id){
+    if(msg.price)addBankTx('Taksi · '+v.spec.label,-msg.price)
+    loadRealGLBForCar(v,true)
+    destination=[v.x,v.z,v.spec.label,0];route();showToast(v.spec.label+' · GPS · F bilan mining')
+   }
   } else if (msg.type === 'car_update' && msg.car && typeof applyServerCarUpdate === 'function') {
    applyServerCarUpdate(msg.car);
   } else if (msg.type === 'car_state' && typeof applyServerCarState === 'function') {

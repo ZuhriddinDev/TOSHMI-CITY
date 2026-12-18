@@ -310,7 +310,7 @@ const cityPlus=(()=>{
  function key(e){
   if(ride||liftMenu||cityState.drone)return false
   const v=cityState.vehicle
-  if(e.code==='KeyF'){if(!e.repeat&&(!level||v)&&!cityState.interior)cityPlayInteract(true);return true}
+  if(e.code==='KeyF'){if(!e.repeat&&(!level||v)&&!cityState.interior&&!cityPlayInteract(true))showToast("Mashinaga yaqinlashing · F");return true}
   if(!v&&!level&&e.code==='KeyE'&&Math.hypot(pos.x-13,pos.z-67)<2.7){openPhone('bank');return true}
   if(!v){
    if(e.code==='KeyZ'&&!e.repeat){third=true;car.shoulder=!car.shoulder;return true}

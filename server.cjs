@@ -97,7 +97,7 @@ const CAR_KEYS = [
   'escalade', 'spark', 'gentra', 'k5', 'e55', 'nexia2', 'porsche911',
 ];
 
-function createRoomCars() {
+function parkingSpots() {
   // 20 verified real OSM roadside curb parking spots along Shifokor ko'cha & Shifokorlar 2-ko'chasi (>125m away from Shifokor Stadium)
   const spots = [
     [14.34, 99.76, -1.328], [-1.19, 103.61, -1.328], [-16.72, 107.46, -1.328],
@@ -108,6 +108,10 @@ function createRoomCars() {
     [14.31, -598.48, -0.015], [14.29, -578.53, 0.019], [27.22, -683.7, -3.141],
     [28.44, -564.59, -3.12], [27.21, -699.7, -3.141],
   ];
+  return spots
+}
+function createRoomCars() {
+  const spots=parkingSpots()
   // Shuffle front campus curb spots (first 11) and dorm curb spots (last 9) separately so cars are always well-distributed along real curbs
   const front = spots.slice(0, 11);
   const dorm = spots.slice(11);
@@ -673,9 +677,29 @@ wss.on('connection', (ws, req) => {
       if (!body) return;
       room.blackboard = { title, body, author: `${client.state.name} (${client.state.faculty})`, time: tashkentClock() };
       broadcast(roomId, { type: 'blackboard', blackboard: room.blackboard });
+    } else if(msg.type==='taxi_call'){
+      const deny=reason=>ws.send(JSON.stringify({type:'car_denied',reason}))
+      const index=CAR_KEYS.indexOf(msg.key)
+      const price=[20000,35000,32000,24000,26000,38000,36000,10000,13000,22000,28000,11000,45000][index]
+      if(index<0||client.frozen||client.wallet<price)return deny('Buyurtma rad etildi. Balansni tekshiring.')
+      if(limits.taxi&&now-limits.taxi<2000)return deny('Biroz kuting')
+      limits.taxi=now
+      const existing=room.cars.find(c=>c.requester===id)
+      if(existing){
+        if(existing.key!==msg.key)return deny('Avvalgi taksi band. Avval undan foydalaning.')
+        return ws.send(JSON.stringify({type:'taxi_ready',car:existing,price:0}))
+      }
+      const distance=([x,z])=>Math.hypot(x-client.state.x,z-client.state.z)
+      const spot=parkingSpots().sort((a,b)=>distance(a)-distance(b)).find(p=>distance(p)<180&&room.cars.every(c=>Math.hypot(p[0]-c.x,p[1]-c.z)>5.6))
+      if(!spot)return deny('Yaqin atrofda bo‘sh parkovka yo‘q')
+      const [x,z,yaw]=spot
+      const car={id:'taxi_'+id,key:msg.key,x,z,yaw,requester:id,isTaxi:true,owner:id,locked:true,speed:0,steer:0,seats:[null,null,null,null]}
+      room.cars.push(car);client.wallet-=price
+      broadcast(roomId,{type:'taxi_ready',car,price},id)
+      ws.send(JSON.stringify({type:'taxi_ready',car,price}))
     } else if (msg.type === 'car_enter') {
       const car = room.cars.find(c => c.id === String(msg.carId || ''));
-      if (!car) return;
+      if (!car) return ws.send(JSON.stringify({type:'car_denied',reason:'Mashina topilmadi. Xonaga qayta kiring.'}));
       if (car.locked && car.owner && car.owner !== id) {
         ws.send(JSON.stringify({ type: 'car_denied', carId: car.id, reason: 'Mashina qulflangan 🔒' }));
         return;
@@ -832,6 +856,14 @@ wss.on('connection', (ws, req) => {
           car.seats[idx] = null;
           if (idx === 0) car.speed = 0;
           broadcast(roomId, { type: 'car_update', car });
+        }
+      }
+      for(const car of room.cars.slice()){
+        if(car.requester===id&&!car.seats.some(Boolean)){
+         room.cars.splice(room.cars.indexOf(car),1)
+         broadcast(roomId,{type:'live',op:'fleetRemove',id:car.id})
+        }else if(car.owner===id){
+         car.locked=false;car.owner=null;broadcast(roomId,{type:'car_update',car})
         }
       }
       accounts.close(room.players.get(id));online.leave(room,id);community.leave(room,id)

@@ -245,12 +245,14 @@ const student=(()=>{
   const data=vehicle(v)
   const speed=Math.abs(cityState.speed)
   data.energy=Math.max(0,data.energy-speed*dt*(.0018+speed*.00008))
-  if(!mpState.connected){data.x=v.x;data.z=v.z;data.yaw=v.yaw}
+  if(!mpState.connected&&!v.isTaxi){data.x=v.x;data.z=v.z;data.yaw=v.yaw}
   return data.energy>0?gas:0
  }
  function vehicle(v){
   const map=campus.profile.cars??={}
-  return map[v.glbKey]??={energy:100}
+  const data=map[v.glbKey]??={}
+  if(!Number.isFinite(data.energy))data.energy=100
+  return data
  }
  function carPanel(v){
   panel(v.spec.label,'car')
@@ -339,7 +341,13 @@ const student=(()=>{
    if(!d)continue
    if(!car.restored){
     car.restored=true
-    if(!mpState.connected&&car!==v&&Number.isFinite(d.x)&&Number.isFinite(d.z)&&!blocked(d.x,d.z,0)){car.x=d.x;car.z=d.z;car.yaw=d.yaw||0}
+    if(!mpState.connected&&!car.isTaxi&&car!==v&&Number.isFinite(d.x)&&Number.isFinite(d.z)){
+     const angle=Number.isFinite(d.yaw)?d.yaw:0
+     if(safeCarSpot(d.x,d.z,angle,car)){
+      car.x=d.x;car.z=d.z;car.yaw=angle
+      car.mesh.position.set(car.x,0,car.z);car.mesh.rotation.y=angle
+     }
+    }
     paint(car,d)
    }
    if(car.bodyRig&&d.color&&car.customRig!==car.bodyRig)paint(car,d)

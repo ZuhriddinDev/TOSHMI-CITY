@@ -658,13 +658,23 @@ function addBankTx(text, amount) {
  savePhone();
 }
 
+function safeCarSpot(x,z,angle,ignore=null){
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1800||Math.abs(z)>1800)return false
+ if(cityVehicles.some(c=>c!==ignore&&Math.hypot(c.x-x,c.z-z)<5.6))return false
+ const sn=Math.sin(angle),cs=Math.cos(angle)
+ for(const p of [-2.25,0,2.25])for(const q of [-.88,0,.88]){
+  if(blocked(x+sn*p+cs*q,z+cs*p-sn*q,0))return false
+ }
+ return true
+}
+
 function findClearCurbNear(px, pz) {
  // Pick nearest safe exterior road curb or unblocked ground spot (never inside building/stadium)
  if (typeof CURB_PARKING_SPOTS !== 'undefined') {
   let best = null, bestD = Infinity;
   for (const s of CURB_PARKING_SPOTS) {
    const d = Math.hypot(s[0] - px, s[1] - pz);
-   if (d < bestD) { bestD = d; best = s; }
+   if (d < bestD && safeCarSpot(...s)) { bestD = d; best = s; }
   }
   if (best && bestD < 85) return [best[0], best[1], best[2]];
  }
@@ -672,10 +682,10 @@ function findClearCurbNear(px, pz) {
   for (let a = 0; a < 8; a++) {
    const ang = yaw + Math.PI + a * (Math.PI / 4);
    const cx = px + Math.sin(ang) * dist, cz = pz + Math.cos(ang) * dist;
-   if (!blocked(cx, cz, 0)) return [cx, cz, yaw + Math.PI / 2];
+   if (safeCarSpot(cx,cz,yaw+Math.PI/2)) return [cx, cz, yaw + Math.PI / 2];
   }
  }
- return [14.34, 99.76, -1.328];
+ return null;
 }
 
 function summonTaxi(glbKey, destZone = null) {
@@ -686,8 +696,8 @@ function summonTaxi(glbKey, destZone = null) {
   showToast('Bank hisobingizda mablag‘ yetarli emas!');
   return false;
  }
- addBankTx('Taksi (' + meta.label + ')', -price);
  if (destZone) {
+  addBankTx('Taksi (' + meta.label + ')', -price);
   let [x, z, , f = 0] = destZone;
   if (destZone === zones[0]) z += 5.5;
   if (cityState.interior) exitInterior();
@@ -700,12 +710,20 @@ function summonTaxi(glbKey, destZone = null) {
  }
  // Summon a REAL 3D .glb car (never a 4-corner boxy model!)
  if (cityState.interior) exitInterior();
- const [sx, sz, syaw] = findClearCurbNear(pos.x, pos.z);
+ if(mpState.connected){
+  if(mpState.ws?.readyState!==1)return false
+  mpState.ws.send(JSON.stringify({type:'taxi_call',key:glbKey}))
+  closePhone();return true
+ }
+ const spot=findClearCurbNear(pos.x,pos.z)
+ if(!spot){showToast('Bo‘sh joy topilmadi. Yo‘lga yaqinlashing.');return false}
+ const [sx,sz,syaw]=spot;
  const car = typeof createGLBCarObject === 'function'
   ? createGLBCarObject({ id: 'taxi_' + Date.now(), key: glbKey, x: sx, z: sz, yaw: syaw, isTaxi: true })
   : null;
  if (car && typeof loadRealGLBForCar === 'function') loadRealGLBForCar(car, true);
  if (car) {
+  addBankTx('Taksi (' + meta.label + ')', -price);
   destination = [sx, sz, meta.label + ' (Taksi)', 0];
   route();
  }
@@ -1079,9 +1097,15 @@ function cityPlayBlocked(x, z) {
  return false;
 }
 
+function nearestParkedCar(){
+ let best=null,range=4.2
+ for(const c of cityVehicles){
+  const dist=Math.hypot(pos.x-c.mesh.position.x,pos.z-c.mesh.position.z)
+  if(dist<range){range=dist;best=c}
+ }
+ return best
+}
 function cityPlayInteract(transportOnly=false) {
- const parked=()=>cityVehicles.filter(c=>Math.hypot(pos.x-c.x,pos.z-c.z)<4.2)
-  .sort((a,b)=>Math.hypot(pos.x-a.x,pos.z-a.z)-Math.hypot(pos.x-b.x,pos.z-b.z))[0]
  // 0. Live Foye E'LONLAR notice board, 102 3D Anatomy Atlas & 401 TDTU Zakovat / Blackboard
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0 && typeof openNoticeBoardModal === 'function') {
   openNoticeBoardModal();
@@ -1140,7 +1164,7 @@ function cityPlayInteract(transportOnly=false) {
  // 4. Board nearby bus
  if (!level) {
   const bus = cityBuses.find(b => cityLife.atStop(b)>=0 && Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
-  if (bus) {
+  if (bus && !(transportOnly&&nearestParkedCar())) {
    cityState.busRide = bus;cityLife.board();
    seated = false;
    showToast(bus.label + ' ga chiqdingiz (tushish: F yoki E)');
@@ -1150,13 +1174,14 @@ function cityPlayInteract(transportOnly=false) {
 
  // 5. Enter nearby parked/summoned/GLB vehicle (up to 4 students in 1 car!)
  if (!level) {
-  const v = parked();
+  const v = nearestParkedCar();
   if (v) {
    if (v.locked && (!mpState?.connected || (v.owner && v.owner !== mpState.id))) {
     showToast(`🔒 ${v.spec.label} qulflangan!`);
     return true;
    }
    if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
+    showToast(v.spec.label+' · Ulanmoqda…')
     mpState.ws.send(JSON.stringify({ type: 'car_enter', carId: v.id }));
     return true;
    }
@@ -1249,8 +1274,8 @@ function cityPlayHint() {
   const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
   if (door) return 'E · ' + door.name + ' ichiga kirish';
   const bus = cityBuses.find(b => cityLife.atStop(b)>=0 && Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
-  if (bus) return 'E · ' + bus.label + ' ga chiqish';
-  const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 4.2);
+  if (bus&&!nearestParkedCar()) return 'E · ' + bus.label + ' ga chiqish';
+  const v = nearestParkedCar();
   if (v) {
    const occ = typeof getCarOccupiedCount === 'function' && v.glbKey ? ` (${occCount(v)}/4)` : '';
    const lk = v.locked ? ' 🔒' : '';
