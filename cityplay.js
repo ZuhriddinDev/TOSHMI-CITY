@@ -1103,12 +1103,7 @@ function cityPlayInteract(transportOnly=false) {
 
  // 2. Exit current vehicle or bus
  if (cityState.busRide) {
-  const b = cityState.busRide;
-  cityState.busRide = null;cityLife.unseat();
-  const a=b.mesh.rotation.y
-  pos.set(b.mesh.position.x-3.5*Math.cos(a),1.72,b.mesh.position.z+3.5*Math.sin(a))
-  showToast('Avtobusdan tushdingiz');
-  return true;
+  cityLife.disembark();return true;
  }
  if (cityState.vehicle) {
   const v = cityState.vehicle;
@@ -1131,8 +1126,8 @@ function cityPlayInteract(transportOnly=false) {
 
  // 4. Board nearby bus
  if (!level) {
-  const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
-  if (bus&&!(transportOnly&&parked())) {
+  const bus = cityBuses.find(b => cityLife.atStop(b)>=0 && Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
+  if (bus) {
    cityState.busRide = bus;cityLife.board();
    seated = false;
    showToast(bus.label + ' ga chiqdingiz (tushish: F yoki E)');
@@ -1232,7 +1227,7 @@ function cityPlayHint() {
   if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) return 'E · ' + cityState.interior.item + (cityState.interior.price ? ' (' + cityState.interior.price.toLocaleString('uz-UZ') + ' so‘m)' : '');
   return '';
  }
- if (cityState.busRide) return 'F · Avtobusdan tushish';
+ if (cityState.busRide) return 'F · Bekatda tushish　T · Bekat tanlash';
  if (cityState.vehicle) return '';
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0) return 'E · Foye E’lonlar taxtasi (jonli)';
  if (level === 0 && Math.hypot(pos.x - 15, pos.z + 9.2) < 3.8) return 'E · 102 Anatomiya 3D Atlasi (Yurak / Skelet)';
@@ -1240,7 +1235,7 @@ function cityPlayHint() {
  if (!level) {
   const door = enterableDoors.find(d => Math.hypot(pos.x - d.doorX, pos.z - d.doorZ) < 2.6);
   if (door) return 'E · ' + door.name + ' ichiga kirish';
-  const bus = cityBuses.find(b => Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
+  const bus = cityBuses.find(b => cityLife.atStop(b)>=0 && Math.hypot(pos.x - b.mesh.position.x, pos.z - b.mesh.position.z) < 7.5);
   if (bus) return 'E · ' + bus.label + ' ga chiqish';
   const v = cityVehicles.find(c => Math.hypot(pos.x - c.x, pos.z - c.z) < 4.2);
   if (v) {
@@ -1389,7 +1384,7 @@ function updateCityPlay(t, dt, light) {
   cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);cityLife.seatCamera(b,dt);
   if (vHud) {
    vHud.hidden = false;
-   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">${Math.round(b.speed*3.6)}<small>km/h</small></div><div class="vhint">Sichqoncha: atrofga qarash · E · Tushish</div>`;
+   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">${Math.round(b.speed*3.6)}<small>km/h</small></div><div class="vhint">T · Bekat tanlash　F · Tushish</div>`;
   }
  } else if (active && !large && !mobile.open && !campus.dlg.open && cityState.vehicle) {
   const v = cityState.vehicle;

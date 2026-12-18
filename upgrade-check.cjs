@@ -1,5 +1,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
-const port=38763,server=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:String(port)}})
+const dir=require('fs').mkdtempSync(require('path').join(require('os').tmpdir(),'tc-upgrade-'))
+let num=0
+const port=38763,server=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,TOSHMI_DATA:dir,DATABASE_URL:'',PORT:String(port)}})
 ;(async()=>{
  const browser=await chromium.launch({channel:'msedge',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
  const errors=[]
@@ -8,8 +10,15 @@ const port=38763,server=require('child_process').spawn(process.execPath,['server
   p.setDefaultTimeout(60000)
   p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/webgl/i.test(m.text())){errors.push(m.text());console.error(m.text().slice(0,190))}})
-  await p.goto('http://localhost:'+port)
-  if(await p.locator('#rememberMe').count())await p.getByText('Mehmon sifatida o‘ynash').click()
+  const base='http://localhost:'+port
+  const resp=await p.request.post(base+'/api/account',{headers:{Origin:base},data:{op:'create',user:'qatest'+(++num),password:require('crypto').randomUUID()}})
+  assert.ok(resp.ok())
+  await p.goto(base)
+  await p.getByPlaceholder('Ism va familiya').fill('QA Test')
+  await p.getByPlaceholder('O‘yinchi nomi').fill('Tester'+num)
+  await p.getByText('Profilni saqlash').click()
+  await p.waitForSelector('#mpModal[open]')
+  await p.click('#saveStyle')
   await p.waitForSelector('body[data-ready=yes]')
   await p.click('#play')
   return p
@@ -48,8 +57,13 @@ const port=38763,server=require('child_process').spawn(process.execPath,['server
   await a.keyboard.press('F8');await a.locator('.cityPanel[open] button').nth(i).click()
   console.log('record',await a.evaluate(()=>[film?.rec.state,film?.rec.mimeType,active,listener?.state,document.querySelector('#toast')?.textContent]))
   await a.waitForFunction(()=>film&&recStatus.textContent.includes('REC'))
-  await a.waitForTimeout(1800)
+  await a.evaluate(()=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('No encoded video chunks')),20000)
+    film.rec.addEventListener('dataavailable',e=>{if(e.data.size){clearTimeout(timer);resolve()}},{once:true})
+  }))
+  await a.waitForTimeout(800)
   const got=a.waitForEvent('download');await a.keyboard.press('F8')
+  console.log('stop',await a.evaluate(()=>[film?.rec.state,recStatus.textContent,document.querySelector('#toast')?.textContent]))
   const d=await got,buf=require('fs').readFileSync(await d.path())
   const dims=await a.evaluate(src=>new Promise((resolve,reject)=>{
    const v=document.createElement('video')
@@ -75,4 +89,8 @@ const port=38763,server=require('child_process').spawn(process.execPath,['server
  console.log('RTC audio energy, release, cleanup OK')
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.kill())
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
+ server.kill()
+ for(const f of require('fs').readdirSync(dir))if(/^qatest[12]\.json(\.bak|\.tmp)?$/.test(f))require('fs').unlinkSync(require('path').join(dir,f))
+ require('fs').rmdirSync(dir)
+})

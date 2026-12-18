@@ -1,0 +1,52 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOSHMI CITY · Akkaunt</title><link rel="icon" href="/favicon.ico">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f9fcff;font:16px Arial,sans-serif;background:#081829;min-height:100dvh;display:grid;align-items:center;padding:5vh 8vw}
+body:before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,#061522f7,#061522b5 35%,#06152210 88%),linear-gradient(0deg,#08182980,transparent 50%),url(/banner.jpg) 64% center/cover}
+main{width:min(435px,100%);padding:clamp(22px,3vw,38px);border-radius:24px;background:#081c2de8;border:1px solid #bcdfff30;box-shadow:0 24px 70px #0005;backdrop-filter:blur(15px)}
+h1{font:italic 1000 clamp(32px,4vw,50px)/1 Arial;letter-spacing:-3px;margin:0 0 26px}em,a{color:#c8ff43}h2{font-size:24px;margin:0 0 8px}p{font-size:14px;color:#bdd0dc;line-height:1.55}input,button{font:inherit;color:inherit;border-radius:11px;border:1px solid #ffffff29;background:#183045;min-height:46px;width:100%;padding:0 14px}button{cursor:pointer;font-weight:bold}button:hover{filter:brightness(1.12)}input:focus-visible,button:focus-visible{outline:2px solid #caff42}label{display:block;font-size:13px;margin:14px 0 6px}label input{width:18px;min-height:auto;height:18px;vertical-align:middle;accent-color:#caff42}#primary{color:#10202c;background:#caff42;margin-top:10px}#switch{background:none;border:none;color:#d0eaff;font-size:14px;margin-top:6px}#googleButton{display:flex;justify-content:center;margin:16px 0}#status{color:#ffcf91;margin:0}#status:empty{display:none}button:disabled{opacity:.65}@media(max-width:560px){body{padding:20px;justify-items:center}}
+</style></head><body><main id="campusPanel">
+<h1>TOSHMI <em>CITY</em></h1><h2 id="title">Ro‘yxatdan o‘tish</h2>
+<p>Bir hisob bilan yakka o‘ynang yoki do‘stlaringizga qo‘shiling.</p>
+<div id="googleButton"></div>
+<form id="form">
+<label for="username">Login</label><input id="username" autocomplete="username" placeholder="Login · 4–24 belgi" required maxlength="24" pattern="[a-zA-Z][a-zA-Z0-9_]{3,23}">
+<label for="password">Parol</label><input id="password" type="password" autocomplete="new-password" placeholder="Parol · kamida 10 belgi" minlength="10" maxlength="128" required>
+<label><input id="rememberMe" type="checkbox"> Meni eslab qol · 30 kun</label>
+<p id="status" role="alert"></p><button id="primary">Ro‘yxatdan o‘tish</button>
+<button id="switch" type="button">Hisobingiz bormi? Kirish</button></form></main>
+<script>
+const el=id=>document.getElementById(id)
+let create=true,busy=false
+function mode(value){
+ create=value
+ el('title').textContent=el('primary').textContent=value?'Ro‘yxatdan o‘tish':'Kirish'
+ el('password').autocomplete=value?'new-password':'current-password'
+ el('switch').textContent=value?'Hisobingiz bormi? Kirish':'Yangi hisob yaratish'
+ el('status').textContent=''
+}
+el('switch').onclick=()=>mode(!create)
+if(localStorage.tcKnown)mode(false)
+async function auth(data){
+ if(busy)return
+ busy=true;el('primary').disabled=true;el('status').textContent='Tekshirilmoqda…'
+ try{
+  const res=await fetch('/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,remember:el('rememberMe').checked})})
+  const result=await res.json()
+  if(!res.ok)throw Error(result.error)
+  localStorage.tcKnown='1'
+  location.replace('/'+location.search)
+ }catch(e){el('status').textContent=e.message;el('primary').disabled=false;busy=false}
+}
+el('form').onsubmit=e=>{e.preventDefault();auth({op:create?'create':'login',user:el('username').value.trim(),password:el('password').value})}
+fetch('/api/config').then(r=>r.json()).then(({google:id})=>{
+ if(!id)return
+ const script=document.createElement('script')
+ script.src='https://accounts.google.com/gsi/client'
+ script.onload=()=>{
+  window.google.accounts.id.initialize({client_id:id,callback:r=>auth({op:'google',token:r.credential})})
+  window.google.accounts.id.renderButton(el('googleButton'),{theme:'filled_blue',size:'large',text:'continue_with'})
+ }
+ document.head.append(script)
+})
+</script></body></html>

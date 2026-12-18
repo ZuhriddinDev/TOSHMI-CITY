@@ -1,10 +1,6 @@
 const student=(()=>{
  const {dlg,panel,line,button,row,end,reward}=campus
- let cabin=false,wipe=false,wheel,speedMeter,wipers
- const dash=document.createElement('div')
- dash.id='tcDash';dash.hidden=true
- dash.innerHTML='<div class="wind"><i></i><i></i></div><div class="console"><strong></strong><div class="wheel"><span>TC</span></div><div class="panel">TOSHMI CITY · T-MUSIC<br>V · Kamera　Y · Orqa　I · Oynatozalagich</div></div>'
- document.body.append(dash);wheel=dash.querySelector('.wheel');speedMeter=dash.querySelector('strong');wipers=dash.querySelector('.wind')
+ let cabin=false
  let state={},offset=0,lastTime=0,clips=[],rear=false,lastVehicle,engine,recording=false
  const score=document.createElement('div');score.id='matchScore';score.hidden=true;document.body.append(score)
  function send(op,data={}){
@@ -311,15 +307,12 @@ const student=(()=>{
   }else score.hidden=true
   const v=cityState.vehicle
   if(lastVehicle!==v){rear=false;cabin=false;lastVehicle=v}
-  dash.hidden=!v||!cabin||rear||anyModalOpen()
-  if(!dash.hidden){
-   const theta=v.yaw+cityState.carCamYaw*.4
-   const z=GLB_CAR_CATALOG[v.glbKey]?.len*.34||1.55
-   cam.position.set(v.x+Math.sin(v.yaw)*z+.3*Math.cos(v.yaw),1.38,v.z+Math.cos(v.yaw)*z-.3*Math.sin(v.yaw))
-   cam.lookAt(cam.position.x+Math.sin(theta)*10,1.02,cam.position.z+Math.cos(theta)*10)
-   wheel.style.transform='rotate('+(-cityState.steer*115)+'deg)'
-   speedMeter.textContent=Math.round(Math.abs(cityState.speed)*3.6)+' km/h  ·  '+rpm+' RPM  ·  '+Math.ceil(vehicle(v).energy)+'%'
-   wipers.hidden=!wipe
+  if(v&&cabin&&!rear){
+   const h=v.cabinHeight||1.44
+   const [x,y,z]=({spark:[.32,1.19,.1],lc300:[.39,1.46,.13],g63:[.39,1.5,.08],porsche911:[.35,1.01,-.1]})[v.glbKey]||[.36,h*.78,.05]
+   cam.position.set(x,y,z)
+   v.mesh.localToWorld(cam.position)
+   cam.rotation.set(.10-cityState.carCamPitch,v.yaw+Math.PI+cityState.carCamYaw,0,'YXZ')
   }
   if(v&&rear){
    cam.position.set(v.x-Math.sin(v.yaw)*2.7,1.38,v.z-Math.cos(v.yaw)*2.7)
@@ -352,8 +345,7 @@ const student=(()=>{
  addEventListener('keydown',e=>{
   if(!active||!cityState.vehicle||anyModalOpen()||e.repeat||cityState.vehicle.spec.twoWheel)return
   if(e.code==='KeyV'){cabin=!cabin;rear=false}
-  if(e.code==='KeyI')wipe=!wipe
   if(active&&e.code==='KeyY'&&cityState.vehicle&&!anyModalOpen()&&!e.repeat)rear=!rear
  })
- return {festival,pay,match,hall,taxi,voiceBox,social,music,album,goal,receive,reset,drive,tick,carPanel,get state(){return state}}
+ return {get cabin(){return cabin&&!rear},get rear(){return rear},festival,pay,match,hall,taxi,voiceBox,social,music,album,goal,receive,reset,drive,tick,carPanel,get state(){return state}}
 })()

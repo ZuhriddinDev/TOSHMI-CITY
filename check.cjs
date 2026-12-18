@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,500))}})
  async function load(url){
   await p.goto(url)
-  if(await p.locator('#rememberMe').count())await p.getByText('Mehmon sifatida o‘ynash').click()
+
   await p.waitForSelector('body[data-ready=yes]',{timeout:60000})
   const paths=await p.evaluate(()=>({
    city:streetPlants.length,campus:trees.length,

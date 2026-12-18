@@ -46,6 +46,7 @@ async function page(req,res,file){
  res.setHeader('Content-Type','text/html; charset=utf-8')
  try{
   const who=await session(req)
+  if(!who)return res.end(await fs.readFile(require('node:path').join(__dirname,'welcome.html')))
   const json=JSON.stringify(who?view(who):null).replace(/</g,'\\u003c')
   res.end((await fs.readFile(file,'utf8')).replace('/*ACCOUNT*/null',()=>json))
  }catch{res.statusCode=503;res.end('Hisobni yuklab bo‘lmadi. Sahifani yangilang.')}

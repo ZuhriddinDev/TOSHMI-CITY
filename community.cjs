@@ -92,7 +92,7 @@ function handle(room,id,msg,now){
  if(op==='end')return hangup(room,id)
  if(op==='seat'){
   if(msg.seat!==null){
-   if(!Number.isInteger(msg.seat)||msg.seat<0||msg.seat>17)return
+   if(!Number.isInteger(msg.seat)||msg.seat<0||msg.seat>125)return
    for(const peer of room.players.values())if(peer!==c&&peer.social.seat===msg.seat)return error(c,'Joy band')
   }
   s.seat=msg.seat;return seats(room)

@@ -174,13 +174,17 @@ else if(active&&!document.pointerLockElement&&!(typeof mobileTouch!=='undefined'
 map.classList.toggle('big',on);map.hidden=!on&&!prefs.mini
 map.width=map.height=on?1400:410
 hint.hidden=!on;hint.textContent='M   ·   Yopish'}
+function soloStart(){
+ if(mpState.ws||mpState.connected)mpDisconnect(true)
+ start()
+}
 function start(){
 if(options.open||guide.open||mpModal.open||!campusRoot)return
 account.resume();startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
 function pause(){pauseGame()}
-play.onclick=start;full.onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.()?.catch?.(()=>{})
+play.onclick=soloStart;full.onclick=()=>document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.()?.catch?.(()=>{})
 const anyModalOpen=()=>campus.dlg.open||large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
 document.onpointerlockchange=()=>{if(document.pointerLockElement&&anyModalOpen()){document.exitPointerLock();return}if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onblur=()=>{if(active&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
@@ -194,7 +198,7 @@ if(mobile.open){if(e.code==='Escape'||e.code==='KeyP'&&!['INPUT','TEXTAREA','SEL
 if(large&&active){if(e.code==='Escape'||e.code==='KeyM'&&document.activeElement!==query)toggleMap(false);return}
 if(active)actions(e)
 keys[e.code]=true
-if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON')start();return}
+if(!active){if(e.code==='Enter'&&!e.repeat&&document.activeElement.tagName!=='BUTTON')soloStart();return}
 if(e.code==='Escape'){if(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden){toggleEmoteMenu(false);return}pause();return}
 if(e.code==='KeyM'&&!e.repeat&&!ride&&!liftMenu)toggleMap(!large)}
 onkeyup=e=>keys[e.code]=false
@@ -511,7 +515,7 @@ async function bootGame(){
  label.textContent='Sahna tayyorlanmoqda…';life=makeLife()
  r.shadowMap.needsUpdate=true
  frame()
- play.onclick=start;play.disabled=false;label.textContent=tcSession?.profile.position?.x!=null?'Davom ettirish':'Boshlash'
+ play.onclick=soloStart;play.disabled=false;label.textContent=tcSession?.profile.position?.x!=null?tStr('start')+' · '+tStr('resume'):tStr('start')
  document.body.dataset.ready='yes'
  loadStatus.textContent=online?'Kampus modeli yuklanmoqda…':'Kampus tayyor'
  if(!online)return

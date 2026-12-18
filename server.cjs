@@ -419,6 +419,8 @@ const server = http.createServer(async (req, res) => {
     return res.end('Not found');
   }
 
+  if(path.basename(fullPath).toLowerCase()==='admin.html'){res.writeHead(403);return res.end()}
+  if(path.basename(fullPath).toLowerCase()==='index.html')return identity.page(req,res,path.join(ROOT,'index.html'))
   fs.stat(fullPath, (err, stat) => {
     if (err || !stat.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -477,7 +479,8 @@ wss.on('connection', (ws, req) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
-  ws.on('message', (raw) => {
+  let joining=false
+  ws.on('message', async (raw) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg.type !== 'string') return;
@@ -489,7 +492,15 @@ wss.on('connection', (ws, req) => {
     }
 
     if (msg.type === 'join') {
-      if(roomId)return
+      if(roomId||joining)return
+      joining=true
+      const session=await identity.session(req).catch(()=>null)
+      joining=false
+      if(ws.readyState!==1)return
+      if(!session||online.banned(session.rec.id)){
+        ws.send(JSON.stringify({type:'join_error',reason:'Hisobga kiring yoki kirish huquqini tekshiring'}))
+        return ws.close(4003,'Sign in required')
+      }
       const targetRoomId = cleanText(msg.room, 24, 'TDTU-Asosiy');
       const { room, created } = getOrCreateRoom(targetRoomId, msg.password);
 
@@ -549,17 +560,9 @@ wss.on('connection', (ws, req) => {
         ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
 
-      const connected={ws,state,wallet:250000}
+      state.accountId=session.rec.id
+      const connected={ws,state,accountId:session.rec.id,moderator:online.isAdmin(session.rec),wallet:session.rec.profile?.balance??250000}
       room.players.set(id,connected)
-      identity.session(req).then(session=>{
-        if(!session)return
-        connected.accountId=session.rec.id
-        if(online.banned(connected.accountId))return ws.close(4003,'Ban')
-        connected.moderator=online.isAdmin(session.rec)
-        connected.wallet=session.rec.profile?.balance??250000
-        state.accountId=connected.accountId
-        broadcast(roomId,{type:'account_online',id,accountId:connected.accountId})
-      }).catch(()=>{})
 
       ws.send(JSON.stringify({
         type: 'welcome',
@@ -587,7 +590,7 @@ wss.on('connection', (ws, req) => {
     if(client.mutedUntil>now&&!['state','ping_req','car_drive','car_exit','ball_kick'].includes(msg.type))return
     if(msg.type==='live')return online.handle(room,id,msg,now)
     if(msg.type==='campus')return community.handle(room,id,msg,now)
-    if(msg.type==='account')return void accounts.handle(client,msg)
+    if(msg.type==='account')return
     if (msg.type === 'state') {
       if (now - limits.state < 26) return;
       limits.state = now;

@@ -6,7 +6,10 @@ const s=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...
 s.stderr.pipe(process.stderr)
 const clients=[]
 async function join(name){
- const ws=new WebSocket('ws://localhost:38765/ws'),queue=[]
+ const base='http://localhost:38765'
+ const r=await fetch(base+'/api/account',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify({op:'create',user:name.toLowerCase()+'01',password:crypto.randomUUID()})})
+ assert.equal(r.status,200)
+ const ws=new WebSocket('ws://localhost:38765/ws',{headers:{cookie:r.headers.get('set-cookie').split(';')[0]}}),queue=[]
  clients.push(ws)
  ws.on('message',raw=>queue.push(JSON.parse(raw)))
  const send=(op,data={})=>ws.send(JSON.stringify({type:'campus',op,...data}))
@@ -81,8 +84,24 @@ async function join(name){
  const headers={cookie:'tc_login=admin01.'+token,origin:'http://localhost:38765','Content-Type':'application/json'}
  const url=headers.origin+'/api/admin'
  assert.equal((await fetch(headers.origin+'/admin',{headers})).status,200)
+ const browser=await require('playwright').chromium.launch({channel:'msedge'})
+ try{
+  const p=await browser.newPage()
+  await p.context().addCookies([{url:headers.origin,name:'tc_login',value:'admin01.'+token}])
+  await p.goto(headers.origin+'/admin')
+  await p.waitForFunction(()=>document.getElementById('counts').textContent==='2')
+  await p.fill('#find',b.id)
+  await p.waitForFunction(()=>document.querySelectorAll('#players option').length===1)
+  assert.equal(await p.inputValue('#players'),b.id)
+  await p.check('#follow')
+ }finally{await browser.close()}
  const adminData=await (await fetch(url,{headers})).json()
  assert.equal(adminData.rooms[0].players.length,2)
+ for(const op of ['mute','unmute']){
+  const response=await fetch(url,{headers,method:'POST',body:JSON.stringify({op,room:adminData.rooms[0].name,id:b.id,minutes:5})})
+  assert.equal(response.status,200)
+  assert.equal((await response.json()).rooms[0].players.find(p=>p.id===b.id).muted,op==='mute')
+ }
  const warn=await fetch(url,{headers,method:'POST',body:JSON.stringify({op:'warn',room:adminData.rooms[0].name,id:b.id,text:'Demo'})})
  assert.equal(warn.status,200);assert.equal((await warn.json()).audit[0].op,'warn')
  await b.wait(m=>m.op==='note'&&m.text.includes('Demo'))
@@ -106,19 +125,14 @@ async function join(name){
  await delay()
  live(a,'festival')
  await b.wait(m=>m.festival?.until>Date.now())
- const credentials={type:'account',user:'demo01',password:require('node:crypto').randomUUID()}
- a.send('create',credentials)
- const created=await a.wait(m=>m.type==='account');assert.equal(created.user,'demo01')
- await new Promise(r=>setTimeout(r,2600))
- a.send('save',{type:'account',profile:{xp:75}});await a.wait(m=>m.saved)
- a.send('logout',{type:'account'});await a.wait(m=>m.logout)
- b.send('login',credentials)
- const login=await b.wait(m=>m.type==='account')
- assert.equal(login.id,created.id);assert.equal(login.profile.xp,75)
- console.log('Registration, save, logout, login and ID OK')
+ const guest=new WebSocket('ws://localhost:38765/ws')
+ guest.on('open',()=>guest.send(JSON.stringify({type:'join',room:'TEST'})))
+ const [code]=await require('node:events').once(guest,'close')
+ assert.equal(code,4003)
+ console.log('Unauthenticated multiplayer rejected')
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{
  for(const ws of clients)ws.close()
  s.kill()
- for(const f of ['admin01.json','demo01.json','demo01.json.bak','demo01.json.tmp'])fs.rmSync(path.join(dir,f),{force:true})
+ for(const f of ['admin01.json','ali01.json','lola01.json','demo01.json','demo01.json.bak','demo01.json.tmp'])fs.rmSync(path.join(dir,f),{force:true})
  fs.rmdirSync(dir)
 })

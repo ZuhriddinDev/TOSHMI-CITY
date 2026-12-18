@@ -1,7 +1,7 @@
 const account=(()=>{
  const {panel,line,button,dlg,profile,end}=campus
  const ses=window.tcSession,p=ses?.profile
- let busy=false,playing=false,leaving=false,gis
+ let busy=false,playing=false,leaving=false
  const el=id=>document.getElementById(id)
  function status(text){const box=el('accountResult');if(box)box.textContent=text}
  async function request(msg){
@@ -15,22 +15,8 @@ const account=(()=>{
   busy=true;status('Tekshirilmoqda…')
   try{
    await request({op,...fields,remember:el('rememberMe')?.checked===true})
-   sessionStorage.removeItem('tcGuest');leaving=true;location.reload()
+   leaving=true;location.reload()
   }catch(e){status(e.message)}finally{busy=false}
- }
- async function googleLogin(slot){
-  try{
-   const {google:id}=await (await fetch('/api/config')).json()
-   if(!id||!slot.isConnected||!dlg.open)return
-   if(!gis)gis=new Promise((ok,fail)=>{
-    const s=document.createElement('script')
-    s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=fail;document.head.append(s)
-   })
-   await gis
-   if(!slot.isConnected||!dlg.open)return
-   google.accounts.id.initialize({client_id:id,callback:r=>{if(slot.isConnected&&dlg.open)send('google',{token:r.credential})}})
-   google.accounts.id.renderButton(slot,{theme:'filled_blue',size:'large'})
-  }catch{gis=null;slot.textContent='Google orqali kirish hozir mavjud emas'}
  }
  function input(type,placeholder,value=''){
   const x=document.createElement('input');x.type=type;x.placeholder=placeholder;x.value=value
@@ -151,20 +137,7 @@ const account=(()=>{
    })
    return
   }
-  if(location.protocol==='file:'||!isSecureContext){
-   line('Hisob uchun saytni HTTPS yoki localhost orqali oching.')
-   button('Mehmon sifatida o‘ynash',end);return
-  }
-  line('Akkauntga kiring yoki yangi profil yarating.')
-  const slot=document.createElement('div');slot.className='googleSlot';dlg.append(slot)
-  dlg.addEventListener('close',()=>slot.remove(),{once:true})
-  googleLogin(slot)
-  const name=input('text','Login · 4–24 belgi'),pwd=input('password','Parol · kamida 10 belgi')
-  name.autocomplete='username';pwd.autocomplete='current-password'
-  check('Meni eslab qol · 30 kun',false).id='rememberMe'
-  result()
-  for(const op of ['login','create'])button(op==='login'?'Kirish':'Ro‘yxatdan o‘tish',()=>send(op,{user:name.value.trim(),password:pwd.value}))
-  button('Mehmon sifatida o‘ynash',end)
+  line('Hisob uchun toshmi-city.onrender.com saytiga kiring.')
  }
  function setup(){
   const login=el('loginButton')
@@ -180,9 +153,6 @@ const account=(()=>{
    setInterval(save,20000)
    document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
    addEventListener('pagehide',save)
-  }else if(location.protocol!=='file:'&&!sessionStorage.tcGuest){
-   ui()
-   dlg.addEventListener('close',()=>sessionStorage.tcGuest='1',{once:true})
   }
  }
  return {setup,ui,resume,save,grade:(k,n)=>{if(p)p.grades[k]=Math.max(p.grades[k]||0,n)},

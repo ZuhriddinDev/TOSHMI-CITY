@@ -7,7 +7,7 @@
 const I18N = {
  uz: {
   brandSub: 'TDTU · TALABALAR KAMPUSI',
-  start: 'Boshlash', resume: 'Davom etish', multiplayer: 'Multiplayer',
+  start: 'Yakka o‘yin', resume: 'Davom etish', multiplayer: 'Multiplayer',
   settings: 'Sozlamalar', controls: 'Boshqaruv',
   controlsSub: 'TOSHMI CITY o‘yinidagi barcha boshqaruv tugmalari va imkoniyatlar',
   close: 'Yopish', langLabel: 'Til / Язык / Language', qualityLabel: 'Grafika sifati',
@@ -17,7 +17,7 @@ const I18N = {
  },
  ru: {
   brandSub: 'ТГМУ · СТУДЕНЧЕСКИЙ КАМПУС',
-  start: 'Начать', resume: 'Продолжить', multiplayer: 'Мультиплеер',
+  start: 'Одиночная игра', resume: 'Продолжить', multiplayer: 'Мультиплеер',
   settings: 'Настройки', controls: 'Управление',
   controlsSub: 'Все клавиши управления и возможности игры TOSHMI CITY',
   close: 'Закрыть', langLabel: 'Язык / Til / Language', qualityLabel: 'Качество графики',
@@ -27,7 +27,7 @@ const I18N = {
  },
  en: {
   brandSub: 'TSMU · STUDENT CAMPUS',
-  start: 'Start', resume: 'Resume', multiplayer: 'Multiplayer',
+  start: 'Single player', resume: 'Resume', multiplayer: 'Multiplayer',
   settings: 'Settings', controls: 'Controls',
   controlsSub: 'Complete list of all TOSHMI CITY controls and features',
   close: 'Close', langLabel: 'Language / Til / Язык', qualityLabel: 'Graphics Quality',
@@ -669,7 +669,7 @@ function prepareGLBCarTemplate(rawScene, meta, key) {
     m.roughness = 0.10;
     m.envMapIntensity = 0.58;
     if (m.transmission > 0) m.transmission = 0;
-    if (m.transparent) m.depthWrite = false;
+    m.transparent = true; m.depthWrite = false; m.opacity = Math.min(.23, m.opacity);
     return m;
    }
    if (/chrome|rim|alloy|exhaust|mirror|aluminium/.test(nm) || (isWheelPart && !/tire|tyre|rubber/.test(nm))) {

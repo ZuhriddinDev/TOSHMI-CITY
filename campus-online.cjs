@@ -121,14 +121,15 @@ async function admin(req,res,rooms){
    else if(m.op==='climate'&&['clear','rain','snow'].includes(m.weather)&&['day','night','auto'].includes(m.period))all(room,{op:'climate',weather:m.weather,period:m.period})
    else if(!target||target.moderator)return reply(403,{})
    else if(m.op==='kick')target.ws.close(4003,'Moderator')
-   else if(m.op==='mute'){target.mutedUntil=Date.now()+600000;note(target,'10 daqiqaga chat cheklangan')}
+   else if(m.op==='mute'){const minutes=[5,10,30,60].includes(m.minutes)?m.minutes:10;target.mutedUntil=Date.now()+minutes*60000;note(target,minutes+' daqiqaga chat cheklangan')}
+   else if(m.op==='unmute'){target.mutedUntil=0;note(target,'Chat cheklovi olib tashlandi')}
    else if(m.op==='ban'&&target.accountId){bans.set(target.accountId,Date.now()+86400000);target.ws.close(4003,'Ban')}
    else if(m.op==='warn'&&text)note(target,'Ogohlantirish · '+text)
    else return reply(400,{})
    audit.unshift({by:who.rec.id.slice(0,8),at:Date.now(),op:m.op,room:m.room,target:target?.state.name})
    audit.length=Math.min(audit.length,100)
   }else if(req.method!=='GET')return reply(405,{})
-  reply(200,{audit,rooms:[...rooms].map(([name,r])=>({name,reports:r.reports||[],players:[...r.players].map(([id,{state:s}])=>({id,name:s.name,x:s.x,z:s.z,level:s.level}))}))})
+  reply(200,{audit,rooms:[...rooms].map(([name,r])=>({name,reports:r.reports||[],players:[...r.players].map(([id,{state:s,mutedUntil}])=>({id,muted:mutedUntil>Date.now(),name:s.name,x:s.x,z:s.z,level:s.level}))}))})
  }catch{reply(400,{})}
 }
 module.exports={handle,leave,tick,sync,admin,isAdmin,banned:id=>bans.get(id)>Date.now()}

@@ -1,14 +1,16 @@
 <!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TOSHMI · Boshqaruv</title>
-<style>body{margin:5vw auto;max-width:1020px;padding:0 16px;background:#071825;color:#eaf5ff;font:16px system-ui}h1,a{color:#cbff46}button,select,input{color:inherit;background:#18384c;padding:10px;margin:4px;border:1px solid #416277;border-radius:10px}button:hover{cursor:pointer;color:#cbff46}canvas{display:block;width:100%;background:#102839;margin:1rem 0;border-radius:18px}p{white-space:pre-wrap}small{color:#b4c7d4}</style>
+<style>*{box-sizing:border-box}body{max-width:1250px;margin:auto;padding:3vw;background:radial-gradient(ellipse at 83% 0,#11354a,transparent 55%),#050e18;color:#eff9ff;font:15px system-ui}a,h1,b{color:#cbff46;text-decoration:none}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-1px;margin:12px 0}h2{font-size:18px}section,article{background:#0d2030;border:1px solid #243b4c;padding:18px;border-radius:20px;margin:10px 0}main{display:grid;grid-template-columns:2fr 1fr;gap:14px}button,select,input{font:inherit;color:inherit;background:#152f43;padding:10px;margin:4px 2px;border:1px solid #385268;border-radius:10px;max-width:100%}button{cursor:pointer}button:hover,[data-op=climate]{background:#cbff46;color:#071522}button[data-op=ban],button[data-op=kick]{border-color:#f57570;color:#ffada8;background:#461e2a}canvas{width:100%;border-radius:14px;cursor:crosshair;background:#071520}p{white-space:pre-wrap;max-height:220px;overflow:auto;line-height:1.8}small,label{color:#aac1d5}#feedback{color:#affbd9;position:sticky;top:0;background:#0d2030}#message,#players,#find{width:100%}#metrics{display:flex;gap:10px}article{flex:1}article b{display:block;font-size:26px}#summary{color:#9cd8ff}@media(max-width:860px){main{display:block}article{padding:10px}}</style>
 <a href="/">TOSHMI CITY</a><h1>Server boshqaruvi</h1>
-<select id="rooms"></select><select id="players"></select><label><input id="follow" type="checkbox">Kuzatish</label>
-<p id="summary"></p><canvas id="grid" width="960" height="360"></canvas>
+<div id="metrics"><article><b id="counts">—</b>Onlayn</article><article><b id="roomsCount">—</b>Xonalar</article><article><b id="reportsCount">—</b>Shikoyatlar</article></div>
+<p id="feedback" role="status"></p><main><section><h2>Jonli xarita</h2><select id="rooms"></select><input type="range" id="zoom" min="1" max="4" step=".25" value="1" aria-label="Masshtab"><label><input id="follow" type="checkbox">Kuzatish</label>
+<p id="summary"></p><canvas id="grid" width="960" height="560"></canvas><small>© OpenStreetMap ishtirokchilari · Belgini bosib kuzating</small></section>
+<section><h2>O‘yinchilar</h2><input id="find" placeholder="Ism yoki ID bo‘yicha qidirish"><select id="players"></select><p id="details"></p>
 <input id="message" placeholder="E’lon yoki ogohlantirish" maxlength="300">
-<button data-op="announce">Xonaga e’lon</button><button data-op="warn">Ogohlantirish</button><button data-op="mute">Chatni 10 daqiqaga yopish</button><button data-op="kick">Chiqarish</button><button data-op="ban">Hisobni 24 soatga bloklash</button>
-<br><select id="weather"><option value="clear">Ochiq</option><option value="rain">Yomg‘ir</option><option value="snow">Qor</option></select>
+<button data-op="announce">Xonaga e’lon</button><button data-op="warn">Ogohlantirish</button><select id="minutes"><option  value="5">5 daqiqa</option><option selected value="10">10 daqiqa</option><option  value="30">30 daqiqa</option><option  value="60">60 daqiqa</option></select><button data-op="mute">Chatni cheklash</button><button data-op="unmute">Cheklovni olish</button><button data-op="kick">Chiqarish</button><button data-op="ban">Hisobni 24 soatga bloklash</button>
+<h2>Muhit</h2><select id="weather"><option value="clear">Ochiq</option><option value="rain">Yomg‘ir</option><option value="snow">Qor</option></select>
 <select id="period"><option value="auto">Avto</option><option value="day">Kun</option><option value="night">Tun</option></select><button data-op="climate">Qo‘llash</button>
-<p id="feedback"></p><h2>Shikoyatlar</h2><p id="reports"></p><h2>Amallar</h2><small>Server qayta ishga tushganda vaqtinchalik bloklar va jurnal tozalanadi.</small><p id="historyList"></p>
-<script>
+</section></main><section><h2>Shikoyatlar</h2><p id="reports"></p><h2>Amallar</h2><small>Server qayta ishga tushganda vaqtinchalik bloklar va jurnal tozalanadi.</small><p id="historyList"></p>
+</section><script src="/district-data.js"></script><script>
 const get=id=>document.getElementById(id)
 function list(el,items){
  const k=JSON.stringify(items)
@@ -16,26 +18,50 @@ function list(el,items){
  const old=el.value;el.dataset.items=k;el.replaceChildren(...items.map(([name,id])=>new Option(name,id)))
  if(items.some(i=>i[1]===old))el.value=old
 }
+let generation=0
 async function refresh(op){
+ const version=++generation
  try{
- const res=await fetch('/api/admin',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,room:get('rooms').value,id:get('players').value,text:get('message').value,weather:get('weather').value,period:get('period').value})}:{})
+ const res=await fetch('/api/admin',op?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,minutes:Number(get("minutes").value),room:get('rooms').value,id:get('players').value,text:get('message').value,weather:get('weather').value,period:get('period').value})}:{})
  if(!res.ok)throw Error('Amal bajarilmadi · '+res.status)
  if(op)get('feedback').textContent='Bajarildi'
- const data=await res.json()
+ const data=await res.json();if(version!==generation)return
  list(get('rooms'),data.rooms.map(r=>[r.name,r.name]))
- const room=data.rooms.find(r=>r.name===get('rooms').value),ps=room?.players||[]
+ const room=data.rooms.find(r=>r.name===get('rooms').value),ps=(room?.players||[]).filter(p=>(p.name+' '+p.id).toLowerCase().includes(get('find').value.toLowerCase()))
  list(get('players'),ps.map(p=>[p.name+' #'+p.id,p.id]))
  get('summary').textContent=data.rooms.length+' xona · '+ps.length+' o‘yinchi shu xonada'
- const focus=ps.find(p=>p.id===get('players').value),track=get('follow').checked&&focus,scale=track?4:.15
- const g=get('grid').getContext('2d');g.clearRect(0,0,960,360);g.font='15px Arial'
- for(const p of ps){
- const x=480+(p.x-(track?focus.x:0))*scale,y=180+(p.z-(track?focus.z:0))*scale
- g.fillStyle=p===focus?'#caff42':'#f7fdff';g.beginPath();g.arc(x,y,5,0,7);g.fill();g.fillText(p.name+' · '+(p.level+1),x+10,y)
+ const focus=ps.find(p=>p.id===get('players').value),track=get('follow').checked&&focus
+ const D=district,c=Math.cos(D.angle),s=Math.sin(D.angle)
+ const scale=track?3:Math.min(950/D.width,550/D.height)*Number(get('zoom').value)
+ const ox=track?focus.x*c-focus.z*s:D.left+D.width/2,oz=track?focus.x*s+focus.z*c:D.top+D.height/2
+ const canvas=get('grid'),g=canvas.getContext('2d')
+ g.clearRect(0,0,960,560);g.font='bold 16px Arial'
+ g.save();g.translate(480,280);g.scale(scale,scale);g.translate(-ox,-oz)
+ for(const [points,w] of D.roads){
+  g.beginPath();for(const [x,z] of points)g.lineTo(x,z)
+  g.lineWidth=w;g.strokeStyle=w>7?'#375772':'#183349';g.stroke()
  }
+ g.restore()
+ const markers=[]
+ for(const p of ps){
+ const x=480+(p.x*c-p.z*s-ox)*scale,y=280+(p.x*s+p.z*c-oz)*scale
+ markers.push({x,y,id:p.id})
+ g.fillStyle=p===focus?'#caff42':'#8edeff';g.beginPath();g.arc(x,y,p===focus?8:5,0,7);g.fill();g.fillText(p.name+' · '+(p.level+1),x+12,y)
+ }
+ canvas.onclick=e=>{
+  const r=canvas.getBoundingClientRect()
+  const hit=markers.find(m=>Math.hypot(m.x-e.offsetX*960/r.width,m.y-e.offsetY*560/r.height)<16)
+  if(hit){get('players').value=hit.id;get('follow').checked=true;refresh()}
+ }
+ get('counts').textContent=data.rooms.reduce((n,r)=>n+r.players.length,0)
+ get('roomsCount').textContent=data.rooms.length
+ get('reportsCount').textContent=data.rooms.reduce((n,r)=>n+r.reports.length,0)
+ get('details').textContent=focus?focus.name+'  ·  '+(focus.level+1)+'-qavat  ·  X '+Math.round(focus.x)+' / Z '+Math.round(focus.z)+(focus.muted?'  ·  Cheklangan':''):'O‘yinchi tanlanmagan'
  get('reports').textContent=room?.reports.map(r=>r.by+' → '+r.target+' · '+r.text).join('\n')||'—'
  get('historyList').textContent=data.audit.map(a=>new Date(a.at).toLocaleTimeString()+' · '+a.by+' · '+a.op+' · '+(a.target||a.room)).join('\n')
  }catch(e){get('feedback').textContent=e.message}
 }
-for(const b of document.querySelectorAll('button'))b.onclick=()=>{if(confirm(b.textContent+'?'))refresh(b.dataset.op)}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{if(confirm(b.textContent+' · '+get('rooms').value+' · '+(get('players').selectedOptions[0]?.text||'')+'?'))refresh(b.dataset.op)}
+for(const id of ['find','rooms','players','follow','zoom'])get(id).oninput=()=>refresh()
 refresh();setInterval(()=>refresh(),2500)
 </script></html>

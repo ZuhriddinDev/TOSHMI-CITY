@@ -80,10 +80,10 @@ function coachwork(meta,key){
 
 const transit=(()=>{
  const stops=[],students=[]
- function sign116(root,x,y,z,yaw,w){
+ function sign116(root,x,y,z,yaw,w,number){
   const c=document.createElement('canvas');c.width=384;c.height=128
   const g=c.getContext('2d');g.fillStyle='#10161a';g.fillRect(0,0,384,128)
-  g.fillStyle='#ffbf38';g.font='bold 125px monospace';g.textAlign='center';g.fillText('116',192,108)
+  g.fillStyle='#ffbf38';g.font='bold 125px monospace';g.textAlign='center';g.fillText(number,192,108)
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
   addPart(root,new T.PlaneGeometry(w,w/3),new T.MeshBasicMaterial({map}),x,y,z).rotation.y=yaw
  }
@@ -93,21 +93,48 @@ const transit=(()=>{
    const [points]=D.roads.find(([p,w])=>w===8&&p[0][0]===a)
    for(const [x,z] of points.slice(0,-1))route.push(new T.Vector3(...[fromCity(x,z)[0],0,fromCity(x,z)[1]]))
   }
-  const path=new T.CatmullRomCurve3(route,true);path.arcLengthDivisions=1500
-  const length=path.getLength(),mesh=new T.Group()
-  scene.add(mesh)
-  const b={mesh,path,length,s:18,next:0,speed:0,label:'116 · Shifokor — Universitet',wheels:[]}
-  cityBuses.push(b)
-  const pavement=new T.MeshStandardMaterial({color:0xbebdb7})
-  for(const [i,u] of [.088,.228,.356,.637,.774,.917].entries()){
-   const p=path.getPointAt(u),v=path.getTangentAt(u),right=new T.Vector3(-v.z,0,v.x)
-   const stop=new T.Group();stop.position.copy(p).addScaledVector(right,5.35);stop.rotation.y=Math.atan2(-right.x,-right.z)
-   scene.add(stop);bar(stop,pavement,0,.058,0,5.8,.14,2.6)
-   sign116(stop,0,2.58,.76,0,.96)
-   stops.push({stop,s:u*length})
-   zones.push([stop.position.x,stop.position.z,'116 · '+['Universitet','Shifokor','Stadion','Sport majmuasi','Xiyobon','Universitet qaytish'][i]])
+  const line28=[]
+  for(const index of [202,191,308,103,145,105,397]){
+   const points=D.roads[index][0]
+   for(const [x,z] of points){
+    if(index===103&&x>990||index===145&&z>332)break
+    const [a,b]=fromCity(x,z),point=new T.Vector3(a,0,b)
+    if(!line28.length||line28.at(-1).distanceTo(point)>1)line28.push(point)
+   }
   }
-  if(location.protocol==='file:'){mesh.add(buildVehicleMesh('Bus'));sign116(mesh,0,2.54,5.35,0,1.2);return}
+  if(line28[0].distanceTo(line28.at(-1))<1)line28.pop()
+  const pavement=new T.MeshStandardMaterial({color:0xbebdb7})
+  function fleet(number,count,points,fractions,names){
+   const path=new T.CatmullRomCurve3(points,true)
+   path.arcLengthDivisions=3500
+   const length=path.getLength(),stations=[]
+   for(const [i,u] of fractions.entries()){
+    const p=path.getPointAt(u),v=path.getTangentAt(u),right=new T.Vector3(-v.z,0,v.x)
+    const stop=new T.Group()
+    stop.position.copy(p).addScaledVector(right,5.35);stop.rotation.y=Math.atan2(-right.x,-right.z)
+    scene.add(stop);bar(stop,pavement,0,.058,0,5.8,.14,2.6)
+    sign116(stop,0,2.58,.76,0,.96,number)
+    const item={stop,s:u*length,number,name:names[i],i}
+    stations.push(item);stops.push(item)
+    zones.push([stop.position.x,stop.position.z,number+' · '+names[i]])
+   }
+   for(let i=0;i<count;i++){
+    const mesh=new T.Group(),s=(18+length*i/count)%length
+    const next=stations.findIndex(st=>st.s>s)
+    mesh.position.copy(path.getPointAt(s/length))
+    scene.add(mesh)
+    cityBuses.push({mesh,number,stations,slot:cityBuses.length,phase:i/count,path,length,s,next:Math.max(0,next),speed:0,until:0,label:number+' · '+names[0]+' — '+names[2],wheels:[]})
+   }
+  }
+  fleet(116,4,route,[.088,.228,.356,.637,.774,.917],['Universitet','Shifokor','Stadion','Sport majmuasi','Xiyobon','Universitet qaytish'])
+  fleet(28,3,line28,[.009,.115,.235,.375,.505,.648,.79,.931],['Universitet','Shifokorlar','Xislat','Qamarniso','Shimoliy burilish','Chig‘atoy','29-maktab','Shifokorlar shaharchasi'])
+  function fallback(){
+   for(const b of cityBuses){
+    b.mesh.add(buildVehicleMesh('Bus'));sign116(b.mesh,0,2.54,5.35,0,1.2,b.number)
+    b.mesh.userData.ready=true
+   }
+  }
+  if(location.protocol==='file:'){fallback();return}
   const loader=new GLTFLoader()
   loader.loadAsync('bus/bus_stop.glb').then(({scene:model})=>{
    model.updateMatrixWorld(true)
@@ -118,15 +145,19 @@ const transit=(()=>{
    const scale=12/476.8474
    model.rotation.y=-Math.PI/2;model.scale.setScalar(scale)
    const bb=new T.Box3().setFromObject(model),center=bb.getCenter(new T.Vector3())
-   model.position.set(-center.x,-bb.min.y,-center.z);mesh.add(model)
-   sign116(mesh,0,2.46,6.01,0,1.29);sign116(mesh,0,2.36,-6.01,Math.PI,1.14)
+   model.position.set(-center.x,-bb.min.y,-center.z)
+   for(const b of cityBuses){
+   const mesh=b.mesh
+   mesh.add(model.clone())
+   sign116(mesh,0,2.46,6.01,0,1.29,b.number);sign116(mesh,0,2.36,-6.01,Math.PI,1.14,b.number)
    for(const side of [-1,1]){
-    sign116(mesh,side*1.317,2.19,1.85,side*Math.PI/2,1.17)
+    sign116(mesh,side*1.317,2.19,1.85,side*Math.PI/2,1.17,b.number)
     for(const a of [210.5,444])b.wheels.push(axle(mesh,side*1.19,(a-314.23)*scale,a===444?.507:.51,a===444,.26))
    }
    b.lamp=bar(mesh,new T.MeshBasicMaterial({color:0xff3015}),0,.84,-6.013,1.8,.07,.02)
    mesh.userData.ready=true
-  }).catch(()=>{mesh.add(buildVehicleMesh('Bus'));showToast('Avtobus yengil rejimda')})
+   }
+  }).catch(()=>{fallback();showToast('Avtobus yengil rejimda')})
  }
  function hit(x,z,r){
   return cityBuses.some(({mesh:m})=>{
@@ -136,20 +167,21 @@ const transit=(()=>{
  }
  function update(b,dt){
   if(!b.path||cityLife.syncBus(b))return
-  const m=b.mesh,now=performance.now(),gap=(stops[b.next].s-b.s+b.length)%b.length
+  const m=b.mesh,now=performance.now(),gap=(b.stations[b.next].s-b.s+b.length)%b.length
   const p=b.path.getPointAt(b.s/b.length),v=b.path.getTangentAt(b.s/b.length)
   function ahead(x,z){
    const dx=x-p.x,dz=z-p.z,d=dx*v.x+dz*v.z
    return d>0&&d<8.5+b.speed*b.speed/7&&Math.abs(dx*v.z-dz*v.x)<1.89
   }
   const obstacle=(!level&&!cityState.busRide&&ahead(pos.x,pos.z))||cityVehicles.some(c=>ahead(c.x,c.z))||trafficCars.some(c=>ahead(c.mesh.position.x,c.mesh.position.z))
-  const limit=cityLife.driver?(keys.KeyS||keys.Space?0:keys.KeyW?12:Math.max(0,b.speed-dt)):10
+  const manual=cityLife.driver&&cityState.busRide===b
+  const limit=manual?(keys.KeyS||keys.Space?0:keys.KeyW?12:Math.max(0,b.speed-dt)):10
   const goal=obstacle||now<b.until?0:Math.min(limit,Math.sqrt(5*gap))
   b.speed+=T.MathUtils.clamp(goal-b.speed,-dt*4,dt*1.9)
   const step=Math.min(gap,b.speed*dt)
   b.s=(b.s+step)%b.length
-  if(step>=gap){b.speed=0;b.until=now+7000;b.next=(b.next+1)%stops.length
-   if(cityLife.driver){addBankTx('116 · Qatnov',2500);showToast('Bekat · +2 500 so‘m')}
+  if(step>=gap){b.speed=0;b.until=now+7000;b.next=(b.next+1)%b.stations.length
+   if(manual){addBankTx(b.number+' · Qatnov',2500);showToast('Bekat · +2 500 so‘m')}
   }
   m.position.copy(b.path.getPointAt(b.s/b.length));m.rotation.y=Math.atan2(v.x,v.z)
   if(b.lamp)b.lamp.visible=goal<b.speed||now<b.until

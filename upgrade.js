@@ -15,13 +15,21 @@ helpBtn.onclick=()=>guideBtn.click()
 exitBtn.onclick=()=>{
  finishFilm();cinema.reset();pausePanel.close();if(mpState.connected)mpDisconnect(true)
  cityState.drone=false;liftMenu=false;large=false;menu.hidden=false;hud.hidden=true
- label.textContent='Boshlash';cam.fov=60;cam.updateProjectionMatrix()
+ label.textContent=tStr('start');cam.fov=60;cam.updateProjectionMatrix()
 }
 filmPanel.innerHTML='<small>TOSHMI CITY　 /　 STUDIO</small><h2>Video yozish</h2><button class="primary">PC　 1920 × 1080</button><button>Telefon　 1080 × 1920</button><button>1:1　1080 × 1080</button><button>21:9　2520 × 1080</button><label><input type="checkbox" checked> HUD ni yashirish</label><label><input id="filmSound" type="checkbox" checked> O‘yin ovozi</label><label><input id="filmLogo" type="checkbox"> TOSHMI CITY logotipi</label><button>Yopish</button>'
 recStatus.id='recStatus';document.body.append(recStatus)
 let film
 function closeFilm(){filmPanel.close();if(active)r.domElement.requestPointerLock()?.catch(()=>{})}
-function finishFilm(){if(film?.rec.state==='recording')film.rec.stop()}
+function finishFilm(){
+ if(film?.rec.state!=='recording'||film.stopping)return
+ const clip=film
+ clip.stopping=true
+ const stop=()=>{if(clip.rec.state==='recording')clip.rec.stop()}
+ if(clip.ready)return stop()
+ clip.rec.addEventListener('dataavailable',event=>{if(event.data.size)stop()})
+ setTimeout(stop,4000)
+}
 function beginFilm(format){
  const vertical=format===1
  closeFilm()
@@ -39,7 +47,7 @@ function beginFilm(format){
  const clean=filmPanel.querySelector('input').checked
  film={canvas,rec,ctx:canvas.getContext('2d',{alpha:false}),start,clean}
  document.body.classList.toggle('cleanFilm',clean)
- rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+ rec.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);if(film?.rec===rec)film.ready=true}}
  rec.onerror=()=>showToast('Yozish uzildi. Brauzer kodeklarini tekshiring.')
  rec.onstop=()=>{
   stream.getTracks().forEach(t=>t.stop());film=null;recStatus.textContent='';document.body.classList.remove('cleanFilm')

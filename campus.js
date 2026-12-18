@@ -30,6 +30,11 @@ const campus=(()=>{
   dlg.className='';dlg.replaceChildren()
   const h=document.createElement('header');h.innerHTML='<small>TOSHMI　 /　 CITY</small><button aria-label="Yopish">×</button>'
   h.querySelector('button').onclick=end;dlg.append(h)
+  if(active&&page!=='home'){
+   const back=button('‹ F6',()=>cityLife.home(),h)
+   back.style.cssText='width:auto;font-size:14px;margin-left:auto;margin-right:8px'
+   back.title='Tezkor menyu';h.insertBefore(back,h.querySelector('button'))
+  }
   const heading=document.createElement('h2');heading.textContent=title;dlg.append(heading)
   if(!dlg.open)dlg.showModal()
   if(document.pointerLockElement)document.exitPointerLock()
@@ -217,8 +222,9 @@ const campus=(()=>{
  addEventListener('pagehide',save)
  addEventListener('keydown',e=>{
   if(!active)return
-  if(dlg.open){e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();end()}return}
+  if(dlg.open){e.stopImmediatePropagation();if(e.code==='F6'){e.preventDefault();if(!e.repeat)current==='home'?end():cityLife.home();return}if(current==='home'&&cityLife.shortcut(e))return;if(e.key==='Escape'){e.preventDefault();end()}return}
   if(anyModalOpen()||e.repeat)return
+  if(e.code==='KeyT'&&cityState.busRide){e.preventDefault();e.stopImmediatePropagation();cityLife.transport();return}
   if(e.key==='Alt'){e.preventDefault();pending.size||call?contacts():wheel()}
   if(e.code==='F6'){e.preventDefault();cityLife.home()}
  },true)

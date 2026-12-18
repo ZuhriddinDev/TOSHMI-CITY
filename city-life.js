@@ -108,13 +108,57 @@ const cityLife=(()=>{
   document.body.classList.toggle('strongCampus',!!opts.contrast)
   r.domElement.style.filter=opts.warm?'sepia(.16) saturate(1.13)':''
  }
+ let quick=[],selected=0
+ function highlight(i){
+  selected=(i+quick.length)%(quick.length||1)
+  quick.forEach((b,j)=>b.classList.toggle('hot',j===selected))
+ }
+ function shortcut(e){
+  if(e.ctrlKey||e.altKey||e.metaKey)return false
+  const q=dlg.querySelector('#quickFind')
+  if(!q)return false
+  const n=Number(e.key)
+  if(!q.value&&n>0&&quick[n-1])quick[n-1].click()
+  else if(e.key==='Enter'&&document.activeElement===q)quick[selected]?.click()
+  else if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)){
+   const cols=getComputedStyle(dlg.querySelector('.quick')).gridTemplateColumns.split(' ').length
+   highlight(selected+({ArrowDown:cols,ArrowUp:-cols,ArrowLeft:-1,ArrowRight:1})[e.key])
+   quick[selected]?.scrollIntoView({block:'nearest'});q.focus({preventScroll:true})
+  }else return false
+  e.preventDefault();return true
+ }
  function home(){
   panel('Campus Live','home')
   line(getTashkentTime().label+'　·　'+(prev<0?'Erkin sayr':events[prev]),'accent')
   const d=row('tiles')
   button(opts.radio?'TOSHMI Radio · ◼':'TOSHMI Radio · ▶',()=>{opts.radio=!opts.radio;save();home()},d)
   button('T-Camera',()=>{end();openPhone('camera')},d)
-  for(const [name,fn] of [['ID karta',campus.card],['T-Contacts',student.social],['T-Chat',campus.contacts],['T-University',student.hall],['T-Music',student.music],['T-Taxi',student.taxi],['T-Pay',student.pay],['T-Map',()=>{end();openPhone('map')}],['Albom',student.album],['Festival',student.festival],['T-Gram',campus.gram],['116 · Transport',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
+  for(const [name,fn] of [['ID karta',campus.card],['T-Contacts',student.social],['T-Chat',campus.contacts],['T-University',student.hall],['T-Music',student.music],['T-Taxi',student.taxi],['T-Pay',student.pay],['T-Map',()=>{end();openPhone('map')}],['Albom',student.album],['Festival',student.festival],['T-Gram',campus.gram],['Transport · 116 / 28',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
+  dlg.classList.add('launcher')
+  const q=document.createElement('input')
+  q.id='quickFind';q.placeholder='Qidirish   /   1–9 tez tanlash   ·   ↑ ↓ ← →   ·   Enter'
+  dlg.insertBefore(q,d)
+  d.className='campusRow quick'
+  const apps=[...d.children]
+  const categories=['Barchasi','Yo‘l','Aloqa','Talaba','Media','Shaxsiy']
+  const group=[4,4,5,2,2,3,4,1,5,1,4,4,2,1,5,5,1,5,3,3,3,4,5,5]
+  const tabs=row('quickTabs');dlg.insertBefore(tabs,q)
+  let tab=0
+  function filter(){
+   quick=apps.filter((b,i)=>{
+    b.hidden=!!((tab&&group[i]!==tab)||!b.textContent.toLowerCase().includes(q.value.trim().toLowerCase()))
+    return !b.hidden
+   })
+   quick.forEach((b,i)=>b.dataset.key=i<9?i+1:'›')
+   highlight(0)
+   d.dataset.empty=quick.length?'':'Hech narsa topilmadi'
+  }
+  categories.forEach((name,i)=>button(name,()=>{
+   tab=i;q.value='';filter();q.focus()
+   Array.from(tabs.children).forEach((b,j)=>b.classList.toggle('hot',i===j))
+  },tabs))
+  tabs.firstChild.classList.add('hot')
+  q.oninput=filter;filter();q.focus()
  }
  function gps(x,z,name,f=0){
   destination=[x,z,name,f];route();end();showToast(name+' · GPS')
@@ -306,13 +350,13 @@ const cityLife=(()=>{
  }
  function duration(d){return d/10+5}
  function schedule(b){
-  const a=transit.stops
+  const a=b.stations
   return a.map((s,i)=>({s:s.s,d:(a[(i+1)%a.length].s-s.s+b.length)%b.length}))
  }
  function syncBus(b){
   if(!mpState.connected||!campus.elapsed)return false
   const list=b.schedule??=schedule(b),period=list.reduce((a,v)=>a+7+duration(v.d),0)
-  let t=campus.elapsed%period
+  let t=(campus.elapsed+b.phase*period)%period
   for(const [i,v] of list.entries()){
    const run=duration(v.d)
    if(t>=7+run){t-=7+run;continue}
@@ -328,38 +372,90 @@ const cityLife=(()=>{
    return true
   }
  }
+ let selectedLine=116,exitAt=-1
+ const atStop=b=>performance.now()<b.until?(b.next+b.stations.length-1)%b.stations.length:-1
  function eta(b,i){
-  const n=(i-b.next+6)%6,w=Math.max(0,(b.until-performance.now())/1000)
-  if(w&&n===5)return 'Bekatda'
-  const m=(transit.stops[i].s-b.s+b.length)%b.length
-  return Math.ceil(m/10+n*12+w+Math.max(0,5-b.speed/4))+' s'
+  if(atStop(b)===i)return 0
+  const n=(i-b.next+b.stations.length)%b.stations.length
+  const distance=(b.stations[i].s-b.s+b.length)%b.length
+  return Math.ceil(distance/10+n*12+Math.max(0,(b.until-performance.now())/1000)+Math.max(0,5-b.speed/4))
+ }
+ function nextBus(number,i){
+  return cityBuses.filter(b=>b.number===number).sort((a,b)=>eta(a,i)-eta(b,i))[0]
+ }
+ function etaText(b,i){
+  const sec=eta(b,i)
+  return !sec?'Bekatda':sec>59?Math.floor(sec/60)+' daq '+sec%60+' s':sec+' s'
  }
  function transport(){
-  const b=cityBuses[0];panel('116 · Shifokor','bus')
-  line('Transport kartasi · '+(profile.rides||0)+' qatnov · Bepul')
-  if(cityState.busRide){
+  const ride=cityState.busRide
+  if(ride)selectedLine=ride.number
+  const fleet=cityBuses.filter(b=>b.number===selectedLine),b=ride||fleet[0]
+  panel(ride?b.label:'Shahar transporti','bus')
+  dlg.classList.add('transport')
+  if(!b)return line('Avtobuslar tayyorlanmoqda…')
+  if(!ride){
+   const tabs=row()
+   for(const num of [116,28]){
+    const btn=button(num+' · '+cityBuses.filter(c=>c.number===num).length+' ta',()=>{selectedLine=num;transport()},tabs)
+    btn.classList.toggle('chosen',selectedLine===num)
+   }
+   line('Bekatni tanlang. GPS sizni bekatga olib boradi. Avtobus to‘xtaganda E yoki F ni bosing.')
+  }else{
+   line('Chiqish bekatini tanlang. Avtobus yetib borganda avtomatik tushasiz.','accent')
+   if(exitAt>=0)button('Bekor qilish · '+b.stations[exitAt].name,()=>{exitAt=-1;transport()})
+  }
+  const list=row('routeList')
+  for(const st of b.stations){
+   const i=st.i,p=st.stop.position
+   const btn=button('',()=>{
+    if(!ride)return gps(p.x,p.z,selectedLine+' · '+st.name)
+    if(i===atStop(b))return disembark()
+    exitAt=i;end();showToast('Tushish · '+st.name)
+   },list)
+   btn.dataset.stop=i;btn.classList.toggle('chosen',exitAt===i)
+   btn.textContent=st.name+' · '+etaText(ride||nextBus(selectedLine,i),i)
+  }
+  if(ride){
    if(!mpState.connected)button(driver?'Haydovchilikni tugatish':'Haydovchi · W gaz / S tormoz',()=>{
-    driver=!driver;rideSeat=null;inside=driver;end()
+    driver=!driver;rideSeat=null;inside=driver;exitAt=-1;end()
    })
    button(inside?'Tashqi kamera':'Salon · W / S yurish',()=>{inside=!inside;end()})
    const d=row('seats')
    for(let i=0;i<18;i++){
+    const key=b.slot*18+i
     const btn=button(String(i+1),()=>{
-     if(mpState.connected)campus.send('seat',{seat:i});else rideSeat=i
+     if(mpState.connected)campus.send('seat',{seat:key});else rideSeat=i
      inside=true;end()
     },d)
-    btn.disabled=!!campus.seats[i]&&campus.seats[i]!==mpState.id
+    btn.disabled=!!campus.seats[key]&&campus.seats[key]!==mpState.id
    }
    button('Joyni bo‘shatish',()=>{unseat();inside=true;end()})
   }
-  for(const [i,n] of stops.entries())button(n+'　·　'+eta(b,i),()=>{
-   const p=transit.stops[i].stop.position;gps(p.x,p.z,n)
-  }).dataset.stop=i
  }
  function unseat(){if(mpState.connected)campus.send('seat',{seat:null});rideSeat=null;inside=false;walkZ=0;driver=false}
- function board(){profile.rides=(profile.rides||0)+1;reward('116 yo‘lovchisi');save();transport()}
+ function disembark(){
+  const b=cityState.busRide
+  if(!b)return
+  const i=atStop(b)
+  if(i<0){exitAt=b.next;showToast('Keyingi bekatda tushasiz · '+b.stations[b.next].name);if(campus.current==='bus')end();return}
+  const st=b.stations[i],p=st.stop.position
+  cityState.busRide=null;exitAt=-1;unseat()
+  if(campus.current==='bus')end()
+  pos.set(p.x,1.72,p.z)
+  outer:for(const r of [0,1,2,3,4,5,6,8])for(let j=0;j<12;j++){
+   const x=p.x+r*Math.cos(j*.524),z=p.z+r*Math.sin(j*.524)
+   if(!blocked(x,z,0)){pos.set(x,1.72,z);break outer}
+  }
+  moveVel.set(0,0,0);keys={};showToast('Bekat · '+st.name)
+ }
+ function board(){
+  const b=cityState.busRide;exitAt=-1;arrived=-1
+  profile.rides=(profile.rides||0)+1;reward(b.number+' yo‘lovchisi');save();transport()
+ }
  function seatCamera(b,dt){
-  const i=mpState.connected?Object.keys(campus.seats).find(k=>campus.seats[k]===mpState.id):rideSeat
+  const seatKey=Object.keys(campus.seats).find(k=>campus.seats[k]===mpState.id&&Math.floor(k/18)===b.slot)
+  const i=mpState.connected?(seatKey==null?null:Number(seatKey)%18):rideSeat
   const seat=i!=null
   if(!seat)walkZ=T.MathUtils.clamp(walkZ+dt*2*((keys.KeyW?1:0)-(keys.KeyS?1:0)),-4.6,4.4)
   const point=new T.Vector3(seat?(i%2?.72:-.72):0,seat?1.48:1.93,seat?3.35-Math.floor(i/2)*.88:walkZ)
@@ -396,8 +492,8 @@ const cityLife=(()=>{
  }
  function setup(){
   styles()
-  for(const {stop} of transit.stops){
-   const m=makeStoreSign('116','#081722','#caff42',2.52,.47)
+  for(const {stop,number} of transit.stops){
+   const m=makeStoreSign(String(number),'#081722','#caff42',2.52,.47)
    m.position.set(0,2.32,.83);stop.add(m);boards.push(m)
   }
  }
@@ -425,22 +521,25 @@ const cityLife=(()=>{
     yaw-=(Math.abs(pad.axes[2])>.12?pad.axes[2]:0)*dt*2
    }
   }
-  const b=cityBuses[0]
+  const b=cityState.busRide
   if(!boards.length)setup()
-  if(b&&performance.now()<b.until&&arrived!==b.next){
+  if(b&&atStop(b)>=0&&arrived!==b.next){
    arrived=b.next
-   if(cityState.busRide&&opts.speech&&prefs.sound&&window.speechSynthesis){
-    const u=new SpeechSynthesisUtterance(stops[(b.next+5)%6]+'. Keyingi bekat '+stops[b.next]);u.lang='uz-UZ';speechSynthesis.speak(u)
+   if(opts.speech&&prefs.sound&&window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(b.stations[atStop(b)].name+'. Keyingi bekat '+b.stations[b.next].name);u.lang='uz-UZ';speechSynthesis.speak(u)
    }
   }
+  if(b&&exitAt>=0&&atStop(b)===exitAt)disembark()
   if(Math.floor(t)===lastSecond)return
   lastSecond=Math.floor(t)
   stats.textContent=opts.monitor?Math.round(1000/renderMs)+' FPS　'+Math.round(mpState.ping||0)+' ms':''
-  if(b)boards.forEach((m,i)=>{
-   const map=m.material.map,g=map.image.getContext('2d'),time=eta(b,i)
-   g.fillStyle='#081722';g.fillRect(0,0,512,128);g.fillStyle='#caff42';g.font='700 43px Arial';g.textAlign='center';g.fillText('116　'+stops[i]+'　'+time,256,78,484);map.needsUpdate=true
-   const btn=dlg.querySelector('[data-stop="'+i+'"]');if(btn)btn.textContent=stops[i]+'　·　'+time
+  boards.forEach((m,index)=>{
+   const {number,name,i}=transit.stops[index],next=nextBus(number,i)
+   const map=m.material.map,g=map.image.getContext('2d')
+   g.fillStyle='#081722';g.fillRect(0,0,512,128);g.fillStyle=number===28?'#7eeaff':'#caff42';g.font='700 43px Arial';g.textAlign='center';g.fillText(number+'　'+name+'　'+etaText(next,i),256,78,484);map.needsUpdate=true
+   if(campus.current!=='bus'||number!==selectedLine)return
+   const btn=dlg.querySelector('[data-stop="'+i+'"]');if(btn)btn.textContent=name+' · '+etaText(cityState.busRide||next,i)
   })
  }
- return {sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2},get outage(){return prev===5}}
+ return {shortcut,disembark,atStop,sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2},get outage(){return prev===5}}
 })()
