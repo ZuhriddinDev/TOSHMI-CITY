@@ -23,7 +23,7 @@ module.exports=async(req,res)=>{
  const reply=(code,v={})=>{res.statusCode=code;res.end(JSON.stringify(v))}
  try{
   const who=await require('./identity.cjs').session(req)
-  if(process.env.TOSHMI_MAP_EDITOR==='off'||!who||!require('./owner.cjs').owns(who.rec.id))return reply(403)
+  if(process.env.TOSHMI_MAP_EDITOR!=='on'||!who||!require('./owner.cjs').owns(who.rec.id))return reply(403)
   if(req.method==='GET'&&new URL(req.url,'http://localhost').searchParams.get('backup')==='1'){
    const map=await store.mapBackup()
    return map?reply(200,{map}):reply(404)

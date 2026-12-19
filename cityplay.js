@@ -103,7 +103,7 @@ function setupAAAUI() {
     ['Sichqoncha', 'Atrofga qarash (yoki chap tugmani bosib surish)'],
     ['V', '1-shaxs / 3-shaxs kamerani almashtirish'],
     ...(window.tcSession?.owner&&!tcSession.editorDisabled?[['F7','Xarita muharriri · yakka o‘yin']]:[]),
-    [window.tcSession?.owner?'B':'F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
+    [window.tcSession?.owner&&!tcSession.editorDisabled?'B':'F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
     ['F6','Campus Live · transport, profil va sozlamalar'],['Alt','Yaqin o‘yinchi bilan muloqot'],['F9 / F10','Kinostudiya / Replay'],
     ['F5', 'Suratga olish (PNG yuklash + Galereyaga saqlash)'],
    ],

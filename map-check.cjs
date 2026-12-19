@@ -5,7 +5,7 @@ const people=['owner','admin','player'].map(login=>{
  fs.writeFileSync(path.join(dir,login+'.json'),JSON.stringify({id,session:{hash:crypto.createHash('sha256').update(token).digest('hex'),until:Date.now()+300000},profile:{identity:{name:login}}}))
  return {id,headers:{cookie:'tc_login='+login+'.'+token,origin:url,'Content-Type':'application/json'}}
 })
-const [owner,admin,player]=people,s=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:38790,TOSHMI_DATA:dir,TOSHMI_OWNER_ID:owner.id,TOSHMI_ADMIN_ID:admin.id,DATABASE_URL:''}})
+const [owner,admin,player]=people,s=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,TOSHMI_MAP_EDITOR:'on',PORT:38790,TOSHMI_DATA:dir,TOSHMI_OWNER_ID:owner.id,TOSHMI_ADMIN_ID:admin.id,DATABASE_URL:''}})
 s.stderr.pipe(process.stderr)
 const api=(person,body,route='/api/owner')=>fetch(url+route,{headers:person.headers,...body&&{method:'POST',body:JSON.stringify(body)}})
 ;(async()=>{
@@ -45,8 +45,8 @@ const api=(person,body,route='/api/owner')=>fetch(url+route,{headers:person.head
  assert.equal((await downloading).suggestedFilename(),'map-edits.json')
  assert.equal((await api(owner,null,route+'?backup=1')).status,200)
  const draft=await load()
- assert.equal(Object.keys(draft.map.items).length,1)
- const key=Object.keys(draft.map.items)[0]
+ assert.equal(Object.keys(draft.map.items).length,Object.keys(d.map.items).length+1)
+ const key=Object.keys(draft.map.items).find(k=>!d.map.items[k])
  assert.equal(draft.map.items[key].kind,'bench')
  assert.equal((await (await api(player,null,'/?mapTest=1')).text()).includes(key),false)
  await panel.locator('#test').click()
@@ -65,7 +65,7 @@ const api=(person,body,route='/api/owner')=>fetch(url+route,{headers:person.head
  assert.equal((await api(owner,draft,route)).status,200)
  await p.reload()
  await p.waitForSelector('body[data-model=detailed]',{timeout:90000})
- assert.ok(await p.evaluate(()=>fx===1&&Object.keys(mapKit.map.items).length===10))
+ assert.ok(await p.evaluate(n=>fx===1&&Object.keys(mapKit.map.items).length===n,Object.keys(draft.map.items).length))
  assert.deepEqual(errors,[])
  console.log('Owner access, save, conflict, undo, player isolation and 3D preview OK')
  }finally{await browser.close()}

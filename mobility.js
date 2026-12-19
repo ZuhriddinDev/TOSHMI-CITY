@@ -103,13 +103,36 @@ const transit=(()=>{
    }
   }
   if(line28[0].distanceTo(line28.at(-1))<1)line28.pop()
+  // Preserve unedited station locations when extending service along existing streets.
+  const baselines=new Map()
+  const street=i=>D.roads[i][0].map(([x,z])=>{const [u,v]=fromCity(x,z);return new T.Vector3(u,0,v)})
+  if(mapKit.map.items['bus:116-0']?.x>300){
+   const west=street(198),east=street(145)
+   const lane=(points,offset)=>points.map((p,i)=>{
+    const v=points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(0,i-1)]).normalize()
+    return p.clone().add(new T.Vector3(-v.z,0,v.x).multiplyScalar(offset))
+   })
+   const j=route.findIndex(p=>p.distanceTo(west[0])<15)
+   if(j>=0){
+    route.splice(j,0,west[0],...lane(west.slice(1),1.65),...lane(west.slice(1),-1.65).reverse())
+    route.push(...street(199).slice(1,-1),...lane(east.slice(17,25),1.55).reverse(),...lane(east.slice(17,25),-1.55),...east.slice(25,28),...east.slice(25,28).reverse().map(p=>p.clone().add(new T.Vector3(-3,0,0))),...street(105).slice(1),...street(397).slice(1,-1))
+   }
+  }
+  if(mapKit.map.items['bus:28-2']?.x< -150){
+   const j=line28.findIndex(p=>p.distanceTo(street(372)[0])<1)
+   if(j>=0){
+    const original=new T.CatmullRomCurve3([...line28],true)
+    original.arcLengthDivisions=3500;baselines.set(28,original)
+    line28.splice(j+1,0,...street(372).slice(1),...street(3).slice(1),...street(61).slice(1,-1),...street(403),...street(390).slice(1))
+   }
+  }
   const pavement=new T.MeshStandardMaterial({color:0xbebdb7})
   function fleet(number,count,points,fractions,names){
    const path=new T.CatmullRomCurve3(points,true)
    path.arcLengthDivisions=3500
    const length=path.getLength(),stations=[]
    for(const [i,original] of fractions.entries()){
-    const u=mapKit.station(number,i,path,original,names[i])
+    const u=mapKit.station(number,i,path,original,names[i],baselines.get(number))
     const p=path.getPointAt(u),v=path.getTangentAt(u),right=new T.Vector3(-v.z,0,v.x)
     const stop=new T.Group()
     stop.position.copy(p).addScaledVector(right,5.35);stop.rotation.y=Math.atan2(-right.x,-right.z)
@@ -119,6 +142,8 @@ const transit=(()=>{
     stations.push(item);stops.push(item)
     zones.push([stop.position.x,stop.position.z,number+' · '+names[i]])
    }
+   stations.sort((a,b)=>a.s-b.s)
+   stations.forEach((station,i)=>{station.i=i})
    for(let i=0;i<count;i++){
     const mesh=new T.Group(),s=(18+length*i/count)%length
     const next=stations.findIndex(st=>st.s>s)

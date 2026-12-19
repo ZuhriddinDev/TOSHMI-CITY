@@ -1,5 +1,6 @@
 // Published edits are independent of the owner editor. World coordinates are metres.
 const mapKit=(()=>{
+ const editing=window.tcSession?.owner&&!window.tcSession.editorDisabled
  const map=window.tcSession?.publishedMap||{items:{},assets:{}},base=new Map()
  const lines=[],route116=new Map()
  const defaults={node:[1,1,1],tree:[3,3,6],fir:[2,2,6],lamp:[.42,.42,4],bench:[.9,3,1],flower:[2,1,.5],building:[10,8,9],path:[8,2,.05],road:[14,7,.05],signal:[.4,.4,3],chair:[.55,.55,1],desk:[2,.9,.8],stop:[5,2,3],bus:[5,2,3],fountain:[8,8,1],model:[2,2,2]}
@@ -8,7 +9,7 @@ const mapKit=(()=>{
   return {kind,x,z,w,d,h,s:1,a:0,y:0,...extra}
  }
  function register(id,o){
-  if(window.tcSession?.owner)base.set(id,o)
+  if(editing)base.set(id,o)
   return map.items[id]
  }
  const coord=(kind,x,z)=>kind+':'+x.toFixed(2)+','+z.toFixed(2)
@@ -17,7 +18,7 @@ const mapKit=(()=>{
   return register(coord(kind,x,z),item(kind,x,z,{h}))
  }
  function district(D,to,from){
-  if(!window.tcSession?.owner&&!Object.keys(map.items).length)return
+  if(!editing&&!Object.keys(map.items).length)return
   D.roads.forEach(([p,w,name],i)=>{
    if(w===8&&!route116.has(p[0][0]))route116.set(p[0][0],p)
    const ids=p.map(([a,b],j)=>{
@@ -26,7 +27,7 @@ const mapKit=(()=>{
     if(v)p[j]=to(v.x,v.z)
     return id
    })
-   if(window.tcSession?.owner)lines.push([ids,w])
+   if(editing)lines.push([ids,w])
   })
   D.buildings=D.buildings.filter(([p,f,id,name],i)=>{
    const n=p.length
@@ -50,13 +51,14 @@ const mapKit=(()=>{
    D.roads.push([p,v.d*v.s,'','service'])
   }
  }
- function station(number,i,path,u,name){
-  const point=t=>{
-   const p=path.getPointAt(t),v=path.getTangentAt(t)
+ function station(number,i,path,u,name,baseline){
+  const point=(t,curve=path)=>{
+   const p=curve.getPointAt(t),v=curve.getTangentAt(t)
    return [p.x-5.35*v.z,p.z+5.35*v.x]
   }
   const id='bus:'+number+'-'+i
-  const v=register(id,item('bus',...point(u),{name:number+' '+name}))
+  const origin=item('bus',...point(u,baseline),{name:number+' '+name})
+  const v=register(id,origin)||(baseline&&origin)
   if(!v)return u
   let best=Infinity,t=u
   for(let k=0;k<3000;k++){

@@ -12,4 +12,4 @@ Owner hisobida yakka o‘yinni boshlang va F7 bosing. B dronni ochadi. O‘yinch
 
 ## Yakuniy versiya
 
-Owner tasdiqlagach, yuklangan faylni tekshirib, versiya nazoratidagi map-edits.json o‘rniga joylang. Oldin serverlarni, GPS, kolliziya, bekatlar va kesishmalarni tekshiring. TOSHMI_MAP_EDITOR=off muharrir va qoralama API’ni yopadi. map-kit.js hamda map-edits.json yakuniy xarita uchun qoladi. Asosiy bino geometriyasi, ichki konstruksiyalar va har bir dekorativ detal alohida tahrirlanmaydi. Ko‘cha tarmog‘i va binolar tartibini o‘zgartirganda raqamli identifikatorlarni tekshiring.
+Owner tasdiqlagach, yuklangan faylni tekshirib, versiya nazoratidagi map-edits.json o‘rniga joylang. Oldin serverlarni, GPS, kolliziya, bekatlar va kesishmalarni tekshiring. Muharrir va qoralama API sukut bo‘yicha yopiq. TOSHMI_MAP_EDITOR=on faqat Owner uchun ularni qayta yoqadi. map-kit.js hamda map-edits.json yakuniy xarita uchun qoladi. Asosiy bino geometriyasi, ichki konstruksiyalar va har bir dekorativ detal alohida tahrirlanmaydi. Ko‘cha tarmog‘i va binolar tartibini o‘zgartirganda raqamli identifikatorlarni tekshiring.
