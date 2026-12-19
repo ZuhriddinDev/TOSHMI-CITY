@@ -1,5 +1,5 @@
 const streetLife=(()=>{
- let cleaner,animals=[],windows=[],last=-1,clock
+ let animals=[],windows=[],last=-1,clock
  function animal(i){
   const g=new T.Group(),bird=i>=4,cat=i%2===0
   const fur=new T.MeshStandardMaterial({color:[0x99887b,0x98633f,0x34363d,0xd3a679,0x495267][Math.min(4,i)]})
@@ -24,26 +24,11 @@ const streetLife=(()=>{
   g.scale.setScalar(bird?.65:cat?.68:1)
   scene.add(g);return {g,legs,bird}
  }
- function sweeper(){
-  const g=new T.Group(),paint=new T.MeshStandardMaterial({color:0xff981c}),steel=new T.MeshStandardMaterial({color:0x566371}),glass=new T.MeshStandardMaterial({color:0x193447,metalness:.5})
-  bar(g,steel,0,.56,0,1.64,.48,3.57)
-  bar(g,paint,0,1.35,-.68,1.73,1.4,2.05)
-  bar(g,glass,0,1.5,1.05,1.57,1.34,1.3)
-  bar(g,paint,0,2.23,1.05,1.64,.14,1.39)
-  const brushes=[]
-  for(const s of [-1,1]){
-   for(const z of [-1.22,1.15])axle(g,s*.82,z,.35,false)
-   brushes.push(addPart(g,new T.CylinderGeometry(.29,.52,.19,12),steel,s*.69,.15,2.02))
-   bar(g,paint,s*.69,.32,1.86,.12,.14,.46)
-  }
-  scene.add(g);return {g,brushes}
- }
  function tick(t){
   const second=Math.floor(t)
   if(last!==second){
    last=second;clock=getTashkentTime()
-   if(!cleaner){
-    cleaner=sweeper()
+   if(!animals.length){
     animals=Array.from({length:11},(_,i)=>animal(i))
     const mat=new T.MeshBasicMaterial({color:0xffd59a,transparent:true,opacity:.5,depthWrite:false})
     for(const x of [-32,-25,-18,-13,12,18,25,32]){
@@ -53,7 +38,6 @@ const streetLife=(()=>{
    const night=prefs.period==='night'||prefs.period==='auto'&&(clock.hour>=19||clock.hour<6)
    windows.forEach((o,i)=>o.visible=night&&Math.sin(i*717+Math.floor(t/(24+i)))>.08)
   }
-  if(!cleaner)return
   animals.forEach(({g,legs,bird},i)=>{
    const a=t*(bird?.29:.12)+i*2.1
    g.visible=!level&&pos.z<103&&pos.z>-40&&Math.abs(pos.x)<72
@@ -63,13 +47,6 @@ const streetLife=(()=>{
    g.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a))
    legs.forEach((o,k)=>{if(bird)o.rotation.z=Math.sin(t*8+i)*(k?1:-1)*.54;else o.rotation.x=Math.sin(t*5+i)*(k===1||k===2?1:-1)*.42})
   })
-  const b=cityBuses[0]
-  if(!b)return
-  const u=(t*3.4/b.length+.52)%1,v=b.path.getTangentAt(u)
-  cleaner.g.position.copy(b.path.getPointAt(u)).addScaledVector(new T.Vector3(-v.z,0,v.x),3)
-  cleaner.g.rotation.y=Math.atan2(v.x,v.z)
-  cleaner.g.visible=!level&&cleaner.g.position.distanceTo(pos)<82
-  for(const o of cleaner.brushes)o.rotation.y=t*9
  }
  function beams(c,enabled){
   const g=c.mesh
