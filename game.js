@@ -56,10 +56,7 @@ for(let i=0;i<3;i++)put(s*(4.9+i*.32),14.3,.38,.14,28.3,.7,white)
 put(s*5.7,2,2,.35,4,.35,ink)
 }
 put(0,28.2,0,73,.45,1.4,white)
-put(0,29.17,0,18.25,1.92,1.13,white)
-put(0,29.17,.62,17.96,1.64,.16,0x073580)
 put(0,16.14,.41,2.95,24.48,.65,white)
-sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,29.17,.716,17.4,1.35)
 function cross(x,y,z,size){put(x,y,z,size,size,.2,blue);put(x,y,z+.13,.18*size,.68*size,.08,white);put(x,y,z+.14,.68*size,.18*size,.08,white)}
 put(0,4.23,1.55,14,1.24,3.6,0x24292e)
 for(let side of [-1,1]){
@@ -119,7 +116,7 @@ const wind={value:0}
 const lawn=new T.InstancedMesh(new T.ConeGeometry(.025,.18,3),new T.MeshLambertMaterial({color:0x83ae43}),16000)
 let blades=0;for(let i=0;i<16000;i++){
 let x=(i%2?1:-1)*(10.5+rand()*24),z=3+rand()*48
-if(roads.some(([a,b,w,d,t])=>Math.abs((x-a)*Math.cos(t)-(z-b)*Math.sin(t))<w/2+.1&&Math.abs((x-a)*Math.sin(t)+(z-b)*Math.cos(t))<d/2+.12))continue
+if(campusModel.reserved(x,z)||roads.some(([a,b,w,d,t])=>Math.abs((x-a)*Math.cos(t)-(z-b)*Math.sin(t))<w/2+.1&&Math.abs((x-a)*Math.sin(t)+(z-b)*Math.cos(t))<d/2+.12))continue
 dummy.position.set(x,.012,z);dummy.scale.setScalar(.5+rand());dummy.rotation.set(rand()*.5,rand()*6,rand()*.4);dummy.updateMatrix();lawn.setMatrixAt(blades++,dummy.matrix)}lawn.count=blades
 dummy.rotation.set(0,0,0);scene.add(lawn)
 plantCanopy(batches[2])
@@ -243,6 +240,7 @@ box(0,16.5,2,15,indoor?'#3e7054':'#599652');box(0,48,2,16,indoor?'#3e7054':'#599
 box(-30,-34,12,28,indoor?'#9ba9b3':'#d5cdc0');box(30,-34,12,28,indoor?'#9ba9b3':'#d5cdc0')
 box(0,-53,72,10,indoor?'#9ba9b3':'#d5cdc0')
 for(let [a,b] of trees){circle(a,b,1.65,indoor?'#21423a':'#2d6941');circle(a-.3,b-.3,.9,indoor?'#2d584d':'#418852')}
+if(!indoor)campusModel.footprint(g)
 // 1-korpus floor plan with room color-coding & architectural blueprint detail
 box(0,-10*depth,72,20*depth,'#f5f0e6')
 if(indoor){
@@ -435,6 +433,7 @@ function localCampus(){
 }
 function plazaDetails(){
  campusDetail()
+ campusModel.build()
  const parts=[]
  const block=(x,y,z,w,h,d,c)=>parts.push([x,y,z,w,h,d,c])
  function batch(list,geometry,material){

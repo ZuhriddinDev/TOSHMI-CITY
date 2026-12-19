@@ -188,6 +188,7 @@ function paintDistrict(plan){
   if(plan!=='editor')for(const v of Object.values(mapKit.map.items))if(!v.deleted&&v.kind==='building'&&!v.points){
    c.save();c.translate(v.x,v.z);c.rotate(v.a);c.fillStyle='#877c70';c.fillRect(-v.w*v.s/2,-v.d*v.s/2,v.w*v.s,v.d*v.s);c.restore()
   }
+  campusModel.footprint(c)
   // 1-korpus shadow & crisp architectural footprint
   c.fillStyle='#0d1f3338';c.beginPath();c.rect(-34,-55.5,72,58);c.rect(-22,-45.5,48,28);c.fill('evenodd')
   c.fillStyle='#244b70';c.beginPath();c.rect(-36,-58,72,58);c.rect(-24,-48,48,28);c.fill('evenodd')

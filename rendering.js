@@ -195,8 +195,8 @@ function contactShadows(){
  ctx.fillStyle=shade;ctx.fillRect(0,0,96,96)
  const material=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,toneMapped:false})
  let spots=[[0,.036,-14*depth,14,3.8],[fx,.013,fz,9.8,9.8]]
- for(let [x,z] of seats)spots.push([x,.018,z,2.7,5.7])
- for(let [x,z] of trees)spots.push([x,.012,z,5,5])
+ for(let [x,z] of seats)spots.push([x,.046,z,2.7,5.7])
+ for(let [x,z] of trees)spots.push([x,z>0?.046:.012,z,5,5])
  for(let f=0;f<8;f++)for(let s of [-1,1]){
   let y=heights[f]+(f?.091:.036)
   for(let i=0;i<4;i++)for(let j=0;j<3;j++)spots.push([s*(11+i*3.2),y,(-10.65-3*j)*depth,3.62,2.92])

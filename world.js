@@ -91,14 +91,9 @@ function landscaping(){
  path(0,0,0,66,14)
  path(0,-20,0,-48,3.2)
  path(-24,-34,24,-34,3)
+ campusModel.garden(path)
  for(let s of [-1,1]){
   path(21*s,-46,-21*s,-22,2)
-  path(36*s,1.6,36*s,62.4,2.6)
-  path(21*s,1.6,21*s,62.4,2.3)
-  for(let z of [1.6,32,62.4])path(7*s,z,37*s,z,2.8)
-  for(let z of [3,33]){
-   path(7*s,z,36*s,z+28,2.3);path(36*s,z,7*s,z+28,2.3)
-  }
   walls.push([s*6.4,gateZ,.48,.48],[s*23.1,gateZ,16.6,.19])
   for(let z of benchRows){
    let a=8.45*s
@@ -112,7 +107,7 @@ function landscaping(){
   }
  }
  function tree(x,z,h,fir){
-  if(onPath(x,z,1.05))return
+  if(onPath(x,z,1.05)||campusModel.reserved(x,z))return
   if(mapKit.plant(fir?'fir':'tree',x,z,h)){
    if(!fir)for(let i=0;i<72;i++)rand()
    return
@@ -129,11 +124,12 @@ function landscaping(){
    put(x+Math.sin(a)*b,h*(.7+rand()*.25)-b*.54,z+Math.cos(a)*b,h*.36,h*.4,h*.36,[0x37632c,0x6b9635,0x347440,0x87a741][j%4],2,a)
   }
  }
+ for(let z of [-25,-19,-4])tree(44,z,4.5,false)
  for(let s of [-1,1]){
-  for(let z of [9,15,21,26,38,43,49,55])tree(s*11.7,z,5.8+rand()*1.8,true)
-  for(let z of [6,12,22,28,36,42,52,58])tree(s*26,z,7.5+rand()*2.5,false)
-  for(let z of [9,16,23,39,46,53])tree(s*31.5,z,8+rand()*2,false)
-  for(let z of [6,12,19,26,33,40,47,54,61])tree(s*38.6,z,7+rand()*2,true)
+  for(let z of [8,27.5,39,52])tree(s*11.7,z,4.5+rand()*1.35,true)
+  for(let z of [7,27.6,39,48,59])tree(s*27,z,4.6+rand()*1.15,false)
+  for(let z of [6,28,38,50,59])tree(s*32.5,z,4.6+rand(),false)
+  for(let z of [7,29,40,48,59])tree(s*18,z,4.5+rand(),false)
   for(let z of [-25,-43]){tree(s*7,z,5.5,true);tree(s*18,z,6.8,false)}
   for(let i=0;i<170;i++){
    let z=5+i*.32
