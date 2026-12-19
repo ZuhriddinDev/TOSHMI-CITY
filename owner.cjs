@@ -39,7 +39,7 @@ async function route(req,res,path,rooms,broadcast){
     if(v.accountId===id&&v.hidden)hidden=true
    }
    const users=(await store.roster()).map(u=>({...u,owner:owns(u.id),admin:admin(u.id,c),blocked:!!c.blocked?.[u.id],online:online.has(u.id)}))
-   return json({users,history,hidden,maintenance:!!c.maintenance,schedule:c.schedule,audit:c.audit||[],promos:Object.entries(c.promos||{}).map(([code,p])=>({code,amount:p.amount,limit:p.limit,expires:p.expires,used:p.used.length}))})
+   return json({servers:require('./lobby.cjs').stats(rooms,true).rooms,users,history,hidden,maintenance:!!c.maintenance,schedule:c.schedule,audit:c.audit||[],promos:Object.entries(c.promos||{}).map(([code,p])=>({code,amount:p.amount,limit:p.limit,expires:p.expires,used:p.used.length}))})
   }
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return json({},403)
   let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json({},413)}
@@ -52,6 +52,28 @@ async function route(req,res,path,rooms,broadcast){
    await store.payout({id:crypto.randomUUID(),target:id,by:id,kind:'credit',code,amount:p.amount})
    notice(rooms,id,p.amount)
    return json({amount:p.amount})
+  }
+  if(m.op==='server'&&owner){
+   const lobby=require('./lobby.cjs'),r=rooms.get(m.room),info=lobby.catalog.get(m.room)
+   const person=r?.players.get(m.player),dest=lobby.catalog.get(m.dest)
+   if(m.cmd==='add'&&!info&&!r&&/^[a-zA-Z ]{2,14}$/.test(m.room)&&lobby.catalog.size<32){
+    lobby.catalog.set(m.room,{label:m.room,group:'Maxsus',max:15})
+   }else if(info&&m.cmd==='toggle')info.closed=!info.closed
+   else if(info&&m.cmd==='limit'&&Number.isInteger(m.max)&&m.max>=Math.max(2,(r?.players.size||0)+(r?.holds.size||0))&&m.max<=30)info.max=m.max
+   else if(r&&m.cmd==='clear'){
+    for(const x of r.queue.splice(0))x.ws.close(4003,'Queue cleared')
+   }else if(person&&m.cmd==='move'&&dest&&!dest.closed&&m.room!==m.dest){
+    const to=rooms.get(m.dest)
+    if(to&&(to.queue.length||to.players.size+to.holds.size>=dest.max))return json({error:'Joy yo‘q'},409)
+    person.ws.send(JSON.stringify({type:'relocate',room:m.dest}))
+   }else if(r&&m.cmd==='event'){
+    const live=require('./campus-online.cjs')
+    live.state(r).festival={start:Date.now(),until:Date.now()+300000};live.sync(r)
+    broadcast(m.room,{type:'live',op:'note',text:'Campus Festival boshlandi!'})
+   }else if(r&&m.cmd==='note'&&typeof m.text==='string'&&m.text.trim())broadcast(m.room,{type:'live',op:'note',text:m.text.slice(0,160)})
+   else return json({error:'Amal bajarilmadi'},400)
+   if(r)lobby.pump(m.room,r,rooms)
+   return json({ok:true})
   }
   if(m.op==='backup'){
    res.setHeader('Content-Disposition','attachment; filename="toshmi-profiles.json"')

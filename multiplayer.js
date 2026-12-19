@@ -610,6 +610,12 @@ function renderTabBoard() {
   return;
  }
  if (meta) meta.textContent = `Xona: ${mpState.room} · ${mpState.count} ta talaba onlayn`;
+ if(meta&&mpState.host){
+  const control=(label,action)=>{const b=document.createElement('button');b.textContent=label;b.onclick=action;meta.append(b)}
+  control('Taklif havolasi',()=>navigator.clipboard.writeText(location.origin+location.pathname+'?room='+encodeURIComponent(mpState.room)).then(()=>showToast('Havola nusxalandi')))
+  control('Sig‘im',()=>{const max=Number(prompt('2–15 kishi'));if(max)mpState.ws?.send(JSON.stringify({type:'roomControl',max}))})
+  for(const [kick,p] of mpState.players)control(p.state.name+' ×',()=>{if(confirm('Xonadan chiqarilsinmi?'))mpState.ws?.send(JSON.stringify({type:'roomControl',kick}))})
+ }
  const all = [
   { me: true, id: mpState.id, name: mpState.name, faculty: mpState.faculty, course: mpState.course, place: currentZoneLabel(), voice: mpState.voiceOn },
   ...Array.from(mpState.players.values()).map(e => ({ me: false, ...e.state })),
@@ -783,7 +789,7 @@ function mpConnect(opts = {},retry=0) {
  } catch {}
 
  let ws;
- try { ws = new WebSocket(mpServerUrl()); } catch { showToast('Serverga ulanib bo‘lmadi'); return; }
+ try { ws = new WebSocket(mpServerUrl()); } catch { serverBrowser.fail('Serverga ulanib bo‘lmadi'); return; }
  mpState.ws = ws;
 
  ws.onopen = () => {
@@ -791,7 +797,7 @@ function mpConnect(opts = {},retry=0) {
    type: 'join',
    name: mpState.name, gender: mpState.gender, faculty: mpState.faculty, course: mpState.course,
    ...cityPlus.look(), coat: mpState.coat, hair: mpState.hair, glasses: mpState.glasses, steth: mpState.steth,
-   room: mpState.room, password: mpState.password, ping: mpState.ping,
+   room: mpState.room,existing:!!opts.existing&&!retry,create:!!opts.create&&!retry,max:opts.max,password: mpState.password, ping: mpState.ping,
    x: pos.x, y: pos.y, z: pos.z, yaw, level, place: currentZoneLabel(),
   }));
  };
@@ -801,10 +807,12 @@ function mpConnect(opts = {},retry=0) {
   let msg;
   try { msg = JSON.parse(ev.data); } catch { return; }
 
+  if(msg.type==='queue')return serverBrowser.waiting('Server to‘lib qolgan. Joy bo‘shashini kuting · Navbat: '+msg.position)
+  if(msg.type==='relocate')return mpConnect({...opts,create:false,password:'',room:msg.room})
   if (msg.type === 'join_error') {
    if (errBox) { errBox.textContent = msg.reason || 'Xonaga kirib bo‘lmadi'; errBox.hidden = false; }
    showToast(msg.reason || 'Xonaga kirib bo‘lmadi');
-   if (!mpModal.open) mpModal.showModal();
+   serverBrowser.fail(msg.reason);
    mpDisconnect(true);
    return;
   }
@@ -825,7 +833,7 @@ function mpConnect(opts = {},retry=0) {
   if (msg.type === 'welcome') {
    retry=0
    mpState.connected = true;
-   mpState.id = msg.id;
+   mpState.id = msg.id;mpState.host=!!msg.host;
    mpState.room = msg.room;
    mpState.count = msg.count || 1;
    // Natural face-to-face spawn spread around Favvora plaza so joining friends immediately see each other!
@@ -855,7 +863,7 @@ function mpConnect(opts = {},retry=0) {
    }
    updateMpBadge();
    mpPushStateNow();
-   if (mpModal.open) mpModal.close();
+   serverBrowser.done();if (mpModal.open) mpModal.close();
    if (!active && typeof start === 'function' && campusRoot) start();
    showToast(`Multiplayer ulandi: ${mpState.room} (${mpState.count} talaba)`);
   } else if (msg.type === 'join' && msg.player && msg.player.id !== mpState.id) {
@@ -957,6 +965,7 @@ function mpConnect(opts = {},retry=0) {
   if (mpState.voiceOn) toggleVoiceChat();
   clearRemotePlayers();
   updateMpBadge();
+  if(!was&&serverBrowser.visible)serverBrowser.fail('Ulanish uzildi. Qayta urinib ko‘ring.')
   if (was) showToast('Multiplayer aloqasi uzildi');
   if(event.code!==4003&&(was||retry)&&retry<4){
    reconnectTimer=setTimeout(()=>{if(!mpState.ws)mpConnect(opts,retry+1)},1500*2**retry)
@@ -976,7 +985,7 @@ function mpDisconnect(silent = false) {
  }
  if (mpState.ws) {
   const w = mpState.ws; mpState.ws = null; mpState.connected = false;
-  try { w.close(); } catch {}
+  try { w.close(1000); } catch {}
  }
  clearRemotePlayers();
  updateMpBadge();
@@ -1335,6 +1344,7 @@ function setupMultiplayerUI() {
  if (refBtn) refBtn.onclick = () => { refreshOnlineCount(); showToast('Xonalar ro‘yxati yangilandi'); };
 
  document.getElementById('mpBtn').onclick = () => {
+  if(!mpModal.classList.contains('editing'))return serverBrowser.open()
   const errBox = document.getElementById('mpError');
   if (errBox) errBox.hidden = true;
   measureServerPing();

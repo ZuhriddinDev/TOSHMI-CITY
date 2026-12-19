@@ -174,4 +174,4 @@ async function admin(req,res,rooms){
   reply(200,{audit,bans:[...bans].filter(([,t])=>t>Date.now()).map(([id])=>id),uptime:Math.round(process.uptime()),ram:Math.round(process.memoryUsage().rss/1048576),rooms:[...rooms].map(([name,r])=>({name,cars:r.cars.map(({id,key,x,z})=>({id,key,x,z})),reports:r.reports||[],players:[...r.players].map(([id,{state:s,mutedUntil}])=>({id,muted:mutedUntil>Date.now(),ping:s.ping,name:s.name,x:s.x,z:s.z,level:s.level}))}))})
  }catch{reply(400,{})}
 }
-module.exports={handle,leave,tick,sync,admin,isAdmin,banned:id=>bans.get(id)>Date.now()}
+module.exports={state,handle,leave,tick,sync,admin,isAdmin,banned:id=>bans.get(id)>Date.now()}

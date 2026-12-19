@@ -20,7 +20,11 @@
 <article><h2>Promokodlar</h2><div id="codes"></div></article></section>
 <section hidden><article><h2>Kunlik stipendiya</h2><p id="next"></p><label>Har bir hisobga · virtual so‘m<input id="stipend" type="number" min="1" max="100000000"></label><label>Toshkent vaqti<input type="time" id="time" value="09:00"></label><div class="flex"><button id="enable" class="primary">Rejalashtirish</button><button id="disable">O‘chirish</button></div></article>
 <article><h2>To‘lov tartibi</h2><p>Stipendiya barcha hisoblar uchun, jumladan oflayn o‘yinchilar uchun ham belgilanadi. Xabarlar o‘yin ichidagi SMS bo‘limiga keladi.</p><small>Server uxlab qolsa, qayta ishga tushganda o‘tib ketgan davr uchun bitta to‘lov qiladi.</small></article></section>
-</main>
+<article><h2>Multiplayer · serverlar</h2>
+<p id="roomLoad"></p><select id="roomPick" aria-label="Server"></select>
+<button id="addRoom">＋ Server</button>
+<p id="roomStats"></p><div id="roomOps"></div><div id="roomPeople"></div>
+<small>Server sozlamalari jarayon qayta ishga tushguncha amal qiladi.</small></article></main>
 <script>
 const $=id=>document.getElementById(id),num=n=>Number(n).toLocaleString('uz-UZ'),date=t=>new Date(t).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'})
 let data,selected='',busy=false,seq=0,request
@@ -47,7 +51,42 @@ function users(){
  rows('payments',u.sms.map(a=>date(a.at)+' · '+a.text+' · '+num(a.delta)))
 }
 $('search').oninput=()=>{if(data)users()}
+function renderRooms(){
+ const pick=$('roomPick'),prev=pick.value
+ pick.replaceChildren(...data.servers.map(r=>new Option(r.name+' · '+r.count+'/'+r.max+(r.closed?' · yopiq':''),r.name)))
+ if(data.servers.some(r=>r.name===prev))pick.value=prev
+ const calc=key=>data.servers.reduce((a,r)=>a+r[key],0)
+ $('roomLoad').textContent=data.servers.length+' server · '+calc('count')+' / '+calc('max')+' joy · '+calc('waiting')+' navbatda'
+ const r=data.servers[pick.selectedIndex]
+ if(!r)return
+ $('roomStats').textContent=r.reserved+' ta saqlangan joy · '+r.waiting+' navbatda'
+ const ops=$('roomOps'),people=$('roomPeople')
+ ops.replaceChildren();people.replaceChildren()
+ function button(label,cmd,fields=()=>({}),parent=ops){
+  const b=document.createElement('button');b.textContent=label;parent.append(b)
+  b.onclick=()=>{const extra=fields();if(extra)act('server',{cmd,room:r.name,...extra},label+'?')}
+ }
+ if(r.group){
+  button(r.closed?'Ochish':'Kirishni yopish','toggle')
+  button('Sig‘im','limit',()=>({max:Number(prompt('Joylar soni (2–30)',r.max))}))
+ }
+ if(r.waiting)button('Navbatni tozalash','clear')
+ if(r.count){
+  button('Festival','event')
+  button('E’lon','note',()=>({text:prompt('Xabar')}))
+ }
+ for(const p of r.players){
+  const line=document.createElement('p'),dest=document.createElement('select')
+  line.textContent=p.name+' · '+(p.ping||0)+' ms '
+  for(const d of data.servers)if(d.group&&!d.closed&&d.name!==r.name&&d.count+d.reserved<d.max&&!d.waiting)dest.add(new Option(d.name,d.name))
+  line.append(dest);people.append(line)
+  button('Ko‘chirish','move',()=>({player:p.id,dest:dest.value}),line)
+ }
+}
+$('roomPick').onchange=renderRooms
+$('addRoom').onclick=()=>{const room=prompt('Server nomi (2–14 lotin harfi)');if(room)act('server',{cmd:'add',room})}
 function draw(){
+ renderRooms()
  const n=data.users.length,sum=data.users.reduce((a,u)=>a+u.balance,0),live=data.users.filter(u=>u.online).length
  $('online').textContent=live;$('count').textContent=n;$('sum').textContent=num(sum);$('avg').textContent=num(Math.round(sum/(n||1)))
  const g=$('chart').getContext('2d'),a=[...data.history,{t:Date.now(),n:live}],peak=Math.max(1,...a.map(x=>x.n))

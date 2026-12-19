@@ -9,8 +9,8 @@ const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
-const MAX_ROOM_PLAYERS = 30;
-const MAX_CONN_PER_IP = 12;
+const lobby=require('./lobby.cjs')
+const MAX_CONN_PER_IP = 36;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -304,25 +304,7 @@ function broadcast(roomId, payload, exceptId = null) {
   }
 }
 
-function getOnlineStats() {
-  let online = 0;
-  const defaultRooms = ['TDTU-Asosiy', 'TDTU-2', '3-sonli-TTJ'];
-  const list = [];
-  const seen = new Set();
-  for (const r of defaultRooms) {
-    const rm = rooms.get(r);
-    const count = rm ? rm.players.size : 0;
-    online += count;
-    seen.add(r);
-    list.push({ name: r, count, max: MAX_ROOM_PLAYERS, locked: !!(rm && rm.passHash) });
-  }
-  for (const [name, rm] of rooms) {
-    if (seen.has(name) || rm.players.size === 0) continue;
-    online += rm.players.size;
-    list.push({ name, count: rm.players.size, max: MAX_ROOM_PLAYERS, locked: !!rm.passHash });
-  }
-  return { online, rooms: list };
-}
+function getOnlineStats(){return lobby.stats(rooms)}
 
 function setSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -510,16 +492,24 @@ wss.on('connection', (ws, req) => {
         return ws.close(4003,'Sign in required')
       }
       const targetRoomId = cleanText(msg.room, 24, 'TDTU-Asosiy');
-      const { room, created } = getOrCreateRoom(targetRoomId, msg.password);
+      if(ws.waiting&&(ws.waiting!==targetRoomId||ws.joinRaw!==raw))return
+      ws.joinRaw=raw
+      if(msg.existing&&!rooms.has(targetRoomId)&&!lobby.catalog.has(targetRoomId)){
+       ws.joinRaw=null;ws.send(JSON.stringify({type:'join_error',reason:'Xona endi mavjud emas'}));return
+      }
+      const publicRoom=lobby.catalog.has(targetRoomId)
+      if(msg.create&&(publicRoom||rooms.has(targetRoomId))&&!ws.waiting){
+        ws.send(JSON.stringify({type:'join_error',reason:'Bu nom band'}));return
+      }
+      const {room,created}=getOrCreateRoom(targetRoomId,publicRoom?'':msg.password)
+      if(created)lobby.init(room,msg.max,publicRoom?null:session.rec.id)
 
       if (!created && !verifyPass(String(msg.password || ''), room.passSalt, room.passHash)) {
         ws.send(JSON.stringify({ type: 'join_error', reason: 'Xona paroli noto‘g‘ri!' }));
         return;
       }
-      if (room.players.size >= MAX_ROOM_PLAYERS) {
-        ws.send(JSON.stringify({ type: 'join_error', reason: 'Xona to‘lgan (maksimal 30 talaba)!' }));
-        return;
-      }
+      ws.waiting=targetRoomId
+      if(!lobby.admit(targetRoomId,room,rooms,ws,session.rec.id,raw))return
 
       if (roomId && rooms.has(roomId)) {
         const old = rooms.get(roomId);
@@ -528,7 +518,7 @@ wss.on('connection', (ws, req) => {
         if (old.players.size === 0) rooms.delete(roomId);
       }
 
-      roomId = targetRoomId;
+      roomId = targetRoomId;ws.joinRaw=null;
       const course = COURSES.has(msg.course) ? msg.course : '1-kurs';
       const faculty = FACULTIES.has(msg.faculty) ? msg.faculty : 'Davolash';
       const coat = COATS.has(msg.coat) ? msg.coat : 'white';
@@ -579,6 +569,7 @@ wss.on('connection', (ws, req) => {
         slot,
         room: roomId,
         locked: !!room.passHash,
+        host:room.creator===session.rec.id,
         players: existing,
         count: room.players.size,
         notices: room.notices,
@@ -596,6 +587,13 @@ wss.on('connection', (ws, req) => {
     const client = room.players.get(id);
     if (!client) return;
 
+    if(msg.type==='roomControl'&&room.creator===client.accountId){
+     if(msg.kick&&msg.kick!==id)room.players.get(msg.kick)?.ws.close(4003,'Removed')
+     if(Number.isInteger(msg.max)&&msg.max>=Math.max(2,room.players.size+room.holds.size)&&msg.max<=15){
+      room.max=msg.max;lobby.pump(roomId,room,rooms)
+     }
+     return
+    }
     if(client.frozen&&['state','car_drive','ball_kick'].includes(msg.type))return
     if(client.mutedUntil>now&&!['state','ping_req','car_drive','car_exit','ball_kick'].includes(msg.type))return
     if(msg.type==='live')return online.handle(room,id,msg,now)
@@ -851,7 +849,7 @@ wss.on('connection', (ws, req) => {
     }
   });
 
-  ws.on('close', () => {
+  ws.on('close', (code) => {
     const leftIp = (ipCounts.get(ip) || 1) - 1;
     if (leftIp <= 0) ipCounts.delete(ip); else ipCounts.set(ip, leftIp);
     if (roomId && rooms.has(roomId)) {
@@ -874,11 +872,10 @@ wss.on('connection', (ws, req) => {
       }
       accounts.close(room.players.get(id));online.leave(room,id);community.leave(room,id)
       storage.seen(room.players.get(id)?.accountId).catch(()=>{})
-      room.players.delete(id);
-      if (room.players.size === 0) {
-        if (room.quiz?.timer) clearTimeout(room.quiz.timer);
-        rooms.delete(roomId);
-      } else broadcast(roomId, { type: 'leave', id, count: room.players.size });
+      const departed=room.players.get(id)
+      room.players.delete(id)
+      lobby.leave(roomId,room,rooms,departed?.accountId,code===1006||code===1001)
+      if(room.players.size)broadcast(roomId, { type: 'leave', id, count: room.players.size });
     }
   });
 });

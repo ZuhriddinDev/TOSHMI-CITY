@@ -11,6 +11,13 @@ const api=(person,body,route='/api/owner')=>fetch(url+route,{headers:person.head
 ;(async()=>{
  await new Promise(ok=>s.stdout.once('data',ok))
  for(const x of [admin,player])for(const p of ['/owner','/owner.html','/api/owner'])assert.equal((await api(x,null,p)).status,403)
+ const command={op:'server',cmd:'toggle',room:'Katta Davolash 1'}
+ assert.equal((await api(admin,command)).status,403)
+ for(const closed of [true,false]){
+  assert.equal((await api(owner,command)).status,200)
+  const d=await (await api(owner)).json()
+  assert.equal(d.servers.length,16);assert.equal(d.servers[0].closed,closed)
+ }
  const browser=await require('playwright').chromium.launch({channel:'msedge'})
  try{
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})

@@ -80,6 +80,7 @@ async function letter(a,b,body){
  return true
 }
 async function friends(id){
+ if(!pool)return []
  await social()
  return (await pool.query('SELECT friend FROM tc_friends WHERE person=$1',[id])).rows.map(r=>r.friend)
 }

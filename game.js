@@ -179,7 +179,7 @@ function soloStart(){
  start()
 }
 function start(){
-if(options.open||guide.open||mpModal.open||!campusRoot)return
+if(options.open||guide.open||mpModal.open||serverBrowser.visible||!campusRoot)return
 account.resume();startSound();active=true;menu.hidden=true;hud.hidden=false;toggleMap(false)
 cam.fov=prefs.fov;cam.updateProjectionMatrix()
 }
@@ -188,7 +188,7 @@ play.onclick=soloStart;full.onclick=()=>document.fullscreenElement?document.exit
 const anyModalOpen=()=>campus.dlg.open||large||mobile.open||tabBoard.open||boardModal.open||blackboardModal.open||(typeof quizModal!=='undefined'&&quizModal.open)||(typeof anatomyModal!=='undefined'&&anatomyModal.open)||(typeof emoteMenu!=='undefined'&&!emoteMenu.hidden)||filmPanel.open||pausePanel.open
 document.onpointerlockchange=()=>{if(document.pointerLockElement&&anyModalOpen()){document.exitPointerLock();return}if(!document.pointerLockElement&&active&&!anyModalOpen()&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
 onblur=()=>{if(active&&!(typeof mobileTouch!=='undefined'&&mobileTouch.shouldEnable()))pause()}
-onkeydown=e=>{if(campus.dlg.open||pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open)return
+onkeydown=e=>{if(campus.dlg.open||pausePanel.open||filmPanel.open)return;if(options.open||guide.open||mpModal.open||serverBrowser.visible)return
 if(typeof quizModal!=='undefined'&&quizModal.open){if(e.code==='Escape'){e.preventDefault();zakovat.close()}return}
 if(typeof anatomyModal!=='undefined'&&anatomyModal.open){if(e.code==='Escape'){e.preventDefault();anatomyAtlas.close()}return}
 if(tabBoard.open){if(e.code==='Tab'||e.code==='Escape'){e.preventDefault();toggleTabBoard(false)}return}
