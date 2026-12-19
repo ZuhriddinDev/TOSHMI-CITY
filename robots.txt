@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /owner
+
+Sitemap: https://toshmi-city.onrender.com/sitemap.xml
