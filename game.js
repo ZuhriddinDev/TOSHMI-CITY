@@ -63,8 +63,8 @@ sign('TOSHKENT DAVLAT TIBBIYOT UNIVERSITETI',0,29.17,.716,17.4,1.35)
 function cross(x,y,z,size){put(x,y,z,size,size,.2,blue);put(x,y,z+.13,.18*size,.68*size,.08,white);put(x,y,z+.14,.68*size,.18*size,.08,white)}
 put(0,4.23,1.55,14,1.24,3.6,0x24292e)
 for(let side of [-1,1]){
-sign(side<0?'TOSHKENT DAVLAT TIBBIYOT':'TASHKENT STATE MEDICAL',3.6*side,4.46,3.38,5.5,.46)
-sign(side<0?'UNIVERSITETI':'UNIVERSITY',3.6*side,4.03,3.38,5.5,.46)}
+sign(side<0?'TOSHKENT   DAVLAT':'TASHKENT   STATE',3.6*side,4.49,3.42,5.24,.51)
+sign(side<0?'TIBBIYOT   UNIVERSITETI':'MEDICAL   UNIVERSITY',3.6*side,4.01,3.42,5.7,.51)}
 for(let s of [-1,1])wall(19*s,-20,34,.3)
 put(0,0,-10,72,.05,20,0xd6d4c8)
 for(let s of [-1,1]){
@@ -431,6 +431,7 @@ function localCampus(){
  return root
 }
 function plazaDetails(){
+ campusDetail()
  const parts=[]
  const block=(x,y,z,w,h,d,c)=>parts.push([x,y,z,w,h,d,c])
  function batch(list,geometry,material){
