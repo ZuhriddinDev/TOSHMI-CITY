@@ -1,0 +1,72 @@
+const assert=require('node:assert/strict'),fs=require('fs'),crypto=require('crypto'),path=require('path')
+const dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'tc-owner-')),url='http://localhost:38790'
+const people=['owner','admin','player'].map(login=>{
+ const id=crypto.randomUUID(),token=crypto.randomBytes(32).toString('hex')
+ fs.writeFileSync(path.join(dir,login+'.json'),JSON.stringify({id,session:{hash:crypto.createHash('sha256').update(token).digest('hex'),until:Date.now()+300000},profile:{identity:{name:login}}}))
+ return {id,headers:{cookie:'tc_login='+login+'.'+token,origin:url,'Content-Type':'application/json'}}
+})
+const [owner,admin,player]=people,s=require('child_process').spawn(process.execPath,['server.cjs'],{env:{...process.env,PORT:38790,TOSHMI_DATA:dir,TOSHMI_OWNER_ID:owner.id,TOSHMI_ADMIN_ID:admin.id,DATABASE_URL:''}})
+s.stderr.pipe(process.stderr)
+const api=(person,body,route='/api/owner')=>fetch(url+route,{headers:person.headers,...body&&{method:'POST',body:JSON.stringify(body)}})
+;(async()=>{
+ await new Promise(ok=>s.stdout.once('data',ok))
+
+ const route='/api/map-draft'
+ for(const u of [admin,player])for(const body of [null,{}])assert.equal((await api(u,body,route)).status,403)
+ const load=async()=>await (await api(owner,null,route)).json()
+ const d=await load()
+ assert.equal((await api(owner,d,route)).status,200)
+ assert.equal((await api(owner,d,route)).status,409)
+ assert.equal((await api(owner,{rev:1,map:{}},route)).status,400)
+ const browser=await require('playwright').chromium.launch({channel:'msedge'})
+ try{
+ const p=await browser.newPage({viewport:{width:1240,height:760}})
+ const errors=[]
+ p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+ p.setDefaultTimeout(40000)
+ await p.context().addCookies([{name:'tc_login',value:owner.headers.cookie.split('=')[1],url}])
+ await p.goto(url)
+ await p.waitForSelector('body[data-ready=yes]')
+ await p.click('#play')
+ await p.keyboard.press('F7')
+ const panel=p.locator('#tcMapEdit')
+ await panel.locator('#status').filter({hasText:'Qoralama'}).waitFor()
+ await p.screenshot({path:path.join(dir,'editor.png')})
+ console.log(dir)
+ console.log('Owner open',await p.evaluate(()=>mapKit.base.size))
+ await panel.locator('[data-mode=bench]').click()
+ await panel.locator('canvas').click({position:{x:406,y:300}})
+ await p.keyboard.press('Control+d')
+ await p.keyboard.press('Control+z')
+ await p.keyboard.press('Control+s')
+ await panel.locator('#status').filter({hasText:'saqlandi'}).waitFor()
+ const downloading=p.waitForEvent('download')
+ await panel.locator('#finish').click()
+ assert.equal((await downloading).suggestedFilename(),'map-edits.json')
+ assert.equal((await api(owner,null,route+'?backup=1')).status,200)
+ const draft=await load()
+ assert.equal(Object.keys(draft.map.items).length,1)
+ const key=Object.keys(draft.map.items)[0]
+ assert.equal(draft.map.items[key].kind,'bench')
+ assert.equal((await (await api(player,null,'/?mapTest=1')).text()).includes(key),false)
+ await panel.locator('#test').click()
+ await p.waitForURL('**/?mapTest=1')
+ await p.waitForSelector('body[data-ready=yes]')
+ assert.ok(await p.evaluate(k=>!!scene.getObjectByName('Map '+k),key))
+ await p.click('#play')
+ await p.waitForFunction(()=>cityState.drone)
+ await p.keyboard.press('F7')
+ await panel.locator('#status').filter({hasText:'Qoralama'}).waitFor()
+ const originals=await p.evaluate(()=>Object.fromEntries(['house','bench','lamp','tree','street','node','water','bus','desk'].map(type=>[type,[...mapKit.base].find(([k])=>k.startsWith(type+':'))])))
+ for(const [kind,pair] of Object.entries(originals)){
+  assert.ok(pair,kind)
+  const [id,v]=pair;draft.map.items[id]={...v,x:v.x+1}
+ }
+ assert.equal((await api(owner,draft,route)).status,200)
+ await p.reload()
+ await p.waitForSelector('body[data-model=detailed]',{timeout:90000})
+ assert.ok(await p.evaluate(()=>fx===1&&Object.keys(mapKit.map.items).length===10))
+ assert.deepEqual(errors,[])
+ console.log('Owner access, save, conflict, undo, player isolation and 3D preview OK')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>s.kill())

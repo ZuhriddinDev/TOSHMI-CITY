@@ -75,7 +75,7 @@ async function loadArchitecture(){
   if(o.name==='Stone'){
    const p=o.geometry.attributes.position
    for(let i=0;i<p.count;i++){
-    if(Math.hypot(p.getX(i),p.getZ(i)-fz)<1.2&&p.getY(i)>.69)
+    if(Math.hypot(p.getX(i),p.getZ(i)-32)<1.2&&p.getY(i)>.69)
      p.setY(i,.69+(p.getY(i)-.69)*.165)
    }
    p.needsUpdate=true
@@ -95,6 +95,7 @@ async function loadArchitecture(){
   }
   if(m.map)m.map.anisotropy=Math.min(6,r.capabilities.getMaxAnisotropy())
   if(m.name==='GlassBlue'){m.envMapIntensity=1.51;m.roughness=.075;m.metalness=.59}
+  mapKit.baked(o)
   partitionDetails(o)
   o.matrixAutoUpdate=false;o.updateMatrix()
  })

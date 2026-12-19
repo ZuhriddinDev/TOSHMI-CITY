@@ -72,6 +72,7 @@ wall(8*s,-3,.3,6);wall(8*s,-15,.3,10)
 wall(23*s,-2,.35,4);wall(23*s,-16,.35,8);
 for(let j=0;j<3;j++)for(let i=0;i<4;i++){
 let x=s*(11+i*3.2),z=-11-j*3
+if(mapKit.register(mapKit.coord('desk',x,z),mapKit.item('desk',x,z)))continue
 wall(x,z,2,.86,.83,wood);put(x,.44,z+1,.74,.85,.64,ink)}
 put(15*s,2,-19.7,10,2.6,.2,0x174c49)
 sign(s<0?'101 · AUDITORIYA':'102 · ANATOMIYA KAFEDRASI',15*s,2,-19.56,6,1)
@@ -113,6 +114,7 @@ put(fx,.32,fz,8,.68,8,0xe7d7b7,1);put(fx,.67,fz,7.42,.04,7.42,0x19bdd4,1)
 for(let i=0;i<3;i++)put(fx,.72+i*.112,fz,2.1-i*.63,.116,2.1-i*.63,0xf1e0ba,1)
 for(let i=0;i<32;i++){let a=i*Math.PI/16;put(fx+Math.sin(a)*3.87,.71,fz+Math.cos(a)*3.87,.748,.16,.38,white,0,a)}
 landscaping()
+mapKit.apply()
 const wind={value:0}
 const lawn=new T.InstancedMesh(new T.ConeGeometry(.025,.18,3),new T.MeshLambertMaterial({color:0x83ae43}),16000)
 let blades=0;for(let i=0;i<16000;i++){
@@ -343,7 +345,7 @@ if(large&&indoor){
 }}
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
-if(pausePanel.open){requestAnimationFrame(frame);return}
+if(pausePanel.open||mapEditor.open){requestAnimationFrame(frame);return}
 if(active){
 if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
@@ -403,6 +405,7 @@ function localCampus(){
  const boxes=batches[0].slice()
  for(const s of [-1,1]){
   for(const z of benchRows){
+   if(mapKit.map.items[mapKit.coord("bench",s*8.45,z)])continue
    for(let i=0;i<6;i++)boxes.push([s*(8.17+i*.11),.49,z,.095,.08,3,wood,0])
    for(let i=0;i<4;i++)boxes.push([s*8.82,.62+i*.135,z,.075,.11,3,wood,0])
    for(let dz of [-1.12,1.12]){
@@ -486,7 +489,7 @@ function plazaDetails(){
  const tiles=[]
  for(let j=0;j<113;j++)for(let i=0;i<14;i++){
   const x=i-6.5,z=4.2+j*.54+(i%2)*.27
-  if(Math.hypot(x,z-fz)<4.42)continue
+  if(Math.hypot(x-fx,z-fz)<4.42)continue
   if(Math.abs(x)<1&&(z>9&&z<24||z>40&&z<56))continue
   const n=(i*19+j*29+i*j*7)%31
   tiles.push([x,.014,z,.984,.023,.527,n<3?0x8b8986:[0xded9cd,0xc7c5bf,0xd3cfc6,0xe5dfd3][n%4]])

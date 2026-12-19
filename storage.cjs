@@ -205,3 +205,40 @@ async function recent(id){
  return (await pool.query("SELECT f.friend AS id,s.last_seen AS seen,a.data->'profile'->'identity'->>'name' AS name FROM tc_friends f LEFT JOIN tc_seen s ON s.person=f.friend LEFT JOIN tc_accounts a ON a.data->>'id'=f.friend::text WHERE f.person=$1",[id])).rows
 }
 Object.assign(module.exports,{config,change,roster,seen,recent})
+
+// Keep large map drafts out of account queries and payment transactions.
+let mapTable,mapQueue=Promise.resolve()
+const draftPath=path.join(root,'.map-draft.json')
+async function mapRead(){
+ if(pool){
+  mapTable??=pool.query('CREATE TABLE IF NOT EXISTS tc_map_draft (id int PRIMARY KEY, rev int NOT NULL, body jsonb NOT NULL, backup jsonb)').catch(e=>{mapTable=null;throw e})
+  await mapTable
+  return (await pool.query('SELECT rev,body AS map FROM tc_map_draft WHERE id=1')).rows[0]
+ }
+ try{return JSON.parse(await fs.readFile(draftPath,'utf8'))}catch(e){if(e.code!=='ENOENT')throw e}
+}
+function mapWrite({rev,map}){
+ const job=mapQueue.then(async()=>{
+  const old=await mapRead()
+  if((old?.rev||0)!==rev)return null
+  if(pool){
+   const result=rev?await pool.query('UPDATE tc_map_draft SET backup=body,body=$1,rev=rev+1 WHERE id=1 AND rev=$2 RETURNING rev',[map,rev]):
+    await pool.query('INSERT INTO tc_map_draft(id,rev,body) VALUES(1,1,$1) ON CONFLICT DO NOTHING RETURNING rev',[map])
+   return result.rows[0]
+  }
+  await fs.mkdir(root,{recursive:true})
+  if(old)await fs.copyFile(draftPath,draftPath+'.bak')
+  const next={rev:rev+1,map}
+  await fs.writeFile(draftPath+'.tmp',JSON.stringify(next),{mode:0o600})
+  await fs.rename(draftPath+'.tmp',draftPath)
+  return next
+ })
+ mapQueue=job.catch(()=>{})
+ return job
+}
+async function mapBackup(){
+ await mapRead()
+ if(pool)return (await pool.query('SELECT backup FROM tc_map_draft WHERE id=1')).rows[0]?.backup
+ try{return JSON.parse(await fs.readFile(draftPath+'.bak','utf8')).map}catch(e){if(e.code!=='ENOENT')throw e}
+}
+Object.assign(module.exports,{mapRead,mapWrite,mapBackup})

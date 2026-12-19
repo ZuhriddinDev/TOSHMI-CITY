@@ -102,7 +102,8 @@ function setupAAAUI() {
    items: [
     ['Sichqoncha', 'Atrofga qarash (yoki chap tugmani bosib surish)'],
     ['V', '1-shaxs / 3-shaxs kamerani almashtirish'],
-    ['F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
+    ...(window.tcSession?.owner&&!tcSession.editorDisabled?[['F7','Xarita muharriri · yakka o‘yin']]:[]),
+    [window.tcSession?.owner?'B':'F7', 'Dron / Qush parvozi kamerasi (WASD, Space ↑, C ↓, Shift tez)'],
     ['F6','Campus Live · transport, profil va sozlamalar'],['Alt','Yaqin o‘yinchi bilan muloqot'],['F9 / F10','Kinostudiya / Replay'],
     ['F5', 'Suratga olish (PNG yuklash + Galereyaga saqlash)'],
    ],
@@ -1214,7 +1215,7 @@ function cityPlayKey(e) {
    pitch = -.38;
    cam.position.copy(cityState.dronePos);
    cam.rotation.set(pitch, yaw, 0, 'YXZ');
-   showToast('Dron kamerasi yoqildi (WASD · Space ↑ · C ↓ · Shift tez · F7 chiqish)');
+   showToast('Dron kamerasi yoqildi (WASD · Space ↑ · C ↓ · Shift tez · B chiqish)');
   } else {
    pitch = 0;
    showToast('Dron kamerasi yopildi');

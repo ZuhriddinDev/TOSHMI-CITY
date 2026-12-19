@@ -15,6 +15,13 @@ require('pg').Pool=class {
 process.env.DATABASE_URL='local-test'
 const store=require('./storage.cjs')
 ;(async()=>{
+ const map={version:1,items:{},assets:{}}
+ assert.equal(await store.mapRead(),undefined)
+ assert.equal((await store.mapWrite({rev:0,map})).rev,1)
+ assert.equal(await store.mapWrite({rev:0,map}),null)
+ assert.equal((await store.mapWrite({rev:1,map:{...map,items:{x:1}}})).rev,2)
+ assert.deepEqual(await store.mapBackup(),map)
+ assert.deepEqual((await store.mapRead()).map.items,{x:1})
  await store.create('demo',{id:'test',profile:{xp:10}})
  const a=require('node:crypto').randomUUID(),b=require('node:crypto').randomUUID()
  assert.equal(await store.letter(a,b,'no'),false)

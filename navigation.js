@@ -93,6 +93,9 @@ const stride=2048,total=stride*stride,queue=new Int32Array(total),parent=new Int
 const indexOfPoint=(x,z)=>(z+1450)*stride+x+860
 function buildGrid(f){
  const grid=f?new Uint8Array(total).fill(1):cityGrid.slice()
+if(!f)for(const [a,b,w,d] of walls)if(Math.abs(a)+w>39||b-d< -58||b+d>65){
+ for(let x=Math.floor(a-w);x<=a+w+.5;x++)for(let z=Math.floor(b-d);z<=b+d+.5;z++)grid[indexOfPoint(x,z)]=1
+}
  for(let z=f?-19:-59;z<=(f?-1:66);z++)
  for(let x=f?-35:-40;x<=(f?35:40);x++){
   grid[indexOfPoint(x,z)]=blocked(x,z,f)||x>=24&&x<=32&&z>=-10&&z<=-6?1:0

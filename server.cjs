@@ -333,6 +333,7 @@ const server = http.createServer(async (req, res) => {
   setSecurityHeaders(res);
   let urlPath
   try{urlPath=decodeURIComponent((req.url||'/').split('?')[0])}catch{res.writeHead(400);return res.end()}
+  if(urlPath==='/api/map-draft')return require('./map-draft.cjs')(req,res)
   if(['/owner','/owner.html','/api/owner','/api/redeem'].includes(urlPath))return owner.route(req,res,urlPath,rooms,broadcast)
   if(urlPath==='/api/weather')return require('./weather.cjs')(res)
   if(urlPath==='/api/friends'){

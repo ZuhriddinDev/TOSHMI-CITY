@@ -766,6 +766,7 @@ function refreshOnlineCount() {
 // ============================================================================
 let reconnectTimer
 function mpConnect(opts = {},retry=0) {
+ if(tcSession?.testing)return serverBrowser.fail('Sinov rejimida multiplayer yopiq')
  mpDisconnect(true);
  const errBox = document.getElementById('mpError');
  if (errBox) errBox.hidden = true;

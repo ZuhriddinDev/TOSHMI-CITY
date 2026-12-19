@@ -324,6 +324,7 @@ water.material.fragmentShader='uniform samplerCube reflection;'+water.material.f
 water.material.needsUpdate=true
 let lamps=[]
 for(let x of [-8.45,8.45])for(let j=0;j<6;j++){
+if(mapKit.map.items[mapKit.coord('lamp',x,benchRows[j]+2.6)])continue
 let lamp=new T.Mesh(new T.SphereGeometry(.255,12,10),new T.MeshBasicMaterial({color:0xffe5a7}))
 lamp.position.set(x,3.82,benchRows[j]+2.6);scene.add(lamp);lamps.push(lamp)}
 let lights=[[-6,22],[6,22],[0,3]].map(([x,z])=>{let bulb=new T.PointLight(0xffcf86,0,19,1.65);bulb.position.set(x,3.3,z);scene.add(bulb);return bulb})

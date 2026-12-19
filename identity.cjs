@@ -52,7 +52,10 @@ async function page(req,res,file){
   const who=await session(req)
   if(!who)return res.end(await fs.readFile(require('node:path').join(__dirname,'welcome.html')))
   if(who.rec.maintenance){res.statusCode=503;return res.end('<meta charset="utf-8"><h1>TOSHMI CITY</h1><p>Texnik xizmat davom etmoqda. Keyinroq qayta kiring.</p>')}
-  const json=JSON.stringify(who?view(who):null).replace(/</g,'\\u003c')
+  const editorDisabled=process.env.TOSHMI_MAP_EDITOR==='off'
+  const testing=!editorDisabled&&require('./owner.cjs').owns(who.rec.id)&&new URL(req.url,'http://localhost').searchParams.get('mapTest')==='1'
+  const draft=testing?await store.mapRead():null
+  const json=JSON.stringify({...view(who),testing,editorDisabled,publishedMap:draft?.map||require('./map-edits.json')}).replace(/</g,'\\u003c')
   res.end((await fs.readFile(file,'utf8')).replace('/*ACCOUNT*/null',()=>json))
  }catch{res.statusCode=503;res.end('Hisobni yuklab bo‘lmadi. Sahifani yangilang.')}
 }

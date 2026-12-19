@@ -1,4 +1,4 @@
-const depth=1,fx=0,fz=32,gateX=0,gateZ=64
+const depth=1,fx=mapKit.fountain?.x??0,fz=mapKit.fountain?.z??32,gateX=0,gateZ=64
 const benchRows=[8,18,25,39,46,56]
 const heights=[0,4,7.3,10.6,13.9,17.2,20.5,23.8,27.1]
 const names=[['Auditoriya','Anatomiya kafedrasi'],['Kutubxona','Oshxona'],['Kimyo laboratoriyasi','Fizika laboratoriyasi'],['Ma’ruza zali','Gistologiya'],['Dekanat','Rektorat'],['Seminar','Konferensiya'],['Farmakologiya','Biokimyo'],['Pediatriya','Klinik seminar']]
@@ -102,7 +102,10 @@ function landscaping(){
   walls.push([s*6.4,gateZ,.48,.48],[s*23.1,gateZ,16.6,.19])
   for(let z of benchRows){
    let a=8.45*s
-   seats.push([a,z]);walls.push([a,z,.41,1.52])
+   if(!mapKit.register(mapKit.coord('bench',a,z),mapKit.item('bench',a,z))){
+    seats.push([a,z]);walls.push([a,z,.41,1.52])
+   }
+   if(mapKit.register(mapKit.coord('lamp',a,z+2.6),mapKit.item('lamp',a,z+2.6)))continue
    put(a,1.88,z+2.6,.105,3.76,.105,ink,1)
    put(a,3.82,z+2.6,.46,.46,.46,white,3)
    walls.push([a,z+2.6,.14,.14])
@@ -110,6 +113,10 @@ function landscaping(){
  }
  function tree(x,z,h,fir){
   if(onPath(x,z,1.05))return
+  if(mapKit.plant(fir?'fir':'tree',x,z,h)){
+   if(!fir)for(let i=0;i<72;i++)rand()
+   return
+  }
   walls.push([x,z,.22,.22]);trees.push([x,z])
   put(x,h*.34,z,fir?.32:.45,h*.68,fir?.32:.45,0x664022,1)
   if(fir){

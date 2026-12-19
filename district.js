@@ -3,6 +3,7 @@ const D=district,cosA=Math.cos(D.angle),sinA=Math.sin(D.angle)
 const toCity=(x,z)=>[x*cosA-z*sinA,x*sinA+z*cosA]
 const fromCity=(x,z)=>[x*cosA+z*sinA,z*cosA-x*sinA]
 const cityGrid=new Uint8Array(total)
+mapKit.district(D,toCity,fromCity)
 const roadEdges=[],streetPlants=[]
 for(const [p,w] of D.roads)for(let i=1;i<p.length;i++){
  const [x,z]=p[i-1],dx=p[i][0]-x,dz=p[i][1]-z
@@ -103,7 +104,7 @@ function paintDistrict(plan){
   if(plan&&(t==='hospital'||t==='school'||t==='sports_centre')){c.lineWidth=1.1;c.strokeStyle='#00000014';c.stroke()}
  }
  c.lineJoin=c.lineCap='round'
- for(let pass=0;pass<3;pass++)for(const [p,b,n,t] of D.roads){
+ if(plan!=='editor')for(let pass=0;pass<3;pass++)for(const [p,b,n,t] of D.roads){
   const major=b>=7,ring=n.includes('halqa')
   if(pass===2&&!major)continue
   outline(c,p);c.lineWidth=pass===2?(plan?.45:.33):b+(pass?0:major?(plan?3.4:5):(plan?1.5:1.6))
@@ -150,7 +151,7 @@ function paintDistrict(plan){
  c.beginPath();c.arc(0,0,9,0,7);c.stroke()
  for(let j of [-1,1]){c.strokeRect(-20,j*52,40,-16*j);c.strokeRect(-9,j*52,18,-5*j)}
  c.restore()
- if(plan){
+ if(plan===true){
   // 2.5D extruded building shadows + category-tinted architectural footprints
   for(const [p,f] of D.buildings){
    const sh=Math.min(4.2,1.1+f*.42)
@@ -183,13 +184,17 @@ function paintDistrict(plan){
   }
   c.fillStyle='#629b58';c.fillRect(-1,9,2,15);c.fillRect(-1,40,2,16)
   c.fillStyle='#3d7a47'
-  for(const [x,z] of trees){c.beginPath();c.arc(x,z,1.55,0,7);c.fill()}
+  if(plan!=='editor')for(const [x,z] of trees){c.beginPath();c.arc(x,z,1.55,0,7);c.fill()}
+  if(plan!=='editor')for(const v of Object.values(mapKit.map.items))if(!v.deleted&&v.kind==='building'&&!v.points){
+   c.save();c.translate(v.x,v.z);c.rotate(v.a);c.fillStyle='#877c70';c.fillRect(-v.w*v.s/2,-v.d*v.s/2,v.w*v.s,v.d*v.s);c.restore()
+  }
   // 1-korpus shadow & crisp architectural footprint
   c.fillStyle='#0d1f3338';c.beginPath();c.rect(-34,-55.5,72,58);c.rect(-22,-45.5,48,28);c.fill('evenodd')
   c.fillStyle='#244b70';c.beginPath();c.rect(-36,-58,72,58);c.rect(-24,-48,48,28);c.fill('evenodd')
   c.strokeStyle='#0e2740';c.lineWidth=1.4;c.strokeRect(-36,-58,72,58);c.strokeRect(-24,-48,48,28)
-  c.fillStyle='#ffffff';c.beginPath();c.arc(0,32,5.3,0,7);c.fill()
-  c.fillStyle='#22b8df';c.beginPath();c.arc(0,32,4.3,0,7);c.fill()
+  if(plan==='editor')return c.canvas
+  c.fillStyle='#ffffff';c.beginPath();c.arc(fx,fz,5.3,0,7);c.fill()
+  c.fillStyle='#22b8df';c.beginPath();c.arc(fx,fz,4.3,0,7);c.fill()
  }
  return c.canvas
 }
@@ -515,6 +520,11 @@ function buildStreets(city){
   for(let i=8;i<l-5;i+=13)for(const side of [-1,1]){
    const lamp=i%39===21,t=(w/2+(lamp?3.7:5.8))*side,x=a+(dx*i-dz*t)/l,z=b+(dz*i+dx*t)/l
    if(!plantSite(x,z,lamp?.75:2.8))continue
+   const [wx,wz]=fromCity(x,z)
+   if(mapKit.register(mapKit.coord(lamp?'post':'street',wx,wz),mapKit.item(lamp?'lamp':'tree',wx,wz,{h:lamp?6.8:8}))){
+    if(lamp)streetPlants.at(-1)[2]=1
+    continue
+   }
    if(i%39===21){
     box(x,3.4,z,.14,6.8,.14,0x515b63);box(x,6.8,z,1.3,.15,.53,0xc4c6bc);continue
    }
@@ -541,6 +551,8 @@ function buildStreets(city){
  for(let j=0;j<44;j++){
   const a=j*Math.PI/22,x=-130+70*Math.cos(a),z=-120+101*Math.sin(a)
   if(x< -181||!plantSite(x,z,2.8))continue
+  const [wx,wz]=fromCity(x,z)
+  if(mapKit.register(mapKit.coord('park',wx,wz),mapKit.item('tree',wx,wz,{h:8})))continue
   trees.set('park'+j,[[x,z]]);box(x,2,z,.35,4,.35,0x594234)
  }
  for(const arr of trees.values()){

@@ -90,7 +90,7 @@ const transit=(()=>{
  function init(){
   const route=[]
   for(const a of [-5.7,-262.54,-301.86,-266.72,-212.7,-13.1]){
-   const [points]=D.roads.find(([p,w])=>w===8&&p[0][0]===a)
+   const points=mapKit.route116.get(a)||D.roads.find(([p,w])=>w===8&&p[0][0]===a)[0]
    for(const [x,z] of points.slice(0,-1))route.push(new T.Vector3(...[fromCity(x,z)[0],0,fromCity(x,z)[1]]))
   }
   const line28=[]
@@ -108,7 +108,8 @@ const transit=(()=>{
    const path=new T.CatmullRomCurve3(points,true)
    path.arcLengthDivisions=3500
    const length=path.getLength(),stations=[]
-   for(const [i,u] of fractions.entries()){
+   for(const [i,original] of fractions.entries()){
+    const u=mapKit.station(number,i,path,original,names[i])
     const p=path.getPointAt(u),v=path.getTangentAt(u),right=new T.Vector3(-v.z,0,v.x)
     const stop=new T.Group()
     stop.position.copy(p).addScaledVector(right,5.35);stop.rotation.y=Math.atan2(-right.x,-right.z)
