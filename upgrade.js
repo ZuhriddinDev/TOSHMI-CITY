@@ -10,6 +10,9 @@ function pauseGame(){
  radioPTT.release();keys={};active=false;pausePanel.showModal();document.exitPointerLock()
 }
 resumeBtn.onclick=()=>{pausePanel.close();active=true;clock.getDelta();r.domElement.requestPointerLock()?.catch(()=>{})}
+for(const panel of [document.getElementById('options'),document.getElementById('guide')]){
+ if(panel)document.body.append(panel)
+}
 prefsBtn.onclick=()=>settings.click()
 helpBtn.onclick=()=>guideBtn.click()
 exitBtn.onclick=()=>{
