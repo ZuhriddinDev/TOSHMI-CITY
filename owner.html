@@ -1,0 +1,103 @@
+<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOSHMI CITY · Owner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#163345,transparent 52%),#060f19;color:#edf8ff;font:15px/1.45 system-ui}main{max-width:1290px;margin:auto;padding:clamp(14px,3vw,44px)}header,nav,.flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{padding-bottom:26px}a{color:#bde6fc;text-decoration:none}header strong{margin-right:auto;letter-spacing:2px;font-style:italic}header b{display:grid;place-items:center;width:44px;height:44px;background:#caff44;border-radius:14px;color:#071a2c;font:bold italic 22px Arial}h1{font-size:clamp(28px,4vw,46px);margin:5px 0 20px;letter-spacing:-1px}h2{font-size:20px;margin:0 0 14px}small,label{color:#9fbcd0}button,input,select,a{border-radius:11px;background:#142d40;color:inherit;border:1px solid #89c8ed30;padding:11px 14px;font:inherit;max-width:100%}button,a{cursor:pointer;transition:background .18s,transform .18s}button:hover,a:hover{transform:translateY(-2px);background:#224963}button:disabled{opacity:.45}button.active,.primary{color:#092131;background:#caff44;font-weight:750}button.danger{background:#472236;color:#ffb5bd}input,select{display:block;width:100%;margin:5px 0 13px;background:#081827}input:focus,button:focus-visible{outline:2px solid #a9e4ff}nav{margin:18px 0}nav button{display:flex;align-items:center;gap:8px}svg{vertical-align:middle}section,.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}section[hidden]{display:none}article{padding:clamp(15px,2vw,24px);background:linear-gradient(140deg,#142d40dd,#0a1a29);border:1px solid #ffffff14;border-radius:20px;min-width:0;animation:enter .32s ease-out}.tiles b{display:block;margin-top:8px;font-size:clamp(17px,2vw,28px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#chart{width:100%;height:170px}.span{grid-column:1/-1}#results,#log,#payments,#codes{max-height:360px;overflow:auto}#results button{width:100%;text-align:left;margin-bottom:6px;overflow-wrap:anywhere}p{overflow-wrap:anywhere}#feedback{position:sticky;z-index:3;top:6px;border-radius:10px;padding:8px 12px;background:#102d40;color:#acead2}#online{color:#caff44}.dot{background:#a5fc65;border-radius:50%;display:inline-block;width:8px;height:8px;animation:pulse 2s infinite}@keyframes enter{from{opacity:0;transform:translateY(6px)}}@keyframes pulse{50%{box-shadow:0 0 14px 2px #caff4466}}@media(max-width:720px){section{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,1fr)}nav button{font-size:13px;padding:10px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><main>
+<header><b>TC</b><strong>TOSHMI CITY</strong><a href="/admin" target="_blank" rel="noopener">Jonli boshqaruv ↗</a><a href="/">O‘yin</a></header>
+<small>OWNER　 /　 SHAXSIY PANEL</small><h1>Shahar boshqaruvi</h1>
+<div class="tiles"><article><small><i class="dot"></i>　Onlayn</small><b id="online">—</b></article><article><small>Hisoblar</small><b id="count">—</b></article><article><small>Jami virtual so‘m</small><b id="sum">—</b></article><article><small>O‘rtacha balans</small><b id="avg">—</b></article></div>
+<nav></nav><p id="feedback" role="status">Yuklanmoqda…</p>
+<section><article><h2>Onlayn o‘yinchilar</h2><canvas width="720" height="225" id="chart"></canvas><small id="range"></small></article>
+<article><h2>Server</h2><div class="flex"><button id="hide"></button><button id="maintenance" class="danger"></button><button id="backup">↓ Profil zaxirasi</button></div>
+<p>Ko‘rinmas rejim avataringizni Multiplayer xaritasi va sahnasidan yashiradi. Chat va avtomobil ko‘rinishi saqlanadi.</p><small>Texnik xizmat oddiy o‘yinchilarning yangi kirishini to‘xtatadi va faol multiplayer ulanishlarini uzadi. Zaxira profillar va panel sozlamalarini saqlaydi.</small></article>
+<article class="span"><h2>Oxirgi boshqaruv amallari</h2><div id="log"></div></article></section>
+<section hidden><article><h2>O‘yinchilar</h2><input id="search" type="search" placeholder="Ism yoki hisob ID sini kiriting"><div id="results"></div></article>
+<article><h2 id="person">Hisobni tanlang</h2><div id="details" hidden><p id="uid"></p><div class="flex"><button id="role"></button><button id="block" class="danger"></button></div>
+<label>Virtual so‘m<input type="number" min="1" max="100000000" id="amount" placeholder="Miqdor"></label><div class="flex"><button id="credit" class="primary">Qo‘shish</button><button id="debit">Ayirish</button></div>
+<h3>Hisob amallari</h3><small>Oxirgi 50 ta server mukofoti va tuzatish</small><div id="payments"></div></div></article></section>
+<section hidden><article><h2>Promokod yaratish</h2><form id="promotion"><label>Kod<input id="code" required pattern="[A-Za-z0-9_\-]{4,32}" placeholder="TOSHMI2026"></label>
+<label>Mukofot · virtual so‘m<input required type="number" id="reward" min="1" max="100000000" value="500000"></label><label>Hisoblar limiti<input required type="number" id="limit" min="1" max="100000" value="100"></label><label>Amal qilish muddati · kun<input required type="number" id="days" min="1" max="365" value="7"></label><button class="primary">Kod yaratish</button></form><p>Bir hisobga bir marta. Yaratilgan kod shu zahoti ishlaydi.</p></article>
+<article><h2>Promokodlar</h2><div id="codes"></div></article></section>
+<section hidden><article><h2>Kunlik stipendiya</h2><p id="next"></p><label>Har bir hisobga · virtual so‘m<input id="stipend" type="number" min="1" max="100000000"></label><label>Toshkent vaqti<input type="time" id="time" value="09:00"></label><div class="flex"><button id="enable" class="primary">Rejalashtirish</button><button id="disable">O‘chirish</button></div></article>
+<article><h2>To‘lov tartibi</h2><p>Stipendiya barcha hisoblar uchun, jumladan oflayn o‘yinchilar uchun ham belgilanadi. Xabarlar o‘yin ichidagi SMS bo‘limiga keladi.</p><small>Server uxlab qolsa, qayta ishga tushganda o‘tib ketgan davr uchun bitta to‘lov qiladi.</small></article></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),num=n=>Number(n).toLocaleString('uz-UZ'),date=t=>new Date(t).toLocaleString('uz-UZ',{timeZone:'Asia/Tashkent'})
+let data,selected='',busy=false,seq=0,request
+const paths=['M3 19V5M3 19H21M7 14L12 9L16 12L21 5','M3 21V18Q3 14 10 14T17 18V21M10 3A4 4 0 1 1 9.99 3M18 6Q24 10 18 13','M3 8H21V12H3ZM5 12V21H19V12M12 21V8L7 3Q2 7 12 8L17 3Q22 7 12 8','M12 3A9 9 0 1 0 12.01 3M12 7V12L16 15']
+;['Umumiy','Hisoblar','Promokod','Stipendiya'].forEach((title,i)=>{
+ const b=document.createElement('button');b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'+title
+ b.onclick=()=>document.querySelectorAll('section').forEach((s,j)=>{s.hidden=j!==i;document.querySelectorAll('nav button')[j].classList.toggle('active',i===j)})
+ document.querySelector('nav').append(b)
+})
+document.querySelector('nav button').click()
+function rows(id,items){$(id).replaceChildren(...(items.length?items:['Hali ma’lumot yo‘q']).map(v=>{const p=document.createElement('p');p.textContent=v;return p}))}
+function users(){
+ const q=$('search').value.trim().toLowerCase()
+ $('results').replaceChildren(...data.users.filter(u=>(u.name+' '+u.id).toLowerCase().includes(q)).map(u=>{
+  const b=document.createElement('button');b.textContent=(u.online?'● ':'○ ')+u.name+' · '+u.id.slice(0,8)+' · '+num(u.balance)
+  b.classList.toggle('active',selected===u.id);b.onclick=()=>{selected=u.id;request=null;$('amount').value='';users()};return b
+ }))
+ const u=data.users.find(u=>u.id===selected)
+ $('details').hidden=!u;if(!u)return
+ $('person').textContent=u.name+' · '+num(u.balance)+' so‘m'
+ $('uid').textContent=u.id+' · '+(u.owner?'Owner':u.admin?'Administrator':'Talaba')
+ $('role').textContent=u.admin?'Adminlikni olish':'Admin tayinlash';$('role').disabled=u.owner
+ $('block').textContent=u.blocked?'Blokni olish':'Bloklash';$('block').disabled=u.owner
+ rows('payments',u.sms.map(a=>date(a.at)+' · '+a.text+' · '+num(a.delta)))
+}
+$('search').oninput=()=>{if(data)users()}
+function draw(){
+ const n=data.users.length,sum=data.users.reduce((a,u)=>a+u.balance,0),live=data.users.filter(u=>u.online).length
+ $('online').textContent=live;$('count').textContent=n;$('sum').textContent=num(sum);$('avg').textContent=num(Math.round(sum/(n||1)))
+ const g=$('chart').getContext('2d'),a=[...data.history,{t:Date.now(),n:live}],peak=Math.max(1,...a.map(x=>x.n))
+ g.clearRect(0,0,720,225);g.strokeStyle='#274156';g.lineWidth=1
+ for(let y=15;y<=215;y+=50){g.beginPath();g.moveTo(0,y);g.lineTo(720,y);g.stroke()}
+ g.strokeStyle='#caff44';g.lineWidth=4;g.beginPath()
+ a.forEach((p,i)=>g.lineTo(6+708*i/Math.max(1,a.length-1),215-195*p.n/peak));g.stroke()
+ $('range').textContent=date(a[0].t)+' dan · Eng ko‘p '+Math.max(...a.map(x=>x.n))+' · Har daqiqada'
+ $('maintenance').textContent=data.maintenance?'Xizmatni tugatish':'Texnik xizmatni boshlash'
+ $('hide').textContent=data.hidden?'Ko‘rinish':'Ko‘rinmas rejim'
+ $('next').textContent=data.schedule?num(data.schedule.amount)+' so‘m · '+date(data.schedule.next):'O‘chirilgan'
+ rows('codes',data.promos.map(p=>p.code+' · '+num(p.amount)+' so‘m · '+p.used+'/'+p.limit+' · '+date(p.expires)))
+ rows('log',data.audit.map(a=>date(a.at)+' · '+a.op+' · '+a.target+' '+(a.on??'')))
+ users()
+}
+async function refresh(){
+ const version=++seq
+ try{
+  const res=await fetch('/api/owner');if(!res.ok)throw Error('Ruxsat yo‘q yoki serverga ulanib bo‘lmadi')
+  const d=await res.json();if(seq!==version)return
+  if(!data)$('feedback').textContent='Owner · Toshkent vaqti'
+  data=d;draw()
+ }catch(e){$('feedback').textContent=e.message}
+}
+async function act(op,fields={},confirmText=''){
+ if(!data||busy||confirmText&&!confirm(confirmText))return
+ busy=true;seq++
+ try{
+  const r=await fetch('/api/owner',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...fields})})
+  if(!r.ok)throw Error((await r.json()).error||'Xato')
+  if(op==='backup'){
+   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='toshmi-profiles-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  if(fields.requestId){request=null;$('amount').value=''}
+  $('feedback').textContent='Bajarildi ✓';await refresh()
+ }catch(e){$('feedback').textContent=e.message}finally{busy=false}
+}
+$('amount').oninput=()=>request=null
+for(const op of ['credit','debit','role','block'])$(op).onclick=()=>{
+ const u=data.users.find(x=>x.id===selected),cash=['credit','debit'].includes(op),amount=Number($('amount').value)
+ if(!u)return
+ const fields={target:u.id}
+ if(cash){fields.amount=amount;fields.requestId=request??=crypto.randomUUID()}else fields.on=op==='role'?!u.admin:!u.blocked
+ act(({role:'roles',block:'blocked'})[op]||op,fields,$(op).textContent+' · '+u.name+' #'+u.id.slice(0,8)+(cash?' · '+num(amount):'')+'?')
+}
+$('promotion').onsubmit=e=>{e.preventDefault();act('promo',{code:$('code').value,amount:+$('reward').value,limit:+$('limit').value,days:+$('days').value},'Kod faollashtirilsinmi?')}
+$('enable').onclick=()=>act('schedule',{on:true,amount:+$('stipend').value,time:$('time').value},'Har kuni barcha hisoblarga '+num($('stipend').value)+' so‘mdan berilsinmi?')
+$('disable').onclick=()=>act('schedule',{on:false},'Stipendiya to‘xtatilsinmi?')
+$('backup').onclick=()=>act('backup')
+$('maintenance').onclick=()=>act('maintenance',{on:!data.maintenance},$('maintenance').textContent+'?')
+$('hide').onclick=()=>act('hidden',{on:!data.hidden})
+refresh();setInterval(()=>{if(!busy)refresh()},15000)
+</script></html>

@@ -229,11 +229,11 @@ function cityMap(g,size){
    const X=dx+mx*k,Z=dz+mz*k
    if(X<-20||X>size+20||Z<-20||Z>size+20)continue
    g.fillStyle='#ffffff';g.beginPath();g.arc(X,Z,large?12:7,0,7);g.fill()
-   g.fillStyle='#a855f7';g.beginPath();g.arc(X,Z,large?9:5,0,7);g.fill()
+   g.fillStyle=campus.members.has(p.state.id)?'#17b87e':'#a855f7';g.beginPath();g.arc(X,Z,large?9:5,0,7);g.fill()
    if(large){
     g.font='800 18px Arial';g.textAlign='center';g.textBaseline='middle'
     g.lineWidth=5;g.strokeStyle='#ffffffef';g.strokeText(p.state.name,X,Z-20)
-    g.fillStyle='#6b21a8';g.fillText(p.state.name,X,Z-20)
+    g.fillStyle=campus.members.has(p.state.id)?'#006348':'#6b21a8';g.fillText((campus.members.has(p.state.id)?'★ ':'')+p.state.name,X,Z-20)
    }
   }
  }
@@ -583,6 +583,16 @@ function roadShader(){
  mat.customProgramCacheKey=()=>base.toString()+Boolean(asphaltMap)
  mat.onBeforeCompile=shader=>{
   base(shader)
+  shader.uniforms.snowCover=climate.snow
+  shader.uniforms.wetCover=climate.wet
+  shader.fragmentShader='uniform float snowCover;uniform float wetCover;\n'+shader.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+   vec2 st=vMapUv*vec2(180.,140.);
+   float patchiness=sin(st.x*1.43+sin(st.y*1.7))*cos(st.y*1.2+sin(st.x*.9));
+   float pool=wetCover*smoothstep(.35,.81,patchiness)*(1.-smoothstep(.10,.24,diffuseColor.r));
+   float cover=smoothstep(.0,1.,snowCover*(1.+.3*patchiness));
+   diffuseColor.rgb=mix(diffuseColor.rgb*(1.-pool*.36),vec3(.78,.86,.96),cover);
+   roughnessFactor=mix(mix(roughnessFactor,.08,pool),.96,cover);
+   metalnessFactor=mix(metalnessFactor,.39,pool)*(1.-cover);`)
   if(!asphaltMap)return
   shader.uniforms.roadDetail={value:asphaltMap}
   shader.fragmentShader='uniform sampler2D roadDetail;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>

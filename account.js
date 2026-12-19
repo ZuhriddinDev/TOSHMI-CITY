@@ -119,6 +119,7 @@ const account=(()=>{
   if(ses){
    const i=p.identity
    button('Hisob UUID',()=>line(ses.id))
+   if(ses.owner)button('Owner paneli',()=>window.open('/owner','_blank','noopener'))
    if(ses.moderator)button('Server boshqaruvi',()=>window.open('/admin','_blank','noopener'))
    const card=line((i.avatar||'🎓')+'  '+(i.name||ses.user)+' · ID '+profile.id,'studentId')
    card.style.background=['#164769','#255943','#663569'][profile.banner]||'#164769'

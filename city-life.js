@@ -559,5 +559,5 @@ const cityLife=(()=>{
    const btn=dlg.querySelector('[data-stop="'+i+'"]');if(btn)btn.textContent=name+' · '+etaText(cityState.busRide||next,i)
   })
  }
- return {get ambulance(){return prev===4?sceneEvent:null},shopApp:shop,garage,room,shortcut,disembark,atStop,sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2},get outage(){return prev===5}}
+ return {get ambulance(){return prev===4?sceneEvent:null},shopApp:shop,garage,room,shortcut,disembark,atStop,sport,tick,opts,home,preferences,shop,transport,unseat,board,table,seatCamera,road,syncBus,get driver(){return driver&&cityState.busRide&&!mpState.connected},get rain(){return prev===2&&!climate.enabled()},get outage(){return prev===5}}
 })()

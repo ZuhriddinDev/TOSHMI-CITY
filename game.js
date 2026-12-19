@@ -92,13 +92,13 @@ let texture=new T.CanvasTexture(tex)
 return new T.MeshStandardMaterial({map:texture,flatShading:k===2,roughness:.77})}
 sky.material.fragmentShader=`
 varying vec3 v;
-uniform float cloudTime; float hash(vec2 p){return fract(sin(dot(p,vec2(41.1,73.7)))*4563.2);}
+uniform float skyCover; uniform float cloudTime; float hash(vec2 p){return fract(sin(dot(p,vec2(41.1,73.7)))*4563.2);}
 float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+1.),b.x),b.y);}
 void main(){vec3 d=normalize(v);float h=max(d.y,0.);
 vec3 col=mix(vec3(.92,.95,.98),vec3(.045,.38,.85),pow(h,.44));
 vec2 p=d.xz/(h+.035)*2.6+vec2(cloudTime*.004,0.);
 float n=noise(p)*.51+noise(p*2.1)*.26+noise(p*4.3)*.13+noise(p*8.)*.07+noise(p*17.)*.03;
-gl_FragColor=vec4(mix(col,vec3(1.),smoothstep(.47,.77,n)*smoothstep(.01,.21,h)*.92),1.);}`
+gl_FragColor=vec4(mix(col,vec3(1.),smoothstep(.47,.77,n+.32*skyCover)*smoothstep(.01,.21,h)*.92),1.);}`
 // Entrance and window detail
 for(let s of [-1,1]){
 for(let i=0;i<5;i++)put(s*(1.62+i*.69),14.3,.63,.032,28.4,.06,0x9ebacc)
@@ -164,7 +164,7 @@ if(typeof applyLanguage==='function')applyLanguage()
 resize()}
 apply()
 settings.onclick=()=>{apply();options.showModal()}
-done.onclick=()=>{prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz',touch:typeof touchMode!=='undefined'?touchMode.value:'auto'}
+done.onclick=()=>{if(weather.value!==prefs.weather)climate.toggle(false);prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz',touch:typeof touchMode!=='undefined'?touchMode.value:'auto'}
 try{gameStore.toshmi=JSON.stringify(prefs)}catch{}
 apply();options.close()}
 function toggleMap(on){

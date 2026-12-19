@@ -30,12 +30,14 @@ async function join(name){
 ;(async()=>{
  await new Promise(resolve=>s.stdout.once('data',resolve))
  const a=await join('Ali'),b=await join('Lola')
- for(const action of ['friend','gift','party','call']){
+ for(const action of ['friend','gift','party','teleport','call']){
   a.send('request',{to:b.id,action,item:'Kitob'})
   const q=await b.wait('request')
   b.send('answer',{key:q.key,accept:true})
   const msg=await a.wait('accepted')
   assert.equal(msg.action,action)
+  if(action==='teleport')assert.equal((await b.wait('teleport')).level,0)
+  if(action==='party')assert.deepEqual((await a.wait('members')).ids,[a.id,b.id])
   if(action==='gift')assert.deepEqual(msg.items,['Daftar','Gul'])
  }
  a.send('dm',{text:'salom',to:b.id});assert.equal((await b.wait('dm')).text,'salom')

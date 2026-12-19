@@ -6,7 +6,7 @@ const send=(c,data)=>{if(c?.ws.readyState===1)c.ws.send(JSON.stringify({type:'li
 const all=(room,data)=>{for(const c of room.players.values())send(c,data)}
 const note=(c,text)=>send(c,{op:'note',text})
 const clean=s=>String(s||'').replace(/[<>&\x00-\x1f]/g,'').trim().slice(0,320)
-const isAdmin=rec=>!!rec&&String(process.env.TOSHMI_ADMIN_ID||'').split(',').map(x=>x.trim()).includes(rec.id)
+const isAdmin=rec=>!!rec?.adminAccess
 function state(room){
  return room.live??={team:{A:[],B:[]},size:1,until:0,teacher:null,slides:[],votes:{},taxi:null}
 }

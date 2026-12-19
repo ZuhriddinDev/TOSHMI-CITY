@@ -159,6 +159,7 @@ function getAAAHeadGeo(){
 function makeLife(){
 const ambient=scene.children.find(o=>o.isHemisphereLight)
 const originalSky=sky.material
+originalSky.uniforms.skyCover={value:0}
 originalSky.uniforms.brightness={value:1}
 originalSky.uniforms.warmth={value:0}
 originalSky.fragmentShader='uniform float brightness; uniform float warmth;\n'+originalSky.fragmentShader.replace('gl_FragColor=vec4(mix(col','vec3 sunset=mix(vec3(1.,.46,.22),vec3(.24,.22,.48),pow(h,.5)); col=mix(col,sunset,warmth); gl_FragColor=vec4(brightness*mix(col')
@@ -347,6 +348,7 @@ lamps.forEach(l=>l.visible=!cityLife.outage&&light<.48);lights.forEach(l=>l.inte
 sun.intensity=3.05*light
 sun.color.setHex(sStyle.sun).lerp(new T.Color(0xff8442),warmth*.85)
 ambient.intensity=(inside?.95:.34)+light*.58
+originalSky.uniforms.skyCover.value=climate.tick(dt,mode,light,inside)
 originalSky.uniforms.brightness.value=light
 originalSky.uniforms.warmth.value=warmth
 scene.fog.density=mode==='fog'?.046:mode==='clear'?.005:.014

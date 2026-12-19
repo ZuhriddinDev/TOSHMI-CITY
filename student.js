@@ -32,7 +32,7 @@ const student=(()=>{
    showToast('Ovozli xabar · '+m.name)
    if(campus.current==='messages')voiceBox(m.from)
   }
-  if(m.op==='climate'){prefs.weather=m.weather;prefs.period=m.period;prefs.season=m.season;apply();showToast('Xona ob-havosi yangilandi')}
+  if(m.op==='climate'){climate.toggle(false);prefs.weather=m.weather;prefs.period=m.period;prefs.season=m.season;apply();showToast('Xona ob-havosi yangilandi')}
   if(m.op==='result'){showToast(m.text);if(m.won)reward('Shifokor kubogi',100)}
   if(m.op==='sync'){
    state=m;offset=m.time-Date.now()
@@ -124,8 +124,23 @@ const student=(()=>{
    finally{stream?.getTracks().forEach(t=>t.stop());b.disabled=false;recording=false}
   })
  }
+ function promo(){
+  panel('Promokod · T-Pay','redeem')
+  const input=document.createElement('input');input.placeholder='Promokodni kiriting';input.maxLength=32;dlg.append(input)
+  const status=line('Har bir kod hisobga bir marta qo‘llanadi.')
+  const submit=button('Mukofotni olish',async()=>{
+   submit.disabled=true
+   try{
+    const res=await fetch('/api/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:input.value})})
+    const data=await res.json()
+    if(!res.ok)throw Error(data.error)
+    await account.wallet();status.textContent='+'+data.amount.toLocaleString()+' so‘m ✓'
+   }catch(e){status.textContent=e.message;submit.disabled=false}
+  })
+ }
  function pay(){
   panel('T-Pay · Virtual to‘lov','pay')
+  button('🎁 Promokod',promo)
   button('Bank · '+phoneData.balance.toLocaleString()+' so‘m',()=>{end();openPhone('bank')})
   if(!mpState.connected)return line('QR to‘lov uchun bir xonaga kiring.')
   const amount=document.createElement('input');amount.type='number';amount.value=10000;dlg.append(amount)
@@ -152,7 +167,11 @@ const student=(()=>{
    const holder=row()
    fetch('/api/friends').then(res=>res.json()).then(peers=>{
     if(!holder.isConnected)return
-    for(const p of peers)if(p.room!==mpState.room||!mpState.connected){
+    for(const p of peers)if(!p.room){
+     const label=document.createElement('span')
+     label.textContent=(p.name||p.id.slice(0,8))+' · '+(p.seen?new Date(p.seen).toLocaleString('uz-UZ'):'Oflayn')
+     holder.append(label)
+    }else if(p.room!==mpState.room||!mpState.connected){
      button(p.name+' · '+p.room+' →',()=>{
       end();const a=tcSession.profile
       mpConnect({...a.identity,...a.look,room:p.room})
@@ -358,5 +377,5 @@ const student=(()=>{
   if(e.code==='KeyV'){cabin=!cabin;rear=false}
   if(active&&e.code==='KeyY'&&cityState.vehicle&&!anyModalOpen()&&!e.repeat)rear=!rear
  })
- return {get cabin(){return cabin&&!rear},get rear(){return rear},festival,pay,match,hall,taxi,voiceBox,social,music,album,goal,receive,reset,drive,tick,carPanel,get state(){return state}}
+ return {promo,get cabin(){return cabin&&!rear},get rear(){return rear},festival,pay,match,hall,taxi,voiceBox,social,music,album,goal,receive,reset,drive,tick,carPanel,get state(){return state}}
 })()

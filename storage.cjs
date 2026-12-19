@@ -60,7 +60,7 @@ let socialReady
 async function social(){
  if(!pool)throw Error('PostgreSQL kerak')
  await ready()
- socialReady??=pool.query('CREATE TABLE IF NOT EXISTS tc_friends (person uuid,friend uuid,PRIMARY KEY(person,friend));CREATE TABLE IF NOT EXISTS tc_inbox (id bigserial PRIMARY KEY,recipient uuid,sender uuid,body text,sent timestamptz DEFAULT now());CREATE INDEX IF NOT EXISTS tc_inbox_recipient ON tc_inbox(recipient,id)').catch(e=>{socialReady=null;throw e})
+ socialReady??=pool.query('CREATE TABLE IF NOT EXISTS tc_seen (person uuid PRIMARY KEY,last_seen timestamptz);CREATE TABLE IF NOT EXISTS tc_friends (person uuid,friend uuid,PRIMARY KEY(person,friend));CREATE TABLE IF NOT EXISTS tc_inbox (id bigserial PRIMARY KEY,recipient uuid,sender uuid,body text,sent timestamptz DEFAULT now());CREATE INDEX IF NOT EXISTS tc_inbox_recipient ON tc_inbox(recipient,id)').catch(e=>{socialReady=null;throw e})
  await socialReady
 }
 async function link(a,b){
@@ -91,18 +91,32 @@ module.exports.payout=(job)=>{
  queue=next.catch(()=>{})
  return next
 }
-async function pay({id,by,target,amount,kind}){
+async function pay({id,by,target,amount,kind,code,due}){
  if(!/^[a-f0-9-]{36}$/.test(id)||!Number.isSafeInteger(amount)||amount<1||amount>1e8||
     !['stipend','bonus','credit','debit'].includes(kind)||(!target&&!['stipend','bonus'].includes(kind)))throw Error('Invalid payout')
+ if(code||due)await controls()
  const delta=kind==='debit'?-amount:amount,at=Date.now()
  const text=({stipend:'Stipendiya tushdi',bonus:'Admin sizga bonus yubordi',credit:'Admin sizga pul yubordi',debit:'Admin hisobdan yechdi'})[kind]
  const entry={id,at,by:by.slice(0,8),delta,text}
  await ready()
  const db=pool?await pool.connect():null
  try{
-  let rows=[]
+  let rows=[],control
+  if(db)await db.query('BEGIN')
+  if(code||due){
+   control=await config(db,true)
+   if(code){
+    const promo=control.promos?.[code]
+    if(!promo||promo.expires<=at||promo.amount!==amount||promo.used.length>=promo.limit||promo.used.includes(target))throw Error('Unavailable')
+    promo.used.push(target)
+    entry.text='Promokod · '+code
+   }else{
+    const s=control.schedule
+    if(!s||s.next!==due||s.amount!==amount||due>at)throw Error('Schedule changed')
+    s.next+=86400000*(1+Math.floor((at-due)/86400000))
+   }
+  }
   if(db){
-   await db.query('BEGIN')
    await db.query('CREATE TABLE IF NOT EXISTS tc_awards (id uuid PRIMARY KEY, info jsonb NOT NULL)')
    const result=await db.query('INSERT INTO tc_awards VALUES ($1,$2) ON CONFLICT DO NOTHING',[id,{...entry,target,kind}])
    if(!result.rowCount)throw Error('Duplicate')
@@ -125,8 +139,68 @@ async function pay({id,by,target,amount,kind}){
   }
   if(db){
    await db.query("UPDATE tc_accounts a SET previous=a.data,data=x.data,updated=now() FROM jsonb_to_recordset($1::jsonb) AS x(login text,data jsonb) WHERE a.login=x.login",[JSON.stringify(rows.map(({login,data})=>({login,data:{...data,rev:(data.rev||0)+1}})))])
+   if(control)await putConfig(db,control)
    await db.query('COMMIT')
-  }else for(const {login,data} of rows)await update(login,data)
+  }else{
+   for(const {login,data} of rows)await update(login,data)
+   if(control)await putConfig(null,control)
+  }
   return {entry,count:rows.length}
  }catch(e){if(db)await db.query('ROLLBACK');throw e}finally{db?.release()}
 }
+
+let configReady
+async function controls(){
+ await ready()
+ if(!pool)return
+ configReady??=pool.query("CREATE TABLE IF NOT EXISTS tc_control (id int PRIMARY KEY, body jsonb NOT NULL)").then(()=>pool.query("INSERT INTO tc_control VALUES (1,'{}') ON CONFLICT DO NOTHING")).catch(e=>{configReady=null;throw e})
+ await configReady
+}
+const configPath=path.join(root,'.control.json')
+async function config(db=pool,lock=false){
+ await controls()
+ if(db)return (await db.query('SELECT body FROM tc_control WHERE id=1'+(lock?' FOR UPDATE':''))).rows[0].body
+ try{return JSON.parse(await fs.readFile(configPath,'utf8'))}catch(e){if(e.code==='ENOENT')return {};throw e}
+}
+async function putConfig(db,value){
+ if(db)return db.query('UPDATE tc_control SET body=$1 WHERE id=1',[value])
+ await fs.writeFile(configPath+'.tmp',JSON.stringify(value),{mode:0o600})
+ await fs.rename(configPath+'.tmp',configPath)
+}
+function change(fn){
+ const task=queue.then(async()=>{
+  await controls()
+  const db=pool?await pool.connect():null
+  try{
+   if(db)await db.query('BEGIN')
+   const value=await config(db,true)
+   await fn(value);await putConfig(db,value)
+   if(db)await db.query('COMMIT')
+   return value
+  }catch(e){if(db)await db.query('ROLLBACK');throw e}finally{db?.release()}
+ })
+ queue=task.catch(()=>{})
+ return task
+}
+async function roster(backup=false){
+ await ready()
+ let rows=[]
+ if(pool)rows=(await pool.query("SELECT data->>'id' AS id,data->'profile' AS profile,data->'sms' AS sms,updated FROM tc_accounts ORDER BY updated DESC")).rows
+ else for(const f of await fs.readdir(root)){
+  if(!/^[a-z][a-z0-9_-]{3,80}\.json$/.test(f))continue
+  const {id,profile,sms}=await read(f.slice(0,-5))
+  rows.push({id,profile,sms,updated:(await fs.stat(path.join(root,f))).mtime})
+ }
+ return rows.map(({id,profile:p,sms,updated})=>({id,name:p?.identity?.name||'Talaba',balance:p?.balance??250000,updated,sms:sms||[],...(backup?{profile:p}:{})}))
+}
+async function seen(id){
+ if(!pool)return
+ await social()
+ await pool.query('INSERT INTO tc_seen VALUES ($1,now()) ON CONFLICT(person) DO UPDATE SET last_seen=now()',[id])
+}
+async function recent(id){
+ if(!pool)return []
+ await social()
+ return (await pool.query("SELECT f.friend AS id,s.last_seen AS seen,a.data->'profile'->'identity'->>'name' AS name FROM tc_friends f LEFT JOIN tc_seen s ON s.person=f.friend LEFT JOIN tc_accounts a ON a.data->>'id'=f.friend::text WHERE f.person=$1",[id])).rows
+}
+Object.assign(module.exports,{config,change,roster,seen,recent})

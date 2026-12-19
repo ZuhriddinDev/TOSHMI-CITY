@@ -29,11 +29,19 @@ function leave(room,id){
  for(const g of room.games?.values()||[])g.players.delete(id)
  const c=room.players.get(id)
  if(!c?.social)return
+ if(c.social.group){c.social.group=null;groups(room)}
  if(c.social.call)hangup(room,id)
  if(c.social.seat!=null){c.social.seat=null;seats(room)}
  for(const peer of room.players.values()){
   peer.social.friends.delete(id);peer.social.blocked.delete(id)
   for(const [key,q] of peer.social.inbox)if(q.from===id)peer.social.inbox.delete(key)
+ }
+}
+function groups(room){
+ for(const [,c] of room.players){
+  if(!c.social)continue
+  const ids=c.social.group?[...room.players].filter(([,v])=>v.social?.group===c.social.group&&!v.hidden).map(([id])=>id):[]
+  send(c,{op:'members',ids})
  }
 }
 function handle(room,id,msg,now){
@@ -112,6 +120,7 @@ function handle(room,id,msg,now){
   else if(text){post.comments.push({name,text});post.comments=post.comments.slice(-6)}
   return all(room,{op:'post',post})
  }
+ if(op==='leaveGroup'){s.group=null;groups(room);return}
  if(op==='group'){
   if(!s.group||!text)return
   for(const peer of room.players.values())if(peer.social.group===s.group&&!peer.social.blocked.has(id))send(peer,{op,name,from:id,text})
@@ -128,7 +137,11 @@ function handle(room,id,msg,now){
    s.call=q.from;a.social.call=id
   }
   if(q.action==='friend'){require('./storage.cjs').link(c.accountId,a.accountId).catch(()=>error(c,'Kontaktni saqlab bo‘lmadi'));s.friends.add(q.from);a.social.friends.add(id)}
-  if(q.action==='party'){a.social.group??=crypto.randomUUID();s.group=a.social.group}
+  if(q.action==='party'){a.social.group??=crypto.randomUUID();s.group=a.social.group;groups(room)}
+  if(q.action==='teleport'){
+   if(c.frozen||a.state.carId||c.state.carId)return error(c,'Transportdan chiqing')
+   send(c,{op:'teleport',x:a.state.x,z:a.state.z,level:a.state.level})
+  }
   if(q.action==='gift'){
    const i=a.social.items.indexOf(q.item)
    if(i<0)return error(c,'Sovg‘a mavjud emas')
@@ -147,7 +160,7 @@ function handle(room,id,msg,now){
  if(op==='dm'&&text){
   send(other,{op,from:id,name,text});return send(c,{op,from:to,name,text})
  }
- if(op!=='request'||!['friend','party','gift','call','shake','hug','selfie','car'].includes(msg.action))return
+ if(op!=='request'||!['friend','party','gift','call','shake','hug','selfie','car','teleport'].includes(msg.action))return
  if(['shake','hug','selfie'].includes(msg.action)&&(c.state.level!==other.state.level||Math.hypot(c.state.x-other.state.x,c.state.z-other.state.z)>4))return error(c,'Yaqinroq boring')
  if(msg.action==='gift'&&!s.items.includes(msg.item))return error(c,'Buyum yo‘q')
  if(msg.action==='car'&&!c.state.carId)return error(c,'Avval mashinaga o‘tiring')

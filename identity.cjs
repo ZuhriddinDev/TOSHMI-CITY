@@ -36,10 +36,14 @@ async function session(req){
  if(!match)return null
  const user=match[1],rec=await store.read(user).catch(e=>{if(e.code!=='ENOENT')throw e})
  if(!rec?.session||rec.session.until<Date.now()||rec.session.hash!==hash(match[2]))return null
+ const control=await store.config()
+ if(control.blocked?.[rec.id]&&!require('./owner.cjs').owns(rec.id))return null
+ rec.adminAccess=require('./owner.cjs').admin(rec.id,control)
+ rec.maintenance=!!control.maintenance&&!rec.adminAccess
  return {user,rec}
 }
 function view({user,rec}){
- return {awardNet:rec.awardNet||0,sms:rec.sms||[],id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:!!process.env.TOSHMI_ADMIN_ID&&rec.id===process.env.TOSHMI_ADMIN_ID}
+ return {awardNet:rec.awardNet||0,sms:rec.sms||[],id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:rec.adminAccess,owner:require('./owner.cjs').owns(rec.id)}
 }
 async function page(req,res,file){
  res.setHeader('Cache-Control','private, no-store')
@@ -47,6 +51,7 @@ async function page(req,res,file){
  try{
   const who=await session(req)
   if(!who)return res.end(await fs.readFile(require('node:path').join(__dirname,'welcome.html')))
+  if(who.rec.maintenance){res.statusCode=503;return res.end('<meta charset="utf-8"><h1>TOSHMI CITY</h1><p>Texnik xizmat davom etmoqda. Keyinroq qayta kiring.</p>')}
   const json=JSON.stringify(who?view(who):null).replace(/</g,'\\u003c')
   res.end((await fs.readFile(file,'utf8')).replace('/*ACCOUNT*/null',()=>json))
  }catch{res.statusCode=503;res.end('Hisobni yuklab bo‘lmadi. Sahifani yangilang.')}
@@ -77,6 +82,7 @@ async function api(req,res){
     rec.profile=profile(msg.profile)
     if((rec.awardNet||0)!==(msg.awardNet??0))return reply({error:'Balans yangilandi',awardNet:rec.awardNet||0,sms:rec.sms||[]},409)
    }
+   delete rec.adminAccess;delete rec.maintenance
    await store.update(user,rec,msg.op==='save')
    return reply({ok:true})
   }

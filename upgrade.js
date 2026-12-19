@@ -88,7 +88,7 @@ const radioPTT=(()=>{
  function send(type,to,data){if(mpState.ws?.readyState===1)mpState.ws.send(JSON.stringify({type,to,...data}))}
  function drop(id){
   const v=peers.get(id);if(!v)return
-  peers.delete(id);v.gain?.disconnect();v.src?.disconnect()
+  peers.delete(id);v.pan?.disconnect();v.gain?.disconnect();v.src?.disconnect()
   if(v.audio){v.audio.pause();v.audio.srcObject=null}
   v.pc.close()
  }
@@ -101,7 +101,9 @@ const radioPTT=(()=>{
    const ac=ensureVoiceAudioCtx()
    v.audio=new Audio();v.audio.muted=true;v.audio.srcObject=new MediaStream([e.track]);v.audio.play().catch(()=>{})
    v.src=ac.createMediaStreamSource(v.audio.srcObject);v.gain=ac.createGain();v.gain.gain.value=0
-   v.src.connect(v.gain).connect(ac.destination)
+   v.pan=ac.createPanner()
+   v.pan.panningModel='HRTF';v.pan.rolloffFactor=0
+   v.src.connect(v.gain).connect(v.pan).connect(ac.destination)
   }
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&peers.get(id)===v)drop(id)}
   return v
@@ -133,6 +135,10 @@ const radioPTT=(()=>{
     v.pc.createOffer().then(o=>v.pc.setLocalDescription(o)).then(()=>send('rtc_offer',id,{sdp:v.pc.localDescription})).catch(()=>drop(id))
    }
    const v=peers.get(id)
+   if(v?.pan){
+    const dx=e.state.x-pos.x,dz=e.state.z-pos.z
+    v.pan.setPosition(dx*Math.cos(yaw)-dz*Math.sin(yaw),(e.state.level-level)*3.3,dx*Math.sin(yaw)+dz*Math.cos(yaw))
+   }
    if(v?.gain)v.gain.gain.setTargetAtTime(campus.silent(id)||!prefs.sound?0:Math.max(0,Math.min(1,(18-d)/10))*(prefs.volume??80)/100,v.gain.context.currentTime,.035)
   }
  }

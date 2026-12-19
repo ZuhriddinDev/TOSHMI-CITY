@@ -187,7 +187,7 @@ function makeNameSprite(p, emote = '') {
  ctx.clearRect(0, 0, 512, 148);
  const prefix = p.voice ? '🎙️ ' : p.typing ? '💬 ... ' : emote ? emote + ' ' : '';
  const line1 = prefix + p.name+(p.id?'  #'+String(p.accountId||p.id).slice(0,6):'');
- const line2 = `${p.faculty} · ${p.course}`;
+ const line2 = p.faculty+' · '+p.course+' · Daraja '+(p.rank||1);
  ctx.font = '800 32px Arial';
  const w1 = ctx.measureText(line1).width;
  ctx.font = '700 22px Arial';

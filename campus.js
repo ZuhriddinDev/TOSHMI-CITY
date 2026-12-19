@@ -4,6 +4,7 @@ const campus=(()=>{
  const alerts=document.createElement('div');alerts.id='campusAlerts';document.body.append(alerts)
  const titles={shake:'Qo‘l berish',hug:'Quchoqlash',profile:'Profil',friend:'Do‘stlik',dm:'Xabar',call:'Qo‘ng‘iroq',selfie:'Selfi',gift:'Sovg‘a',car:'Mashina',party:'Guruh',mute:'Ovoz',block:'Bloklash'}
  const symbols=['🤝','🫂','👤','➕','✉','☎','📸','🎁','🚘','👥','🔊','🚫']
+ const members=new Set()
  const friends=new Set(),blocked=new Set(),muted=new Set(),messages=[],pending=new Map()
  let call='',party=false,items=[],feed=[],current='',peer='',step=0,gesture=null,seats={},epoch=0,offset=0
  let profile={id:crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase(),xp:0,time:0,medals:[],bag:[],banner:0}
@@ -75,8 +76,9 @@ const campus=(()=>{
   else if(!mpState.players.size)line('Hozir xonada siz yolg‘izsiz.')
   if(call)button('☎ Aloqani tugatish',()=>send('end'))
   if(party)button('Guruh suhbati',()=>chat(''))
+  if(party)button('Guruhdan chiqish',()=>{send('leaveGroup');end()})
   for(const q of pending.values()){
-   line(q.name+' · '+titles[q.action]+' '+q.item)
+   line(q.name+' · '+(q.action==='teleport'?'Yoniga teleport':titles[q.action])+' '+q.item)
    const d=row()
    for(const accept of [true,false])button(accept?'Qabul qilish':'Rad etish',()=>{pending.delete(q.key);send('answer',{key:q.key,accept});contacts()},d)
   }
@@ -94,6 +96,7 @@ const campus=(()=>{
    const b=button(symbols[i]+'\n'+label,()=>{
     if(key==='profile'){
      const s=target.state;panel(s.name,'other');line([s.faculty,s.course,s.place].join(' · '))
+     button('Yonimga taklif qilish',()=>{send('request',{action:'teleport',to:id});end()})
      button('GPS orqali topish',()=>{destination=[s.x,s.z,s.name,s.level];route();end()})
      line('Xona moderatoriga shikoyat')
      input('Sababini yozing',text=>send('report',{to:id,text}))
@@ -130,8 +133,12 @@ const campus=(()=>{
     }
     break
    case 'init':items=m.items;feed=m.feed;epoch=m.epoch;offset=m.time-Date.now();break
+   case 'members':members.clear();m.ids.forEach(id=>members.add(id));party=members.size>1;break
+   case 'teleport':
+    if(dlg.open)end()
+    living.command({...m,op:'warp'});break
    case 'request':
-    pending.set(m.key,m);showToast(m.name+' · '+titles[m.action]+' · Alt')
+    pending.set(m.key,m);showToast(m.name+' · '+(m.action==='teleport'?'Yoniga teleport':titles[m.action])+' · Alt')
     if(current==='contacts')contacts()
     if(prefs.sound&&!cityLife.opts.quiet)playClickSound(660,.18)
     break
@@ -149,7 +156,7 @@ const campus=(()=>{
      const v=cityVehicles.find(v=>v.id===m.car)
      if(v&&v!==cityState.vehicle){destination=[v.x,v.z,'Mashina',0];route()}
     }
-    showToast(m.name+' · '+titles[m.action]+' ✓')
+    showToast(m.name+' · '+(m.action==='teleport'?'Yoniga teleport':titles[m.action])+' ✓')
     if(current==='contacts')contacts()
     break
    case 'dm':case 'group':
@@ -214,7 +221,7 @@ const campus=(()=>{
   alerts.textContent=[call?'☎ N · Alt':'' ,pending.size?'✉ '+pending.size+' · Alt':''].filter(Boolean).join('   ')
  }
  function clear(){
-  friends.clear();muted.clear();blocked.clear();pending.clear();messages.length=0
+  members.clear();friends.clear();muted.clear();blocked.clear();pending.clear();messages.length=0
   epoch=0;seats={};party=false;call='';feed=[];alerts.textContent=''
   if(['contacts','wheel','messages','gram'].includes(current))end()
  }
@@ -228,7 +235,7 @@ const campus=(()=>{
   if(e.key==='Alt'){e.preventDefault();pending.size||call?contacts():wheel()}
   if(e.code==='F6'){e.preventDefault();e.stopImmediatePropagation();living.down()}
  },true)
- return {dlg,panel,line,row,button,end,contacts,gram,card,tick,clear,onMessage,save,reward,send,profile,
+ return {members,dlg,panel,line,row,button,end,contacts,gram,card,tick,clear,onMessage,save,reward,send,profile,
   silent:id=>blocked.has(id)||muted.has(id),distance:(id,d)=>call===id?0:call||blocked.has(id)?Infinity:d,
   get current(){return current},get seats(){return seats},get gesture(){return gesture},get elapsed(){return epoch?(Date.now()+offset-epoch)/1000:0}}
 })()

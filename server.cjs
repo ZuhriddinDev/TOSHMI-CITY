@@ -1,3 +1,4 @@
+const owner=require('./owner.cjs'),storage=require('./storage.cjs')
 const community=require('./community.cjs'),accounts=require('./accounts.cjs')
 const http = require('node:http');
 const fs = require('node:fs');
@@ -349,6 +350,8 @@ const server = http.createServer(async (req, res) => {
   setSecurityHeaders(res);
   let urlPath
   try{urlPath=decodeURIComponent((req.url||'/').split('?')[0])}catch{res.writeHead(400);return res.end()}
+  if(['/owner','/owner.html','/api/owner','/api/redeem'].includes(urlPath))return owner.route(req,res,urlPath,rooms,broadcast)
+  if(urlPath==='/api/weather')return require('./weather.cjs')(res)
   if(urlPath==='/api/friends'){
     res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json')
     try{
@@ -357,8 +360,9 @@ const server = http.createServer(async (req, res) => {
      const ids=new Set(await require('./storage.cjs').friends(who.rec.id))
      const live=[]
      for(const [room,r] of rooms)if(!r.passHash)for(const p of r.players.values()){
-      if(ids.has(p.accountId))live.push({room,id:p.accountId,name:p.state.name})
+      if(!p.hidden&&ids.has(p.accountId))live.push({room,id:p.accountId,name:p.state.name})
      }
+     for(const u of await storage.recent(who.rec.id))if(!live.some(v=>v.id===u.id))live.push(u)
      return res.end(JSON.stringify(live))
     }catch{res.statusCode=503;return res.end('[]')}
   }
@@ -423,7 +427,7 @@ const server = http.createServer(async (req, res) => {
     return res.end('Not found');
   }
 
-  if(path.basename(fullPath).toLowerCase()==='admin.html'){res.writeHead(403);return res.end()}
+  if(['owner.html','admin.html'].includes(path.basename(fullPath).toLowerCase())){res.writeHead(403);return res.end()}
   if(path.basename(fullPath).toLowerCase()==='index.html')return identity.page(req,res,path.join(ROOT,'index.html'))
   fs.stat(fullPath, (err, stat) => {
     if (err || !stat.isFile()) {
@@ -501,7 +505,7 @@ wss.on('connection', (ws, req) => {
       const session=await identity.session(req).catch(()=>null)
       joining=false
       if(ws.readyState!==1)return
-      if(!session||online.banned(session.rec.id)){
+      if(!session||session.rec.maintenance||online.banned(session.rec.id)){
         ws.send(JSON.stringify({type:'join_error',reason:'Hisobga kiring yoki kirish huquqini tekshiring'}))
         return ws.close(4003,'Sign in required')
       }
@@ -531,7 +535,7 @@ wss.on('connection', (ws, req) => {
       const hair = HAIRS.has(msg.hair) ? msg.hair : 'black';
       const gender = GENDERS.has(msg.gender) ? msg.gender : 'male';
 
-      const existing = Array.from(room.players.values()).map((c) => c.state);
+      const existing = Array.from(room.players.values()).filter(c=>!c.hidden).map((c) => c.state);
       const slot = room.players.size;
       const state = {
         id,
@@ -564,6 +568,7 @@ wss.on('connection', (ws, req) => {
         ping: clampNum(Number(msg.ping), 0, 999, 0),
       };
 
+      state.rank=1+Math.floor((session.rec.profile?.xp||0)/100)
       state.accountId=session.rec.id
       const connected={ws,state,accountId:session.rec.id,moderator:online.isAdmin(session.rec),wallet:session.rec.profile?.balance??250000}
       room.players.set(id,connected)
@@ -615,6 +620,7 @@ wss.on('connection', (ws, req) => {
       const vehicle=room.cars.find(car=>car.seats.includes(id))
       s.carId=vehicle?.id||null
       s.seatIdx=vehicle?vehicle.seats.indexOf(id):-1
+      if(client.hidden)return
       broadcast(roomId, {
         type: 'state', id,
         x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, yaw: s.yaw, level: s.level,
@@ -867,6 +873,7 @@ wss.on('connection', (ws, req) => {
         }
       }
       accounts.close(room.players.get(id));online.leave(room,id);community.leave(room,id)
+      storage.seen(room.players.get(id)?.accountId).catch(()=>{})
       room.players.delete(id);
       if (room.players.size === 0) {
         if (room.quiz?.timer) clearTimeout(room.quiz.timer);
@@ -887,3 +894,5 @@ setInterval(() => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`TOSHMI CITY secure server (HTTP + WSS) listening on http://0.0.0.0:${PORT}`);
 });
+
+setInterval(()=>owner.tick(rooms).catch(()=>console.error('Owner schedule failed')),60000).unref()

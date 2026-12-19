@@ -15,9 +15,7 @@ const living=(()=>{
   panel('T-Weather','weather')
   line(activeSeasonName()+' · '+getTashkentTime().label)
   line(cityLife.rain||prefs.weather==='rain'?'Yomg‘ir':prefs.weather==='snow'?'Qor':'Ochiq','studentId')
-  const slot=Math.floor(Date.now()/100000)+1
-  const shower=cityLife.opts.events&&Math.floor(Math.abs(Math.sin(slot*133.7))*10000)%7===2
-  line('Keyingi davr · '+(shower?'Kuchli yomg‘ir':prefs.weather==='rain'?'Yomg‘ir':prefs.weather==='snow'?'Qor':'Ochiq'))
+  climate.panel()
   line(cityState.wetness>.2?'Yo‘l nam. Tormoz masofasini oshiring.':'Quruq yo‘l')
  }
  function library(){
@@ -61,7 +59,7 @@ const living=(()=>{
    ['🚕','T-Taxi',student.taxi],['🚌','T-Transport',cityLife.transport],['🍲','T-Food',()=>cityLife.shopApp('food')],['🚘','T-Garage',cityLife.garage],
    ['🏡','T-Home',cityLife.room],['♫','T-Music',student.music],['🎓','T-University',student.hall],['📷','T-Camera','camera'],
    ['☀','T-Weather',weather],['🎉','T-Events',student.festival],['👥','T-Contacts',student.social],['✉','SMS · '+sms().length,messages],
-   ['🏆','Yutuqlar','ach'],['🏦','Bank','bank'],['🌄','Galereya','gallery'],['📆','Jadval','uni'],['🛒','T-Market',()=>cityLife.shopApp('market')]
+   ['🎁','Promokod',student.promo],['🏆','Yutuqlar','ach'],['🏦','Bank','bank'],['🌄','Galereya','gallery'],['📆','Jadval','uni'],['🛒','T-Market',()=>cityLife.shopApp('market')]
   ]
   const grid=root.querySelector('.grid')
   grid.replaceChildren();grid.classList.add('osGrid')
@@ -185,7 +183,11 @@ const living=(()=>{
   if(m.op==='warp'){
    if(cityState.vehicle||cityState.busRide||ride||cityState.interior){showToast('Avval transport yoki xonadan chiqing');return true}
    const f=m.level|0
-   if(heights[f]!=null&&!blocked(m.x,m.z,f)){level=f;pos.set(m.x,heights[f]+1.72,m.z);moveVel.set(0,0,0)}
+   if(heights[f]!=null)for(let i=0;i<12;i++){
+    const x=m.x+1.4*Math.cos(i*.524),z=m.z+1.4*Math.sin(i*.524)
+    if(!blocked(x,z,f)){level=f;pos.set(x,heights[f]+1.72,z);moveVel.set(0,0,0);route();return true}
+   }
+   showToast('Bo‘sh joy topilmadi')
    return true
   }
   return false
@@ -201,5 +203,5 @@ const living=(()=>{
    cam.position.set(s.x+2,y+1,s.z+3);cam.lookAt(s.x,y,s.z)
   }
  }
- return {graduate,phone,decorate,down,wheel,release,attendance,library,command,frame}
+ return {weather,graduate,phone,decorate,down,wheel,release,attendance,library,command,frame}
 })()
