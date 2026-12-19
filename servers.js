@@ -1,10 +1,12 @@
 const serverBrowser=(()=>{
  const dialog=document.createElement('dialog')
  dialog.id='serverBrowser'
- dialog.innerHTML=`<header><div><small>TC &nbsp; / &nbsp; MULTIPLAYER</small><h2>Server tanlash</h2></div><button data-do="exit" aria-label="Yopish">✕</button></header>
+ dialog.setAttribute('aria-label','Multiplayer serverlari')
+ dialog.innerHTML=`<div class="sb-top"><small>TC &nbsp; / &nbsp; MULTIPLAYER</small><button data-do="exit" aria-label="Yopish">✕</button></div>
+ <div class="sb-scroll">
  <div class="sb-tools"><span id="sbLive">Ulanmoqda…</span><button data-do="friends">Do‘stlar</button><button data-do="private">＋ Shaxsiy xona</button><button data-do="quick" class="sb-primary">▶ Tez kirish</button></div>
- <div id="sbPanel" hidden></div><div id="sbStatus" role="status"></div><div id="sbRooms"></div>
- <footer><span id="sbChoice"></span><button data-do="copy">Havola</button><button data-do="join" class="sb-primary">Kirish →</button></footer>`
+ <div id="sbPanel" hidden></div><div id="sbStatus" role="status"></div><div id="sbRooms"></div></div>
+ <div class="sb-bottom"><span id="sbChoice"></span><button data-do="copy">Havola</button><button data-do="join" class="sb-primary">Kirish →</button></div>`
  document.body.append(dialog)
  const el=id=>dialog.querySelector('#sb'+id),panel=el('Panel'),status=el('Status')
  const icons={

@@ -22,7 +22,18 @@ const port=38768,server=require('child_process').spawn(process.execPath,['server
   await p.waitForSelector('#serverBrowser .sb-grid button')
   assert.equal(await p.locator('.sb-grid button').count(),16)
   assert.equal(await p.locator('#mpModal[open]').count(),0)
-  await p.setViewportSize({width:390,height:820})
+  for(const [width,height] of [[1525,779],[390,820]]){
+   await p.setViewportSize({width,height})
+   await p.evaluate(()=>document.querySelector('.sb-scroll').scrollTop=0)
+   await p.waitForTimeout(350)
+   console.log(width,await p.evaluate(()=>['.sb-top','.sb-grid button','.sb-bottom'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.top,r.bottom]})))
+   assert.ok(await p.evaluate(()=>{
+    const rect=s=>document.querySelector('#serverBrowser '+s).getBoundingClientRect()
+    const rows=Array.from(document.querySelectorAll('.sb-grid button'),b=>b.getBoundingClientRect())
+    return !document.querySelector('#serverBrowser h2')&&rect('.sb-top').bottom<=rows[0].top&&rows.every((r,i)=>!i||r.top>=rows[i-1].bottom)&&rect('.sb-bottom').bottom<=innerHeight
+   }))
+   await p.click('[data-room="Kichik Pediatriya 2"]')
+  }
   assert.ok(await p.evaluate(()=>serverBrowser.visible&&document.querySelector('#serverBrowser').scrollWidth<=document.querySelector('#serverBrowser').clientWidth))
   await p.click('[data-room="Kichik Davolash 2"]')
   await p.click('[data-do=join]')
