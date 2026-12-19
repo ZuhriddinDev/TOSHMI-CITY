@@ -1,0 +1,18 @@
+#mobile .osGrid .app-tile[hidden],#emoteMenu[hidden],#mtChat[hidden],#mtLock[hidden],.mt-drive-box[hidden]{display:none!important}
+#emoteMenu:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);width:min(94vw,360px);background:linear-gradient(150deg,#102c40fa,#041423fa);border:1px solid #accfed40;gap:6px;padding:10px;max-height:70dvh;overflow:auto}
+#emoteMenu button{display:flex;flex-direction:column;padding:9px 3px;transition:background .15s,transform .15s}
+#emoteMenu span{font-size:24px}
+#vehicleHud{min-width:145px;padding:10px 14px;border-radius:14px}
+#vehicleHud .spd{font-size:30px}
+@media(pointer:coarse),(max-height:500px){
+ body #vehicleHud{top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;left:50%;right:auto!important;transform:translateX(-50%);min-width:0!important;width:max-content;max-width:29vw;padding:6px 10px!important;text-align:center;pointer-events:none}
+ #vehicleHud .vname{font-size:10px;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ #vehicleHud .spd{font-size:22px!important}
+ .mt-drive-box,.mt-drive-top,.mt-drive-pedals{gap:5px}
+ .mt-drive-box .mt-pill{padding:8px!important;font-size:11px!important;min-height:40px}
+ .mt-drive-box .mt-pedal{width:58px!important;height:64px!important;font-size:11px!important}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ body:has(.mt-drive-box:not([hidden])):after{content:"Telefonni yon tomonga buring ↻";position:fixed;top:23%;left:50%;transform:translateX(-50%);background:#081e31df;color:white;padding:9px 15px;border-radius:22px;font:600 12px Arial;white-space:nowrap;pointer-events:none}
+ body #vehicleHud{bottom:178px!important;max-width:65vw}
+}

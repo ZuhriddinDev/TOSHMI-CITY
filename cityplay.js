@@ -46,11 +46,7 @@ let phoneData = {
  tx: [
   { text: 'TDTU stipendiyasi', amount: +250000, time: '08:00' },
  ],
- chat: [
-  { from: 'Jasur (2-kurs)', text: 'Assalomu alaykum! 102-xonada Anatomiya boshlanyapti.', me: false },
-  { from: 'Madina', text: 'Men hozir 3-sonli TTJ oldidaman, taksi chaqiryapman.', me: false },
-  { from: 'TDTU Dekanat', text: 'Toshkent davlat tibbiyot universiteti dars jadvali yangilandi.', me: false },
- ],
+ chat: [],
  photos: [],
 };
 try {
@@ -898,12 +894,9 @@ function renderPhoneApp(app) {
    if (amt < 1000 || amt > 1000000) { showToast('Summa 1 000 dan 1 000 000 so‘mgacha bo‘lsin'); return; }
    if (phoneData.balance < amt) { showToast('Balansda mablag‘ yetarli emas!'); return; }
    const peer = onlinePeers.find(p => p.id === toId);
-   if(!peer?.live)addBankTx(`O‘tkazma → ${peer ? peer.label.replace('🟢 ', '') : 'Talaba'}`, -amt);
-   if (peer?.live && typeof mpState !== 'undefined' && mpState.ws?.readyState === 1) {
-    mpState.ws.send(JSON.stringify({ type: 'bank_transfer', to: toId, amount: amt }));return;
-   }
-   showToast(`💸 ${amt.toLocaleString('uz-UZ')} so‘m o‘tkazildi!`);
-   renderPhoneApp('bank');
+   if(!peer?.live||!mpState.connected||mpState.ws?.readyState!==1)return showToast('Qabul qiluvchi shu xonada onlayn bo‘lishi kerak')
+   if(confirm(peer.label+' · '+amt.toLocaleString()+' so‘m yuborasizmi?'))
+    mpState.ws.send(JSON.stringify({type:'bank_transfer',requestId:crypto.randomUUID(),to:toId,amount:amt}))
   };
  } else if (app === 'taxi') {
   const keysList = typeof GLB_CAR_CATALOG !== 'undefined' ? Object.keys(GLB_CAR_CATALOG) : [];
@@ -925,6 +918,7 @@ function renderPhoneApp(app) {
    summonTaxi(key, di >= 0 ? zones[di] : null);
   };
  } else if (app === 'chat') {
+  if(!mpState.connected){root.innerHTML=head('T-Chat')+'<p>Chat faqat multiplayerda ochiladi.</p>';return}
   const mpBanner = (typeof mpState !== 'undefined' && mpState.connected)
    ? `<div class="card" style="border-color:#caff4266"><span style="color:#caff42;font-weight:800">🟢 JONLI CHAT · ${safe(mpState.room)} (${mpState.count} talaba)</span></div>`
    : `<div class="card"><span class="muted">Oflayn rejim · Onlayn chat uchun menyudan Multiplayer’ga kiring</span></div>`;
@@ -950,20 +944,8 @@ function renderPhoneApp(app) {
   const send = () => {
    const txt = inpEl.value.trim();
    if (!txt) return;
-   inpEl.value = '';
-   if (typeof mpSendChat === 'function' && mpSendChat(txt)) return;
-   phoneData.chat.push({ from: 'Siz', text: txt, me: true });
-   const replies = [
-    'Zo‘r! 1-korpus favvora oldida ko‘rishamiz.',
-    'Tushunarli, hozir darsdan chiqib boraman!',
-    'Shifokor stadionida futbol o‘ynaymizmi?',
-    'Anatomiya darsiga kechikmang, 102-xonada!',
-    '3-sonli TTJ oldida mashina kutib turibdi.',
-   ];
-   phoneData.chat.push({ from: 'Jasur (TDTU)', text: replies[phoneData.chat.length % replies.length], me: false });
-   if (phoneData.chat.length > 35) phoneData.chat.splice(0, phoneData.chat.length - 35);
-   savePhone();
-   renderPhoneApp('chat');
+   if(mpSendChat(txt)){inpEl.value='';inpEl.focus()}
+   else showToast('Chat faqat multiplayerda ochiladi')
   };
   document.getElementById('pChatSend').onclick = send;
   inpEl.onkeydown = e => { if (e.key === 'Enter') send(); };
@@ -1145,6 +1127,7 @@ function cityPlayInteract(transportOnly=false) {
  }
  if (cityState.vehicle) {
   const v = cityState.vehicle;
+  if(cityState.seatIndex===0&&!mpState.connected){v.locked=false;v.owner=null}
   if (v.glbKey && typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
    mpState.ws.send(JSON.stringify({ type: 'car_exit', carId: v.id }));
   }
@@ -1204,6 +1187,13 @@ function cityPlayInteract(transportOnly=false) {
  return false;
 }
 
+function updateDrivePanel(el,html){
+ const now=performance.now()
+ if(el.nextDraw>now)return
+ el.nextDraw=now+125
+ const value=html()
+ if(el.lastValue!==value){el.innerHTML=value;el.lastValue=value}
+}
 function cityPlayKey(e) {
  if ((e.code === 'F7' || e.key === 'F7' || e.code === 'KeyB') && !e.repeat && !ride && !liftMenu) {
   e.preventDefault();
@@ -1228,7 +1218,7 @@ function cityPlayKey(e) {
   else openPhone('home');
   return true;
  }
- if (e.code === 'KeyT' && !e.repeat && !ride && !liftMenu) {
+ if (e.code === 'KeyT' && mpState.connected && !e.repeat && !ride && !liftMenu) {
   e.preventDefault();
   openPhone('chat');
   setTimeout(() => document.getElementById('pChatIn')?.focus(), 40);
@@ -1249,7 +1239,7 @@ function cityPlayKey(e) {
   radioPTT.press();
   return true;
  }
- if (e.code === 'KeyK' && !e.repeat && !ride && !liftMenu) {
+ if (e.code === 'KeyK' && cityState.vehicle && cityState.seatIndex===0 && !e.repeat && !ride && !liftMenu) {
   if (typeof toggleNearestCarLock === 'function' && toggleNearestCarLock()) return true;
  }
  if (e.code === 'KeyH' && cityState.vehicle && !cityState.vehicle.spec.twoWheel) {
@@ -1266,7 +1256,7 @@ function cityPlayHint() {
   if (pos.z < -1.2 && Math.abs(pos.x - 1600) < 3.0) return 'E · ' + cityState.interior.item + (cityState.interior.price ? ' (' + cityState.interior.price.toLocaleString('uz-UZ') + ' so‘m)' : '');
   return '';
  }
- if (cityState.busRide) return 'F · Bekatda tushish　T · Bekat tanlash';
+ if (cityState.busRide) return 'F · Bekatda tushish　U · Bekat tanlash';
  if (cityState.vehicle) return '';
  if (level === 0 && Math.hypot(pos.x + 7.2, pos.z + 3.14) < 3.0) return 'E · Foye E’lonlar taxtasi (jonli)';
  if (level === 0 && Math.hypot(pos.x - 15, pos.z + 9.2) < 3.8) return 'E · 102 Anatomiya 3D Atlasi (Yurak / Skelet)';
@@ -1280,7 +1270,7 @@ function cityPlayHint() {
   if (v) {
    const occ = typeof getCarOccupiedCount === 'function' && v.glbKey ? ` (${occCount(v)}/4)` : '';
    const lk = v.locked ? ' 🔒' : '';
-   return `F · ${v.spec.label}${occ}${lk}` + (v.spec.twoWheel ? ' minish' : ' haydash · K qulflash');
+   return `F · ${v.spec.label}${occ}${lk}` + (v.spec.twoWheel ? ' minish' : ' haydash');
   }
  }
  return '';
@@ -1421,7 +1411,7 @@ function updateCityPlay(t, dt, light) {
   cam.rotation.set(pitch, yaw, 0, 'YXZ');
   if (vHud) {
    vHud.hidden = false;
-   vHud.innerHTML = `<div class="vname">DRON KAMERA · TDTU</div><div class="spd">${Math.round(cityState.dronePos.y)}<small>m balandlik</small></div><div class="vhint">WASD · Space ↑ · C ↓ · Shift tez · F5 surat · F7 chiqish</div>`;
+   updateDrivePanel(vHud,()=>`<div class="vname">DRON KAMERA · TDTU</div><div class="spd">${Math.round(cityState.dronePos.y)}<small>m balandlik</small></div><div class="vhint">WASD · Space ↑ · C ↓ · Shift tez · F5 surat · F7 chiqish</div>`);
   }
  } else if (active && !large && !mobile.open && cityState.busRide) {
   const b = cityState.busRide;
@@ -1437,7 +1427,7 @@ function updateCityPlay(t, dt, light) {
   cam.lookAt(b.mesh.position.x, 2.1, b.mesh.position.z);cityLife.seatCamera(b,dt);
   if (vHud) {
    vHud.hidden = false;
-   vHud.innerHTML = `<div class="vname">${b.label}</div><div class="spd">${Math.round(b.speed*3.6)}<small>km/h</small></div><div class="vhint">T · Bekat tanlash　F · Tushish</div>`;
+   updateDrivePanel(vHud,()=>`<div class="vname">${b.label}</div><div class="spd">${Math.round(b.speed*3.6)}<small>km/h</small></div><div class="vhint">U · Bekat tanlash　F · Tushish</div>`);
   }
  } else if (active && !large && !mobile.open && !campus.dlg.open && cityState.vehicle) {
   const v = cityState.vehicle;
@@ -1475,7 +1465,7 @@ function updateCityPlay(t, dt, light) {
    const kmh = Math.round(Math.abs(v.speed || cityState.speed) * 3.6);
    const occ = v.glbKey ? Math.max(1, occCount(v)) : 1;
    const seatInfo = v.glbKey ? (isDriver ? ` · ${occ}/4 ${v.locked ? '🔒' : '🔓'}` : ` · Yo‘lovchi (${cityState.seatIndex + 1}/4)`) : '';
-   vHud.innerHTML = `<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div><div class="vhint">${isDriver ? 'WASD · Space · K qulf · ' : ''}Sichqoncha 360° · V kamera · F tushish</div><div class="vhint">${cityPlus.dashboard()}</div>`;
+   updateDrivePanel(vHud,()=>`<div class="vname">${v.spec.label}${seatInfo}</div><div class="spd">${kmh}<small>km/h</small></div>`);
   }
  } else if (vHud) {
   vHud.hidden = true;

@@ -943,7 +943,8 @@ function getCarOccupiedCount(car) {
 }
 
 function toggleNearestCarLock() {
- const target = cityState.vehicle || nearestParkedCar();
+ const target = cityState.vehicle;
+ if(cityState.seatIndex!==0)return false;
  if (!target || !target.glbKey) return false;
  if (typeof mpState !== 'undefined' && mpState.connected && mpState.ws?.readyState === 1) {
   mpState.ws.send(JSON.stringify({ type: 'car_lock', carId: target.id }));

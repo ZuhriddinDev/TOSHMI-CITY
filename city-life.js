@@ -133,7 +133,7 @@ const cityLife=(()=>{
   const d=row('tiles')
   button(opts.radio?'TOSHMI Radio · ◼':'TOSHMI Radio · ▶',()=>{opts.radio=!opts.radio;save();home()},d)
   button('T-Camera',()=>{end();openPhone('camera')},d)
-  for(const [name,fn] of [['ID karta',campus.card],['T-Contacts',student.social],['T-Chat',campus.contacts],['T-University',student.hall],['T-Music',student.music],['T-Taxi',student.taxi],['T-Pay',student.pay],['T-Map',()=>{end();openPhone('map')}],['Albom',student.album],['Festival',student.festival],['T-Gram',campus.gram],['Transport · 116 / 28',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
+  for(const [name,fn] of [['ID karta',campus.card],['T-Contacts',student.social],['T-Chat',()=>{end();openPhone('chat')}],['T-University',student.hall],['T-Music',student.music],['T-Taxi',student.taxi],['T-Pay',student.pay],['T-Map',()=>{end();openPhone('map')}],['Albom',student.album],['Festival',student.festival],['T-Gram',campus.gram],['Transport · 116 / 28',transport],['T-Food',()=>shop('food')],['T-Market',()=>shop('market')],['T-Garage',garage],['T-Home',room],['Tibbiyot',medical],['Stadion',stadium],['Ekskursiya',tour],['Kinostudiya',()=>cinema.controls()],['Sozlamalar',preferences],['Hisob',()=>account.ui()]])button(name,fn,d)
   dlg.classList.add('launcher')
   const q=document.createElement('input')
   q.id='quickFind';q.placeholder='Qidirish   /   1–9 tez tanlash   ·   ↑ ↓ ← →   ·   Enter'
@@ -141,16 +141,17 @@ const cityLife=(()=>{
   d.className='campusRow quick'
   const apps=[...d.children]
   living.decorate(apps)
-  const categories=['Barchasi','Yo‘l','Aloqa','Talaba','Media','Shaxsiy','★','Ko‘p ishlatilgan']
-  const group=[4,4,5,2,2,3,4,1,5,1,4,4,2,1,5,5,1,5,3,3,3,4,5,5]
+  const categories=['Asosiy','Ko‘proq','★','Ko‘p ishlatilgan']
+  const core=[2,4,5,8,9,13,22,23]
   const tabs=row('quickTabs');dlg.insertBefore(tabs,q)
   let tab=0
   function filter(){
    quick=apps.filter((b,i)=>{
-    b.hidden=!!((tab===6?b.dataset.fav!=='yes':tab===7?!Number(b.dataset.uses):tab&&group[i]!==tab)||!b.textContent.toLowerCase().includes(q.value.trim().toLowerCase()))
+    const term=q.value.trim().toLowerCase()
+    b.hidden=(!mpState.connected&&i===4)||(!term&&(tab===0?!core.includes(i):tab===1?core.includes(i):tab===2?b.dataset.fav!=='yes':!Number(b.dataset.uses)))||!b.textContent.toLowerCase().includes(term)
     return !b.hidden
    })
-   if(tab===7)quick.sort((a,b)=>b.dataset.uses-a.dataset.uses)
+   if(tab===3)quick.sort((a,b)=>b.dataset.uses-a.dataset.uses)
    quick.forEach((b,i)=>b.style.order=i)
    quick.forEach((b,i)=>b.dataset.key=i<9?i+1:'›')
    highlight(0)

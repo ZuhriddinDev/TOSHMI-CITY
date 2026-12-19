@@ -63,10 +63,16 @@ const living=(()=>{
   ]
   const grid=root.querySelector('.grid')
   grid.replaceChildren();grid.classList.add('osGrid')
+  const core=['T-Map','T-Chat','T-Pay','T-Transport','T-University','T-Camera','SMS','T-Contacts']
+  const extra=[]
   for(const [ico,name,fn] of apps){
+   if(name==='T-Chat'&&!mpState.connected)continue
    const b=button('',typeof fn==='string'?()=>renderPhoneApp(fn):launch(fn),grid)
+   if(!core.includes(name.split(' · ')[0])){extra.push(b);b.hidden=true}
    b.className='app-tile';b.innerHTML='<span class="ico">'+ico+'</span><span>'+name+'</span>'
   }
+  const more=button('＋ Ko‘proq',()=>{const open=extra[0].hidden;for(const b of extra)b.hidden=!open;more.textContent=open?'− Yig‘ish':'＋ Ko‘proq'},grid)
+  more.style.gridColumn='1/-1'
   const bar=document.createElement('div');bar.className='osTools';grid.before(bar)
   const draw=()=>{
    grid.dataset.theme=os.light?'light':'dark'

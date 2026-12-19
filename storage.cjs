@@ -135,6 +135,7 @@ async function pay({id,by,target,amount,kind,code,due}){
    const p=data.profile??={},n=(p.balance??250000)+delta
    if(!Number.isSafeInteger(n)||n<0||n>1e10)throw Error('Balance limit')
    p.balance=n
+   if(data.transferLimit!=null)data.transferLimit=Math.max(0,data.transferLimit+delta)
    data.awardNet=(data.awardNet||0)+delta
    data.sms=[entry,...(data.sms||[])].slice(0,50)
   }
@@ -242,3 +243,54 @@ async function mapBackup(){
  try{return JSON.parse(await fs.readFile(draftPath+'.bak','utf8')).map}catch(e){if(e.code!=='ENOENT')throw e}
 }
 Object.assign(module.exports,{mapRead,mapWrite,mapBackup})
+
+// The transferable allowance only grows through server-issued awards and receipts.
+module.exports.transfer=({from,to,id,amount,online})=>{
+ const work=queue.then(async()=>{
+  if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)||!Number.isSafeInteger(amount)||amount<1000||amount>1000000||from.accountId===to.accountId)throw Error('Invalid transfer')
+  const db=pool?await pool.connect():null
+  const users=[from.login,to.login].sort()
+  let source,recipient,marked=false
+  const marker=path.join(root,'.transfer-'+id)
+  try{
+   if(db){
+    await db.query('BEGIN')
+    await db.query('CREATE TABLE IF NOT EXISTS tc_transfers (id uuid PRIMARY KEY, sender uuid, recipient uuid, amount int, created timestamptz DEFAULT now())')
+    const rows=(await db.query('SELECT login,data FROM tc_accounts WHERE login IN ($1,$2) ORDER BY login FOR UPDATE',users)).rows
+    source=rows.find(r=>r.login===from.login)?.data
+    recipient=rows.find(r=>r.login===to.login)?.data
+   }else{
+    source=await read(from.login);recipient=await read(to.login)
+   }
+   const valid=(p,c)=>p?.id===c.accountId&&p.session?.hash===c.sessionHash&&p.session.until>Date.now()
+   if(!valid(source,from)||!valid(recipient,to)||!online())throw Error('Session ended')
+   const at=Date.now()
+   if(at-(source.lastTransfer||0)<1200)throw Error('Wait')
+   source.lastTransfer=at
+   for(const [rec,peer,delta] of [[source,to,-amount],[recipient,from,amount]]){
+    const p=rec.profile??={},balance=(p.balance??250000)+delta
+    const ceiling=(rec.transferLimit??Math.max(0,250000+(rec.awardNet||0)))+delta
+    if(!Number.isSafeInteger(balance)||balance<0||balance>1e10||ceiling<0)throw Error('Balance')
+    p.balance=balance;rec.transferLimit=ceiling;rec.awardNet=(rec.awardNet||0)+delta
+    rec.sms=[{id,at,delta,by:peer.accountId.slice(0,8),text:delta>0?'T-Pay · pul tushdi':'T-Pay · o‘tkazildi'},...(rec.sms||[])].slice(0,50)
+   }
+   if(db){
+    await db.query('INSERT INTO tc_transfers(id,sender,recipient,amount) VALUES ($1,$2,$3,$4)',[id,from.accountId,to.accountId,amount])
+    for(const [user,p] of [[from.login,source],[to.login,recipient]]){
+     p.rev=(p.rev||0)+1
+     await db.query('UPDATE tc_accounts SET previous=data,data=$1,updated=now() WHERE login=$2',[p,user])
+    }
+    await db.query('COMMIT')
+   }else{
+    await fs.writeFile(marker,JSON.stringify({at,amount}),{flag:'wx',mode:0o600});marked=true
+    const before=await read(from.login)
+    await update(from.login,source)
+    try{await update(to.login,recipient)}catch(e){await update(from.login,before);throw e}
+   }
+   return [source.profile.balance,recipient.profile.balance]
+  }catch(e){if(db)await db.query('ROLLBACK');else if(marked)await fs.unlink(marker).catch(()=>{});throw e}
+  finally{db?.release()}
+ })
+ queue=work.catch(()=>{})
+ return work
+}

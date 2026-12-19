@@ -35,7 +35,7 @@ const climate=(()=>{
  function tick(dt,mode,light,inside){
   if(enabled()){load();update()}
   amount=THREE.MathUtils.clamp(amount+dt*(mode==='snow'?.009:mode==='rain'?-.016:-.003),0,.93)
-  snow.value=amount;wet.value=cityState.wetness||0
+  snow.value=festivalWeather.current?.holiday?.83:amount;wet.value=cityState.wetness||0
   cam.getWorldDirection(forward);direction.subVectors(sun.position,sun.target.position).normalize()
   const facing=Math.pow(Math.max(0,forward.dot(direction)),12)
   const target=inside?1.16:1.08+(1-light)*.15-facing*light*.35

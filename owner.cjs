@@ -41,7 +41,7 @@ async function route(req,res,path,rooms,broadcast){
    const users=(await store.roster()).map(u=>({...u,owner:owns(u.id),admin:admin(u.id,c),blocked:!!c.blocked?.[u.id],online:online.has(u.id)}))
    return json({servers:require('./lobby.cjs').stats(rooms,true).rooms,users,history,hidden,maintenance:!!c.maintenance,schedule:c.schedule,audit:c.audit||[],promos:Object.entries(c.promos||{}).map(([code,p])=>({code,amount:p.amount,limit:p.limit,expires:p.expires,used:p.used.length}))})
   }
-  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return json({},403)
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host||(process.env.RENDER&&!req.headers.origin.startsWith('https://')))return json({},403)
   let body='';for await(const chunk of req){body+=chunk;if(body.length>2048)return json({},413)}
   const m=JSON.parse(body),code=String(m.code||'').trim().toUpperCase(),target=m.target
   if(path==='/api/redeem'){

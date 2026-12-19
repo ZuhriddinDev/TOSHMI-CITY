@@ -41,7 +41,6 @@ const MP_FAC_COLORS = {
 const MP_COATS = { white: 0xf1f4f7, blue: 0x2b7cb3, navy: 0x1d344c, green: 0x1f855b };
 const MP_HAIRS = { black: 0x1c1816, brown: 0x5c3a21, blonde: 0xc29b57 };
 const MP_EMOTES = [
- ...'😃 Xursand|😁 Tabassum|😂 Kulgi|🤔 O‘y|😴 Uyqu|🥳 Bayram|😮 Hayrat|😢 Xafa|🫡 Hurmat|👌 Zo‘r|🤝 Kelishdik|🫶 Mehr|🎉 Tabrik|💪 Kuch|🏆 G‘alaba|🌷 Gul|🩺 Tibbiyot|🕺 Raqs|🤗 Quchoq|🙏 Rahmat|✌️ Tinchlik|💡 Fikr|⚽ Futbol|🚕 Taksi|🍕 Tamaddi|🎶 Musiqa|🎓 Bitiruv|🚌 Avtobus|❤️ Yurak|🤫 Sokin'.split('|').map(v=>v.split(' ')),
  ['👋', 'Salom'],
  ['👏', 'Qarsak'],
  ['👍', 'Zo‘r'],
@@ -685,7 +684,7 @@ function toggleEmoteMenu(force) {
  if (!el) return;
  const show = force !== undefined ? force : el.hidden;
  if (show) {
-  el.innerHTML = MP_EMOTES.map(([em, lbl], i) => `<button data-em="${em}">${em} ${lbl}</button>`).join('');
+  el.innerHTML = MP_EMOTES.map(([em, lbl], i) => `<button data-em="${em}"><span>${em}</span>${lbl}</button>`).join('');
   for (const b of el.querySelectorAll('button[data-em]')) {
    b.onclick = () => { mpSendEmote(b.dataset.em); el.hidden = true; if (active && !large && !mobile.open) r.domElement.requestPointerLock?.()?.catch?.(() => {}); };
   }
@@ -835,7 +834,7 @@ function mpConnect(opts = {},retry=0) {
    retry=0
    mpState.connected = true;
    mpState.id = msg.id;mpState.host=!!msg.host;
-   mpState.room = msg.room;
+   mpState.room = msg.room;phoneData.chat=[];
    mpState.count = msg.count || 1;
    // Natural face-to-face spawn spread around Favvora plaza so joining friends immediately see each other!
    if (typeof pos !== 'undefined' && level === 0 && Math.hypot(pos.x - fx, pos.z - (fz + 5.5)) < 4.5) {
@@ -899,7 +898,12 @@ function mpConnect(opts = {},retry=0) {
    if (typeof phoneData !== 'undefined') {
     phoneData.chat.push({ from: isMe ? 'Siz' : `${msg.name} (${msg.faculty})`, text: msg.text, me: isMe });
     if (phoneData.chat.length > 40) phoneData.chat.splice(0, phoneData.chat.length - 40);
-    if (typeof mobile !== 'undefined' && mobile.open && document.getElementById('chatLog')) renderPhoneApp('chat');
+    if (mobile.open && document.getElementById('chatLog')) {
+     const input=document.getElementById('pChatIn'),draft=input?.value||'',focus=document.activeElement===input
+     renderPhoneApp('chat')
+     const next=document.getElementById('pChatIn')
+     if(next){next.value=draft;if(focus)next.focus()}
+    }
     else if (!isMe) showToast(`💬 ${msg.name}: ${msg.text.slice(0, 60)}`);
    }
   } else if (msg.type === 'typing') {
@@ -942,8 +946,7 @@ function mpConnect(opts = {},retry=0) {
   } else if (msg.type === 'bank_received') {
    const amt = Number(msg.amount) || 0;
    if (amt > 0 && typeof addBankTx === 'function') {
-    addBankTx(`O‘tkazma: ${msg.fromName} (${msg.fromFaculty})`, amt);
-    showToast(`💳 +${amt.toLocaleString('uz-UZ')} so‘m · ${msg.fromName} sizga pul o‘tkazdi!`);
+    account.wallet()
     if (typeof mobile !== 'undefined' && mobile.open && document.getElementById('pBankCard')) renderPhoneApp('bank');
    }
   } else if (['rtc_offer','rtc_answer','rtc_ice'].includes(msg.type)) {radioPTT.signal(msg)
@@ -975,6 +978,7 @@ function mpConnect(opts = {},retry=0) {
 }
 
 function mpDisconnect(silent = false) {
+ festivalWeather.set(window.tcSession?.worldClimate)
  clearTimeout(reconnectTimer)
  radioPTT.clear()
  if (mpState.voiceOn) {
@@ -1102,6 +1106,9 @@ function updateMultiplayer(t, dt, moving) {
   const speedMul = entry.state.sprint ? 14 : 9.5;
   if (entry.state.moving && !carObj) entry.phase += dt * speedMul;
   const swing = (entry.state.moving && !carObj) ? Math.sin(entry.phase) * (entry.state.sprint ? .72 : .52) : 0;
+  const distant=entry.group.position.distanceToSquared(cam.position)>42*42
+  if(!distant||nowMs>=(entry.nextPose||0)){
+  entry.nextPose=nowMs+100
   entry.limbs.forEach((l, j) => {
    let targetRot;
    if (carObj) {
@@ -1116,8 +1123,9 @@ function updateMultiplayer(t, dt, moving) {
     if(campus.gesture.kind==='shake'&&j===3)targetRot=-1.15+.13*Math.sin(t*12)
     if(campus.gesture.kind==='hug'&&j%2)targetRot=-1.55
    }
-   l.rotation.x += (targetRot - l.rotation.x) * Math.min(1, dt * 16);
+   l.rotation.x += (targetRot - l.rotation.x) * (distant?1:Math.min(1, dt * 16));
   });
+  }
 
   // Scale floating nametag gently with distance & lift slightly above car roof when inside a car
   if (entry.tag) {

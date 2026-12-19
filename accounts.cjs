@@ -35,7 +35,7 @@ async function handle(c,msg){
    pending++
    const ticket=await verifier.verifyIdToken({idToken:msg.token,audience}).finally(()=>pending--)
    const sub=ticket.getPayload()?.sub
-   if(!sub)return error('Google ID tasdiqlanmadi')
+   if(!sub||!c.googleNonce||ticket.getPayload().nonce!==c.googleNonce||!ticket.getPayload().email_verified)return error('Google ID tasdiqlanmadi')
    user='google-'+crypto.createHash('sha256').update(sub).digest('hex')
    try{rec=await store.read(user)}
    catch(e){

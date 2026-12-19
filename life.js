@@ -330,20 +330,22 @@ lamp.position.set(x,3.82,benchRows[j]+2.6);scene.add(lamp);lamps.push(lamp)}
 let lights=[[-6,22],[6,22],[0,3]].map(([x,z])=>{let bulb=new T.PointLight(0xffcf86,0,19,1.65);bulb.position.set(x,3.3,z);scene.add(bulb);return bulb})
 let lastLight=1
 return (t,dt,moving)=>{
-let mode=cityLife.rain?'rain':prefs.weather,inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
+festivalWeather.tick(t)
+const override=festivalWeather.current,periodNow=override?.period||prefs.period
+let mode=override?.weather||(cityLife.rain?'rain':prefs.weather),inside=pos.z<0&&pos.z>-20*depth&&Math.abs(pos.x)<36||!!cityState.interior
 if(active)dayTime+=dt
 let cycle=0
-if(prefs.period==='tashkent'&&typeof getTashkentTime==='function'){
+if(periodNow==='tashkent'&&typeof getTashkentTime==='function'){
  const h=getTashkentTime().decimalHour
  cycle=((h-13)/12)*Math.PI
 }else{
- cycle=prefs.period==='night'?Math.PI:prefs.period==='day'?0:prefs.period==='rise'?1.28:prefs.period==='set'?-1.28:dayTime*.022
+ cycle=periodNow==='night'?Math.PI:periodNow==='day'?0:periodNow==='rise'?1.28:periodNow==='set'?-1.28:dayTime*.022
 }
 let light=.54+.46*Math.cos(cycle)
 let warmth=Math.max(0,1-Math.abs(light-.45)*3.4)
-if(prefs.period==='rise'||prefs.period==='set')warmth=.88
+if(periodNow==='rise'||periodNow==='set')warmth=.88
 if(mode==='rain'||mode==='fog')light*=.68
-const sName=typeof activeSeasonName==='function'?activeSeasonName():prefs.season
+const sName=override?.season&&override.season!=="Avto"?override.season:typeof activeSeasonName==='function'?activeSeasonName():prefs.season
 const sStyle=SEASON_STYLE[sName]||SEASON_STYLE.Bahor
 lamps.forEach(l=>l.visible=!cityLife.outage&&light<.48);lights.forEach(l=>l.intensity=cityLife.outage?0:Math.max(0,.58-light)*58)
 sun.intensity=3.05*light

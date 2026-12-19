@@ -1,20 +1,20 @@
-const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.09,255),r=new T.WebGLRenderer({antialias:true})
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.09,255),r=new T.WebGLRenderer({antialias:!matchMedia('(pointer:coarse)').matches})
 r.toneMapping=T.ACESFilmicToneMapping
 r.toneMappingExposure=1.02
 r.outputColorSpace=T.SRGBColorSpace
 document.body.append(r.domElement)
 let renderScale=1,renderMs=16.7,samples=0
 function adapt(dt){
- if(!active||large||!dt||quality.value==='1.5')return
+ if(!active||large||!dt)return
  renderMs=.92*renderMs+.08*Math.min(dt*1000,150)
- if(++samples<75)return
+ if(++samples<(renderMs>26?32:90))return
  samples=0
  let scale=renderScale
  if(renderMs>21)scale=Math.max(.67,scale-.1)
- if(renderMs<16)scale=Math.min(1,scale+.05)
+ if(renderMs<17.4)scale=Math.min(1,scale+.05)
  if(scale!==renderScale){renderScale=scale;resize()}
 }
-function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,1.25)*Number(quality.value)*renderScale);r.setSize(innerWidth,innerHeight)}
+function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();const scale=Math.min(Math.min(devicePixelRatio,1.25)*Number(quality.value),Math.sqrt((matchMedia('(pointer:coarse)').matches?1150000:4100000)/(innerWidth*innerHeight)))*renderScale;r.setDrawingBufferSize(innerWidth,innerHeight,scale);r.domElement.style.width=innerWidth+'px';r.domElement.style.height=innerHeight+'px'}
 onresize=resize;resize()
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true
 scene.background=new T.Color(0x74bffa);scene.fog=new T.FogExp2(0xc2e0fb,.007)
@@ -154,7 +154,7 @@ let prefs={quality:'1',sense:5,fov:74,mini:true,weather:"clear",period:"auto",so
 try{Object.assign(prefs,JSON.parse(gameStore.toshmi))}catch{}
 function apply(){
 weather.value=prefs.weather;period.value=prefs.period;sounds.checked=prefs.sound;quality.value=prefs.quality;sense.value=prefs.sense;fov.value=prefs.fov;mini.checked=prefs.mini;season.value=prefs.season||'Bahor';volume.value=prefs.volume??80;if(typeof lang!=='undefined')lang.value=prefs.lang||'uz';if(typeof touchMode!=='undefined')touchMode.value=prefs.touch||'auto';renderScale=1;renderMs=16.7
-sun.shadow.mapSize.setScalar(+quality.value>=1.5?4096:2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+const shadowSize=matchMedia('(pointer:coarse)').matches?1024:+quality.value>=1.5?4096:2048;sun.shadow.mapSize.setScalar(shadowSize);if(sun.shadow.map&&sun.shadow.map.width!==shadowSize){sun.shadow.map.dispose();sun.shadow.map=null}
 lawn.visible=quality.value!=='0.75'
 lawn.count=Math.floor(blades*(quality.value==='1.5'?1:.36))
 r.shadowMap.enabled=quality.value!=='0.75';r.shadowMap.needsUpdate=true
@@ -162,6 +162,7 @@ if(typeof applyCitySettings==='function')applyCitySettings()
 if(typeof applyLanguage==='function')applyLanguage()
 resize()}
 apply()
+festivalWeather.set(window.tcSession?.worldClimate)
 settings.onclick=()=>{apply();options.showModal()}
 done.onclick=()=>{if(weather.value!==prefs.weather)climate.toggle(false);prefs={quality:quality.value,sense:+sense.value,fov:+fov.value,mini:mini.checked,weather:weather.value,period:period.value,sound:sounds.checked,season:season.value,volume:+volume.value,lang:typeof lang!=='undefined'?lang.value:'uz',touch:typeof touchMode!=='undefined'?touchMode.value:'auto'}
 try{gameStore.toshmi=JSON.stringify(prefs)}catch{}
@@ -343,7 +344,7 @@ if(large&&indoor){
 }}
 function frame(){
 let rawDt=clock.getDelta(),dt=Math.min(rawDt,.06),t=clock.elapsedTime
-if(pausePanel.open||mapEditor.open){requestAnimationFrame(frame);return}
+if(document.hidden||pausePanel.open||mapEditor.open){requestAnimationFrame(frame);return}
 if(active){
 if(!anyModalOpen()&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide){
 yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*2
@@ -377,11 +378,15 @@ if(t-lastMap>.075){drawMap();lastMap=t}
 }else{
 cam.position.set(-6+Math.sin(t*.11)*.65,6.4,49)
 cam.lookAt(-15*cam.aspect/1.7,6.5,0)}
+if(!frame.lastEye||frame.lastEye.distanceToSquared(cam.position)>.25){
+frame.lastEye??=new T.Vector3()
+frame.lastEye.copy(cam.position)
 adjustDetail()
 for(const m of sceneryCells){
  const c=m.boundingSphere.center
  let d=(c.x-cam.position.x)**2+(c.z-cam.position.z)**2
- m.visible=d<110**2;m.count=d>58**2?m.userData.fullCount/2:m.userData.fullCount
+ m.visible=d<110**2;m.count=d>58**2?Math.ceil(m.userData.fullCount/2):m.userData.fullCount
+}
 }
 document.body.classList.toggle('travelling',!!ride&&active&&!large)
 const isWalking=active&&!large&&!mobile.open&&!cityState.drone&&!cityState.vehicle&&!cityState.busRide&&moveVel.length()>.3

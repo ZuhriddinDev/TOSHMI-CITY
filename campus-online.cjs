@@ -106,13 +106,18 @@ function tick(room,now){
  for(const [id,c] of room.players)send(c,{op:'result',winner,won:!!winner&&s.team[winner].includes(id),text:'Futbol · '+a+' : '+b})
  s.until=0;s.team={A:[],B:[]};sync(room)
 }
+const adminWrites=new Map()
 async function admin(req,res,rooms){
  const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
  try{
   const who=await identity.session(req)
   if(!isAdmin(who?.rec))return reply(403,{error:'Administrator huquqi kerak'})
   if(req.method==='POST'){
-   if(req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return reply(403,{})
+   if(req.headers['content-type']!=='application/json'||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host||(process.env.RENDER&&!req.headers.origin.startsWith('https://')))return reply(403,{})
+   const key=who.rec.id
+   if(!adminWrites.has(key)){adminWrites.set(key,0);setTimeout(()=>adminWrites.delete(key),10000).unref()}
+   if(adminWrites.get(key)>=20)return reply(429,{error:'Biroz kuting'})
+   adminWrites.set(key,adminWrites.get(key)+1)
    let body='';for await(const chunk of req){body+=chunk;if(body.length>3000)return reply(413,{})}
    const m=JSON.parse(body),room=rooms.get(m.room),target=room?.players.get(m.id)
    const text=clean(m.text)
@@ -130,6 +135,13 @@ async function admin(req,res,rooms){
    }
    if(m.op==='unban'&&bans.has(m.banId))bans.delete(m.banId)
    else if(m.op==='broadcast'&&text){for(const r of rooms.values())all(r,{op:'note',text})}
+   else if(m.op==='climate'){
+    if(!['clear','rain','snow','newyear','reset'].includes(m.weather)||!['day','night','auto'].includes(m.period)||(!room&&m.scope!=='all'))return reply(400,{})
+    const env={op:'climate',weather:m.weather,period:m.period,season:['Avto','Bahor','Yoz','Kuz','Qish'].includes(m.season)?m.season:'Avto'}
+    if(m.scope==='all')await store.change(c=>{c.worldClimate=m.weather==="reset"?null:env})
+    const fallback=m.scope!=='all'&&m.weather==='reset'?(await store.config()).worldClimate||env:env
+    for(const r of m.scope==='all'?rooms.values():[room]){r.weather=m.weather==='reset'?null:env;all(r,r.weather||fallback)}
+   }
    else if(!room)return reply(404,{})
    else if(m.op==='fleetAdd'){
     const sample=room.cars.find(c=>c.key===m.model)
@@ -159,7 +171,7 @@ async function admin(req,res,rooms){
     const dest=m.op==='bring'?me:target
     send(m.op==='bring'?target:me,{op:m.op==='watch'?'watch':'warp',id:m.id,x:dest.state.x,z:dest.state.z,level:dest.state.level})
    }
-   else if(m.op==='climate'&&['clear','rain','snow'].includes(m.weather)&&['day','night','auto'].includes(m.period))all(room,{op:'climate',weather:m.weather,period:m.period,season:['Avto','Bahor','Yoz','Kuz','Qish'].includes(m.season)?m.season:'Avto'})
+
    else if(!target||target.moderator)return reply(403,{})
    else if(m.op==='freeze'||m.op==='thaw'){target.frozen=m.op==='freeze';send(target,{op:'freeze',on:target.frozen})}
    else if(m.op==='kick')target.ws.close(4003,'Moderator')

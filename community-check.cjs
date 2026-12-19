@@ -23,13 +23,24 @@ async function join(name){
  }
  await new Promise((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject)})
  send('',{type:'join',name,room:'TEST',x:1,z:35})
- const {id}=await wait(m=>m.type==='welcome')
+ const {id,cars}=await wait(m=>m.type==='welcome')
  await wait('init')
- return {send,wait,id}
+ return {send,wait,id,cars}
 }
 ;(async()=>{
  await new Promise(resolve=>s.stdout.once('data',resolve))
  const a=await join('Ali'),b=await join('Lola')
+ const carId=a.cars[0].id
+ const car=(peer,type)=>peer.send('',{type,carId})
+ const update=(peer,condition)=>peer.wait(m=>m.type==='car_update'&&m.car.id===carId&&condition(m.car))
+ car(a,'car_enter');await update(a,c=>c.seats[0]===a.id)
+ car(a,'car_lock');await update(a,c=>c.locked)
+ car(b,'car_enter');await b.wait(m=>m.type==='car_denied')
+ car(a,'car_exit');await update(a,c=>!c.locked&&!c.seats[0])
+ car(b,'car_enter');await update(b,c=>c.seats[0]===b.id);car(b,'car_exit')
+ a.send('',{type:'chat',text:'Salom'})
+ await b.wait(m=>m.type==='chat'&&m.text==='Salom')
+ console.log('Room chat and lock lifecycle OK')
  for(const action of ['friend','gift','party','teleport','call']){
   a.send('request',{to:b.id,action,item:'Kitob'})
   const q=await b.wait('request')
@@ -86,6 +97,10 @@ async function join(name){
  const headers={cookie:'tc_login=admin01.'+token,origin:'http://localhost:38765','Content-Type':'application/json'}
  const url=headers.origin+'/api/admin'
  assert.equal((await fetch(headers.origin+'/admin',{headers})).status,200)
+ const weather=await fetch(url,{method:'POST',headers,body:JSON.stringify({op:'climate',weather:'newyear',period:'auto',scope:'all'})})
+ assert.equal(weather.status,200)
+ await b.wait(m=>m.op==='climate'&&m.weather==='newyear')
+ console.log('New year broadcast OK')
  const browser=await require('playwright').chromium.launch({channel:'msedge'})
  try{
   const p=await browser.newPage()
@@ -143,7 +158,7 @@ async function join(name){
  assert.match(bill.src,/^data:image/)
  live(b,'lookup',{code:bill.code})
  const invoice=await b.wait('bill')
- b.send('',{type:'bank_transfer',amount:invoice.amount,to:a.id,code:bill.code})
+ b.send('',{type:'bank_transfer',requestId:crypto.randomUUID(),amount:invoice.amount,to:a.id,code:bill.code})
  assert.equal((await b.wait('debit')).amount,12000)
  assert.equal((await a.wait(m=>m.type==='bank_received')).amount,12000)
  console.log('Admin denied, 1v1 teams, class, vote, QR payment OK')
@@ -159,6 +174,6 @@ async function join(name){
  for(const ws of clients)ws.close()
  s.kill()
  for(const f of ['admin01.json','ali01.json','lola01.json','demo01.json','demo01.json.bak','demo01.json.tmp'])fs.rmSync(path.join(dir,f),{force:true})
- for(const f of fs.readdirSync(dir))if(f.startsWith('.grant-'))fs.unlinkSync(path.join(dir,f))
+ for(const f of fs.readdirSync(dir))if(f.startsWith('.control')||f.startsWith('.grant-')||f.startsWith('.transfer-'))fs.unlinkSync(path.join(dir,f))
  fs.rmdirSync(dir)
 })

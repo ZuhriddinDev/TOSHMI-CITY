@@ -10,7 +10,7 @@ const student=(()=>{
  const time=()=>Date.now()+offset
  const name=id=>id===mpState.id?mpState.name:mpState.players.get(id)?.state.name||'—'
  function receive(m){
-  if(m.op==='debit'){addBankTx('T-Pay',-m.amount);showToast('Pul o‘tkazildi');if(mobile.open)renderPhoneApp('bank')}
+  if(m.op==='debit'){account.wallet();showToast('Pul o‘tkazildi');if(mobile.open)renderPhoneApp('bank')}
   if(m.op==='wallet')return account.wallet()
   if(living.command(m))return
   if(m.op==='note'){if(dlg.open)line(m.text,'accent');else showToast(m.text)}
@@ -24,7 +24,8 @@ const student=(()=>{
   if(m.op==='bill'&&campus.current==='pay'){
    pay();button(m.name+' · '+m.amount+' so‘m to‘lash',()=>{
     if(phoneData.balance<m.amount)return line('Balans yetarli emas')
-    mpState.ws.send(JSON.stringify({type:'bank_transfer',to:m.to,amount:m.amount,code:m.code}));pay()
+    if(!confirm(m.name+' · '+m.amount.toLocaleString()+' so‘m yuborasizmi?'))return
+    mpState.ws.send(JSON.stringify({type:'bank_transfer',requestId:crypto.randomUUID(),to:m.to,amount:m.amount,code:m.code}));pay()
    })
   }
   if(m.op==='voice'&&!campus.silent(m.from)){
@@ -32,7 +33,7 @@ const student=(()=>{
    showToast('Ovozli xabar · '+m.name)
    if(campus.current==='messages')voiceBox(m.from)
   }
-  if(m.op==='climate'){climate.toggle(false);prefs.weather=m.weather;prefs.period=m.period;prefs.season=m.season;apply();showToast('Xona ob-havosi yangilandi')}
+  if(m.op==='climate'){festivalWeather.set(m);showToast('Ob-havo yangilandi')}
   if(m.op==='result'){showToast(m.text);if(m.won)reward('Shifokor kubogi',100)}
   if(m.op==='sync'){
    state=m;offset=m.time-Date.now()

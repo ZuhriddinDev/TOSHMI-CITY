@@ -231,7 +231,7 @@ const campus=(()=>{
   if(!active)return
   if(dlg.open){e.stopImmediatePropagation();if(e.code==='F6'){e.preventDefault();if(!e.repeat)current==='home'?end():cityLife.home();return}if(current==='home'&&cityLife.shortcut(e))return;if(e.key==='Escape'){e.preventDefault();end()}return}
   if(anyModalOpen()||e.repeat)return
-  if(e.code==='KeyT'&&cityState.busRide){e.preventDefault();e.stopImmediatePropagation();cityLife.transport();return}
+  if(e.code==='KeyU'&&cityState.busRide){e.preventDefault();e.stopImmediatePropagation();cityLife.transport();return}
   if(e.key==='Alt'){e.preventDefault();pending.size||call?contacts():wheel()}
   if(e.code==='F6'){e.preventDefault();e.stopImmediatePropagation();living.down()}
  },true)

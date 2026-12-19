@@ -1,35 +1,21 @@
 const streetLife=(()=>{
  let animals=[],windows=[],last=-1,clock
- function animal(i){
-  const g=new T.Group(),bird=i>=4,cat=i%2===0
-  const fur=new T.MeshStandardMaterial({color:[0x99887b,0x98633f,0x34363d,0xd3a679,0x495267][Math.min(4,i)]})
-  const dark=new T.MeshStandardMaterial({color:0x161825})
-  function ball(x,y,z,a,b,c,m=fur){
-   const o=addPart(g,new T.SphereGeometry(1,9,6),m,x,y,z)
-   o.scale.set(a,b,c);return o
+ function animal(){
+  const g=new T.Group(),m=new T.MeshStandardMaterial({color:0x495267})
+  function part(x,y,z,w,h,d){
+   const o=addPart(g,new T.SphereGeometry(1,8,5),m,x,y,z);o.scale.set(w,h,d);return o
   }
-  ball(0,.35,0,.14,.16,.33)
-  ball(0,.52,.29,.145,.14,.14)
-  const legs=[]
-  if(bird){
-   for(const s of [-1,1])legs.push(ball(s*.32,.38,0,.35,.025,.16))
-  }else{
-   ball(0,.5,.41,.072,.065,.06,dark)
-   for(const s of [-1,1]){
-    addPart(g,new T.ConeGeometry(.061,.14,6),fur,s*.085,.67,.28).rotation.z=cat?0:s*1.4
-    for(const z of [-.19,.18])legs.push(ball(.085*s,.17,z,.04,.18,.05))
-   }
-   ball(0,.46,-.38,.035,.22,.038).rotation.x=-.66
-  }
-  g.scale.setScalar(bird?.65:cat?.68:1)
-  scene.add(g);return {g,legs,bird}
+  part(0,.35,0,.14,.16,.33);part(0,.52,.29,.145,.14,.14)
+  const legs=[-1,1].map(s=>part(s*.32,.38,0,.35,.025,.16))
+  g.scale.setScalar(.65)
+  scene.add(g);return {g,legs,bird:true}
  }
  function tick(t){
   const second=Math.floor(t)
   if(last!==second){
    last=second;clock=getTashkentTime()
    if(!animals.length){
-    animals=Array.from({length:11},(_,i)=>animal(i))
+    animals=Array.from({length:7},(_,i)=>animal(i))
     const mat=new T.MeshBasicMaterial({color:0xffd59a,transparent:true,opacity:.5,depthWrite:false})
     for(const x of [-32,-25,-18,-13,12,18,25,32]){
      const box=bar(scene,mat,x,5.6,0.09,2.5,1.5,.02);windows.push(box)

@@ -562,7 +562,7 @@ wss.on('connection', (ws, req) => {
 
       state.rank=1+Math.floor((session.rec.profile?.xp||0)/100)
       state.accountId=session.rec.id
-      const connected={ws,state,accountId:session.rec.id,moderator:online.isAdmin(session.rec),wallet:session.rec.profile?.balance??250000}
+      const connected={ws,state,login:session.user,sessionHash:session.rec.session.hash,accountId:session.rec.id,moderator:online.isAdmin(session.rec),wallet:session.rec.profile?.balance??250000}
       room.players.set(id,connected)
 
       ws.send(JSON.stringify({
@@ -580,6 +580,8 @@ wss.on('connection', (ws, req) => {
         football: room.football,
       }));
       community.init(room,id);online.sync(room)
+      const weather=room.weather||session.rec.worldClimate
+      if(weather)ws.send(JSON.stringify({type:'live',...weather}))
       broadcast(roomId, { type: 'join', player: state, count: room.players.size }, id);
       return;
     }
@@ -706,20 +708,23 @@ wss.on('connection', (ws, req) => {
     } else if (msg.type === 'car_enter') {
       const car = room.cars.find(c => c.id === String(msg.carId || ''));
       if (!car) return ws.send(JSON.stringify({type:'car_denied',reason:'Mashina topilmadi. Xonaga qayta kiring.'}));
-      if (car.locked && car.owner && car.owner !== id) {
+      const reservedTaxi=car.isTaxi&&car.requester===id&&car.owner===id&&!car.seats[0]
+      if (car.locked && !reservedTaxi) {
         ws.send(JSON.stringify({ type: 'car_denied', carId: car.id, reason: 'Mashina qulflangan 🔒' }));
         return;
       }
+      if(car.seats.includes(id)||!car.seats.includes(null))return ws.send(JSON.stringify({type:'car_denied',reason:'Joy band'}))
       // Vacate any previous car seat
       for (const other of room.cars) {
         const idx = other.seats.indexOf(id);
-        if (idx >= 0) { other.seats[idx] = null; broadcast(roomId, { type: 'car_update', car: other }); }
+        if (idx >= 0) { other.seats[idx] = null; if(idx===0){other.speed=0;other.locked=false;other.owner=null} broadcast(roomId, { type: 'car_update', car: other }); }
       }
       const seatIdx = car.seats.indexOf(null);
       if (seatIdx < 0) {
         ws.send(JSON.stringify({ type: 'car_denied', carId: car.id, reason: 'Mashinada bo‘sh joy yo‘q (4/4)' }));
         return;
       }
+      if(reservedTaxi)car.locked=false
       car.seats[seatIdx] = id;
       if (seatIdx === 0) car.owner = id;
       broadcast(roomId, { type: 'car_update', car });
@@ -728,14 +733,14 @@ wss.on('connection', (ws, req) => {
         const idx = car.seats.indexOf(id);
         if (idx >= 0) {
           car.seats[idx] = null;
-          if (idx === 0) car.speed = 0;
+          if(idx===0){car.speed=0;car.locked=false;car.owner=null}
           broadcast(roomId, { type: 'car_update', car });
         }
       }
     } else if (msg.type === 'car_lock') {
       const car = room.cars.find(c => c.id === String(msg.carId || ''));
       if (!car) return;
-      if (car.seats[0] === id || car.owner === id || !car.owner) {
+      if (car.seats[0] === id) {
         car.owner = id;
         car.locked = !car.locked;
         broadcast(roomId, { type: 'car_update', car });
@@ -764,19 +769,19 @@ wss.on('connection', (ws, req) => {
       Object.assign(fb,{vx:msg.vx,vy:msg.vy,vz:msg.vz,kicked:now,scorer:p.name,kicker:id})
       broadcast(roomId,{type:'ball_state',football:fb})
     } else if (msg.type === 'bank_transfer') {
-      if (now - limits.invite < 1000) return;
-      limits.invite = now;
-      const amount = Math.floor(Number(msg.amount) || 0);
-      if (amount < 1000 || amount > 1000000) return;
-      const target = room.players.get(String(msg.to || ''));
-      if (!target || target===client || target.ws.readyState!==1 || !Number.isSafeInteger(amount)||amount>client.wallet){
-        ws.send(JSON.stringify({type:'live',op:'note',text:'O‘tkazma rad etildi'}));return
-      }
+      const amount=msg.amount,target=room.players.get(String(msg.to||''))
+      const deny=()=>{if(ws.readyState===1)ws.send(JSON.stringify({type:'live',op:'note',text:'T-Pay rad etildi · balans, limit yoki qabul qiluvchini tekshiring'}))}
+      if(!target||target===client||client.paying||now-(limits.pay||0)<1200||!Number.isSafeInteger(amount)||amount<1000||amount>1000000)return deny()
+      limits.pay=now
       if(msg.code!=null){
-        if(!target.bill||target.bill.code!==msg.code||target.bill.amount!==amount||target.bill.expires<now)return
-        delete target.bill
+       if(!target.bill||target.bill.code!==msg.code||target.bill.amount!==amount||target.bill.expires<=now)return deny()
+       delete target.bill
       }
-      client.wallet-=amount;target.wallet+=amount
+      client.paying=true
+      try{
+       const balances=await storage.transfer({from:client,to:target,amount,id:msg.requestId,online:()=>ws.readyState===1&&target.ws.readyState===1&&room.players.get(id)===client&&room.players.get(String(msg.to))===target})
+       client.wallet=balances[0];target.wallet=balances[1]
+      }catch{return deny()}finally{client.paying=false}
       ws.send(JSON.stringify({type:'live',op:'debit',amount}))
       target.ws.send(JSON.stringify({
         type: 'bank_received',
@@ -860,7 +865,7 @@ wss.on('connection', (ws, req) => {
         const idx = car.seats.indexOf(id);
         if (idx >= 0) {
           car.seats[idx] = null;
-          if (idx === 0) car.speed = 0;
+          if(idx===0){car.speed=0;car.locked=false;car.owner=null}
           broadcast(roomId, { type: 'car_update', car });
         }
       }

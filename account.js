@@ -7,9 +7,13 @@ const account=(()=>{
  let checking=false
  function syncWallet(data){
   if(!ses||!Number.isSafeInteger(data.awardNet))return
+  if('worldClimate' in data&&JSON.stringify(data.worldClimate)!==JSON.stringify(ses.worldClimate)){
+   ses.worldClimate=data.worldClimate
+   if(!mpState.connected)festivalWeather.set(ses.worldClimate)
+  }
   const diff=data.awardNet-ses.awardNet
   ses.awardNet=data.awardNet;ses.sms=data.sms
-  if(diff){addBankTx('Admin · SMS',diff);savePhone()}
+  if(diff){addBankTx(ses.sms?.[0]?.text||'Hisob',diff);savePhone()}
   const last=ses.sms[0],key='smsSeen:'+ses.id
   if(last&&localStorage.getItem(key)!==last.id){
    showToast('SMS · '+last.text+' · '+last.delta.toLocaleString('uz-UZ')+' so‘m')
@@ -152,7 +156,7 @@ const account=(()=>{
    })
    button('Hisobdan chiqish',async()=>{
     if(!await save()&&!confirm('Saqlanmadi. Baribir chiqasizmi?'))return
-    await send('logout',{id:ses.id})
+    await send('logout',{id:ses.id});sessionStorage.tcSignedOut='1'
    })
    return
   }

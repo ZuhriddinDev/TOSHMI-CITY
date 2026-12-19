@@ -39,18 +39,23 @@ async function session(req){
  const control=await store.config()
  if(control.blocked?.[rec.id]&&!require('./owner.cjs').owns(rec.id))return null
  rec.adminAccess=require('./owner.cjs').admin(rec.id,control)
+ Object.defineProperty(rec,"worldClimate",{value:control.worldClimate,configurable:true})
  rec.maintenance=!!control.maintenance&&!rec.adminAccess
  return {user,rec}
 }
 function view({user,rec}){
- return {awardNet:rec.awardNet||0,sms:rec.sms||[],id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:rec.adminAccess,owner:require('./owner.cjs').owns(rec.id)}
+ return {worldClimate:rec.worldClimate,awardNet:rec.awardNet||0,sms:rec.sms||[],id:rec.id,user:user.startsWith('google-')?'Google':user,profile:profile(rec.profile),persistent:store.persistent,last:rec.last,moderator:rec.adminAccess,owner:require('./owner.cjs').owns(rec.id)}
 }
 async function page(req,res,file){
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('Content-Type','text/html; charset=utf-8')
  try{
   const who=await session(req)
-  if(!who)return res.end(await fs.readFile(require('node:path').join(__dirname,'welcome.html')))
+  if(!who){
+   const nonce=crypto.randomBytes(24).toString('hex')
+   res.setHeader('Set-Cookie','tc_google='+nonce+'; HttpOnly; SameSite=Lax; Path=/; Max-Age=1800'+(process.env.RENDER?'; Secure':''))
+   return res.end((await fs.readFile(require('node:path').join(__dirname,'welcome.html'),'utf8')).replace('__GOOGLE_NONCE__',nonce))
+  }
   if(who.rec.maintenance){res.statusCode=503;return res.end('<meta charset="utf-8"><h1>TOSHMI CITY</h1><p>Texnik xizmat davom etmoqda. Keyinroq qayta kiring.</p>')}
   const editorDisabled=process.env.TOSHMI_MAP_EDITOR!=='on'
   const testing=!editorDisabled&&require('./owner.cjs').owns(who.rec.id)&&new URL(req.url,'http://localhost').searchParams.get('mapTest')==='1'
@@ -66,7 +71,7 @@ async function api(req,res){
  const fail=(error,status=400)=>reply({error},status)
  let locked
  try{
-  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||new URL(req.headers.origin).host!==req.headers.host)return fail('Ruxsat yo‘q',403)
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host||(process.env.RENDER&&!req.headers.origin.startsWith('https://')))return fail('Ruxsat yo‘q',403)
   let body=''
   req.setEncoding('utf8')
   for await(const chunk of req){body+=chunk;if(body.length>48000)return fail('Ma’lumot juda katta',413)}
@@ -77,7 +82,7 @@ async function api(req,res){
    if(msg.op==='logout')cookie('',0)
    if(!who||who.rec.id!==msg.id)return fail('Hisob o‘zgardi. Qayta kiring.',401)
    const {user,rec}=who
-   if(msg.op==='wallet')return reply({awardNet:rec.awardNet||0,sms:rec.sms||[]})
+   if(msg.op==='wallet')return reply({worldClimate:rec.worldClimate||null,awardNet:rec.awardNet||0,sms:rec.sms||[]})
    if(locks.has(user))return fail('Biroz kuting',409)
    locks.add(user);locked=user
    if(msg.op==='logout')delete rec.session
@@ -96,7 +101,8 @@ async function api(req,res){
   if(rates.get(addr)>15)return fail('Bir daqiqa kuting',429)
   let result
   const c={ws:{readyState:1,send:s=>{result=JSON.parse(s)}}}
-  await accounts.handle(c,msg)
+  c.googleNonce=req.headers.cookie?.match(/(?:^|; *)tc_google=([a-f0-9]{48})(?:;|$)/)?.[1]
+  await accounts.handle(c,{op:msg.op,user:msg.user,password:msg.password,token:msg.token})
   const user=c.user
   accounts.close(c)
   if(!user)return fail(result?.error||'Kirish amalga oshmadi',401)
@@ -108,6 +114,7 @@ async function api(req,res){
   rec.last=rec.login||null;rec.login=Date.now()
   await store.update(user,rec)
   cookie(user+'.'+token,msg.remember?ttl:null)
+  res.appendHeader('Set-Cookie','tc_google=; HttpOnly; Path=/; Max-Age=0')
   reply({ok:true})
  }catch{fail('Hisobga ulanishda xato. Qayta urinib ko‘ring.',503)}
  finally{if(locked)locks.delete(locked)}

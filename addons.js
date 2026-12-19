@@ -302,6 +302,8 @@ const mobileTouch = (() => {
   const footBox = root.querySelector('.mt-foot-box');
   if (footBox) footBox.hidden = inVeh;
   if (driveBox) driveBox.hidden = !inVeh;
+  btnLock.hidden = !cityState.vehicle || cityState.seatIndex!==0;
+  actChat.hidden = !mpState.connected;
 
   // Smart context pulse on E & F buttons
   const hTxt = (typeof hint !== 'undefined' && !hint.hidden && hint.textContent) ? hint.textContent : '';
